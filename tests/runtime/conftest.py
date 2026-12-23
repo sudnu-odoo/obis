@@ -4,12 +4,11 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-import httpx
 import pytest
 from runtime_fakes import FakeEngine
 
 from odoo_ai.runtime import images
-from odoo_ai.runtime.github import GithubAccount
+from odoo_ai.runtime.github import GithubAccess, GithubKey
 from odoo_ai.runtime.images import runtime_image
 from odoo_ai.runtime.runtime import Runtime
 
@@ -71,8 +70,23 @@ def remotes(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     )
 
 
-def no_github(request: httpx.Request) -> httpx.Response:
-    return httpx.Response(401, json={})
+class FakeGithub:
+    """GitHub as the runtime sees it; `known` is whether the key was added there."""
+
+    def __init__(self, known: bool = False, enterprise: bool = True) -> None:
+        self.known = known
+        self.enterprise = enterprise
+
+    def key(self) -> GithubKey:
+        return GithubKey(
+            public_key="ssh-ed25519 AAAA test", add_url="https://github.com/settings/ssh/new"
+        )
+
+    def access(self) -> GithubAccess:
+        return GithubAccess(community=self.known, enterprise=self.known and self.enterprise)
+
+    def git_environment(self) -> dict[str, str]:
+        return {"GIT_TERMINAL_PROMPT": "0"}
 
 
 @dataclass
@@ -102,10 +116,7 @@ def unpublished_images(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def env(tmp_path: Path, remotes: tuple[Path, Path]) -> Env:
     engine = FakeEngine(images={runtime_image(v) for v in ("17.0", "19.0")})
-    github = GithubAccount(
-        tmp_path / "runtime" / "github-token",
-        http=httpx.Client(transport=httpx.MockTransport(no_github)),
-    )
+    github = FakeGithub()
     runtime = Runtime(
         tmp_path / "runtime",
         engine=engine,

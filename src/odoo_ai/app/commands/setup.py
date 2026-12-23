@@ -6,7 +6,7 @@ from pathlib import Path
 from odoo_ai.app.context import AppContext
 from odoo_ai.app.registry import command
 from odoo_ai.runtime import doctor, system
-from odoo_ai.runtime.github import DeviceCode
+from odoo_ai.runtime.github import GithubKey
 from odoo_ai.runtime.setup import GithubStatus, OdooVersions, PublishedVersions, SetupStatus
 from odoo_ai.runtime.sources import Edition
 from odoo_ai.runtime.support import AssistantLine
@@ -71,12 +71,11 @@ def download_odoo(ctx: AppContext, version: str, edition: Edition) -> None:
 
 
 @command()
-def github_connect(ctx: AppContext) -> DeviceCode:
-    """Starts the sign-in and opens GitHub's page; the code is returned and also
-    shown in the "github" setup task."""
-    device = ctx.setup.github_connect()
-    ctx.desktop.open_url(device.verification_uri)
-    return device
+def github_connect(ctx: AppContext) -> GithubKey:
+    """Gives the key and opens GitHub's "Add new SSH key" page."""
+    key = ctx.setup.github_connect()
+    ctx.desktop.open_url(key.add_url)
+    return key
 
 
 @command()

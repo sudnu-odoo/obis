@@ -8,7 +8,7 @@ import type { ProjectContext } from "./bindings/ProjectContext";
 import type { ModuleFolder } from "./bindings/ModuleFolder";
 import type { ProjectOverview } from "./bindings/ProjectOverview";
 import type { FileContent } from "./bindings/FileContent";
-import type { GithubDevice } from "./bindings/GithubDevice";
+import type { GithubKey } from "./bindings/GithubKey";
 import type { GithubStatus } from "./bindings/GithubStatus";
 import type { SearchHit } from "./bindings/SearchHit";
 import { invoke, listen, type UnlistenFn } from "./desktop";
@@ -216,7 +216,7 @@ export const api = {
   /** Start a background download; progress arrives through onSetupProgress. */
   downloadOdoo: (version: string, edition: Edition) => invoke<void>("download_odoo", { version, edition }),
   /** Start signing in to GitHub and open its page; the "github" task ends when GitHub answers. */
-  githubConnect: () => invoke<GithubDevice>("github_connect"),
+  githubConnect: () => invoke<GithubKey>("github_connect"),
   odooVersions: () => invoke<OdooVersions>("odoo_versions"),
   odooPublishedVersions: () => invoke<PublishedVersions>("odoo_published_versions"),
   removeOdooVersion: (version: string) => invoke<void>("remove_odoo_version", { version }),

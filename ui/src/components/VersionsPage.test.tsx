@@ -111,14 +111,24 @@ describe("VersionsPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^Version to add/ }));
     const list = screen.getByRole("listbox", { name: "Versions Odoo publishes" });
     expect(within(list).getAllByRole("option")).toHaveLength(7);
-    expect(list).toHaveClass("version-list");
+    expect(list.parentElement).toHaveClass("version-list");
+
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search versions" }), "saas-19");
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["saas-19.4", "saas-19.3"]);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search versions" }), "{Enter}");
+    expect(screen.getByRole("button", { name: "Version to add: saas-19.4" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Version to add/ }));
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
   it("lists the versions here with their editions, size and last update", async () => {
     render(<VersionsPage />);
-    const saas = await screen.findByRole("group", { name: "Odoo 19.2" });
+    const saas = await screen.findByRole("group", { name: "Odoo saas-19.2" });
     expect(saas).toHaveTextContent("Community + Enterprise · 2.8 GB · updated today");
     const own = screen.getByRole("group", { name: "Odoo 19.0" });
     expect(own).toHaveTextContent("your own folder");
@@ -127,7 +137,7 @@ describe("VersionsPage", () => {
 
   it("updates and removes a version", async () => {
     render(<VersionsPage />);
-    const saas = await screen.findByRole("group", { name: "Odoo 19.2" });
+    const saas = await screen.findByRole("group", { name: "Odoo saas-19.2" });
     await userEvent.click(within(saas).getByRole("button", { name: "Update now" }));
     expect(mocked.updateOdooVersion).toHaveBeenCalledWith("saas-19.2");
     await userEvent.click(within(saas).getByRole("button", { name: "Remove" }));
@@ -137,7 +147,7 @@ describe("VersionsPage", () => {
   it("shows the versions here at once, while GitHub's list is still loading", async () => {
     mocked.odooPublishedVersions.mockReturnValue(new Promise(() => {}));
     render(<VersionsPage />);
-    expect(await screen.findByRole("group", { name: "Odoo 19.2" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Odoo saas-19.2" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading available versions…");
   });
 
@@ -151,7 +161,7 @@ describe("VersionsPage", () => {
 
   it("shows where each version's files are, and where downloads go", async () => {
     render(<VersionsPage />);
-    const saas = await screen.findByRole("group", { name: "Odoo 19.2" });
+    const saas = await screen.findByRole("group", { name: "Odoo saas-19.2" });
     expect(saas).toHaveTextContent("/home/me/odoo-versions/saas-19.2");
     expect(screen.getByRole("group", { name: "Odoo 19.0" })).toHaveTextContent(
       "/home/me/odev/worktrees/19.0/odoo",
@@ -200,7 +210,7 @@ describe("VersionsPage", () => {
 
   it("uses folders the person already has, for a version here or a new one", async () => {
     render(<VersionsPage />);
-    const saas = await screen.findByRole("group", { name: "Odoo 19.2" });
+    const saas = await screen.findByRole("group", { name: "Odoo saas-19.2" });
     folders.push("/home/me/odev/worktrees/saas-19.2/odoo", "/home/me/odev/worktrees/saas-19.2/enterprise");
     await userEvent.click(within(saas).getByRole("button", { name: "Use a folder…" }));
     expect(mocked.useOdooFolder).toHaveBeenCalledWith(
@@ -319,18 +329,15 @@ describe("VersionsPage", () => {
 
   it("offers to connect GitHub, only for downloading, with a code to approve on GitHub", async () => {
     mocked.githubConnect.mockResolvedValue({
-      userCode: "ABCD-1234",
-      verificationUri: "https://github.com/login/device",
-      expiresIn: 900,
-      deviceCode: "",
-      interval: 5,
+      publicKey: "ssh-ed25519 AAAAkey",
+      addUrl: "https://github.com/settings/ssh/new",
     });
     render(<VersionsPage />);
     const github = await screen.findByRole("group", { name: "GitHub" });
-    expect(github).toHaveTextContent("only needed to download versions");
+    expect(github).toHaveTextContent("Needed for Enterprise");
     await userEvent.click(await within(github).findByRole("button", { name: "Connect GitHub" }));
-    const code = await within(github).findByRole("group", { name: "GitHub sign-in code" });
-    expect(code).toHaveTextContent("ABCD-1234");
+    const code = await within(github).findByRole("group", { name: "GitHub key" });
+    expect(code).toHaveTextContent("Click Add SSH key");
     expect(within(github).queryByRole("button", { name: "Connect GitHub" })).not.toBeInTheDocument();
 
     mocked.githubStatus.mockResolvedValue({
@@ -341,6 +348,6 @@ describe("VersionsPage", () => {
     });
     act(() => progress({ key: "github", task: { state: "done", progress: null, message: "Signed in." } }));
     expect(await within(github).findByText(/Odoo Enterprise: this account has access/)).toBeInTheDocument();
-    expect(within(github).queryByRole("group", { name: "GitHub sign-in code" })).not.toBeInTheDocument();
+    expect(within(github).queryByRole("group", { name: "GitHub key" })).not.toBeInTheDocument();
   });
 });

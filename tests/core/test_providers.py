@@ -25,7 +25,7 @@ def test_gnome_terminal_runs_the_command_after_a_double_dash_and_stays_open():
     a = terminal_args(Path("/usr/bin/gnome-terminal"), ["/home/u/my bin/agy"])
     assert a[:3] == ["--", "sh", "-c"]
     assert "read _" in a[3]
-    assert "Odoo AI Desktop" in a[3]
+    assert "Obis" in a[3]
     # The path with a space is one argument, not part of the script.
     assert a[-1] == "/home/u/my bin/agy"
 

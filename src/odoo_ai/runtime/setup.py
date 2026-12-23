@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,7 +18,7 @@ from typing import Any, Literal
 
 from odoo_ai.runtime import system
 from odoo_ai.runtime.errors import NoAccess, OdooError
-from odoo_ai.runtime.github import DeviceCode
+from odoo_ai.runtime.github import GithubKey
 from odoo_ai.runtime.models import CamelModel
 from odoo_ai.runtime.runtime import Runtime
 from odoo_ai.runtime.sources import MISSING, BrokenSource, Edition, FoundSource, VersionInfo
@@ -29,6 +30,7 @@ SETUP_EVENT = "setup-progress"
 WEEK = 7 * 24 * 3600.0
 FIRST_VERSION = "20.0"
 """Downloaded by itself on the first launch: the newest Odoo."""
+GITHUB_WAIT_SECONDS = 15 * 60
 GITHUB_TASK = "github"
 TOOLS_TASK = "tools"
 
@@ -227,25 +229,31 @@ class Setup:
 
         self._spawn(work)
 
-    def github_connect(self) -> DeviceCode:
-        """Start the GitHub sign-in: the person types the returned code on GitHub. The
-        "github" task finishes once they approve it; Enterprise then downloads."""
-        device = self.runtime.github.start_sign_in()
-        message = f"Type the code {device.user_code} on {device.verification_uri}"
+    def github_connect(
+        self, wait_seconds: float = GITHUB_WAIT_SECONDS, every_seconds: float = 4
+    ) -> GithubKey:
+        """Give the key the person adds on GitHub. The "github" task finishes once GitHub
+        knows it; Enterprise then downloads."""
+        key = self.runtime.github.key()
+        message = "Paste the key on GitHub, then click Add SSH key."
         self.tasks.update(GITHUB_TASK, running(None, message))
         self._emit_task(GITHUB_TASK, running(None, message))
 
         def work() -> None:
-            try:
-                self.runtime.github.finish_sign_in(device)
-            except (OdooError, OSError) as error:
-                self._update(GITHUB_TASK, finished("failed", str(error)))
-                return
+            deadline = time.monotonic() + wait_seconds
+            while not self.runtime.github_access().community:
+                if time.monotonic() > deadline:
+                    self._update(
+                        GITHUB_TASK,
+                        finished("failed", "GitHub does not know the key yet: connect again."),
+                    )
+                    return
+                time.sleep(every_seconds)
             self._update(GITHUB_TASK, finished("done", "GitHub is connected."))
             self._download_missing_enterprise()
 
         self._spawn(work)
-        return device.public()
+        return key
 
     def report(self, assistants: list[AssistantLine], app_version: str) -> str:
         failed = [(k, t.message) for k, t in self.tasks.snapshot().items() if t.state == "failed"]

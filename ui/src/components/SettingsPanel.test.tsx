@@ -133,11 +133,11 @@ describe("SettingsPanel", () => {
     expect(mocked.loginProvider).toHaveBeenCalledWith("antigravity");
   });
 
-  it("chooses the diagram theme, light by default", async () => {
+  it("chooses the diagram theme, following the system by default", async () => {
     localStorage.clear();
     render(<SettingsPanel sourceDownloads={downloads} onClose={vi.fn()} />);
     const theme = await screen.findByRole("radiogroup", { name: "Theme" });
-    expect(theme.querySelector('[aria-checked="true"]')).toHaveTextContent("Light");
+    expect(theme.querySelector('[aria-checked="true"]')).toHaveTextContent("System");
     await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(localStorage.getItem("canvasTheme")).toBe("dark");
     expect(screen.getByText(/keep their real colours/)).toBeInTheDocument();

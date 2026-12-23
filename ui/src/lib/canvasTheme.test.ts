@@ -11,10 +11,10 @@ import {
 beforeEach(() => localStorage.clear());
 
 describe("canvas theme", () => {
-  it("is light until chosen otherwise", () => {
-    expect(getCanvasTheme()).toBe("light");
+  it("follows the system until chosen otherwise", () => {
+    expect(getCanvasTheme()).toBe("system");
     localStorage.setItem("canvasTheme", "nonsense");
-    expect(getCanvasTheme()).toBe("light");
+    expect(getCanvasTheme()).toBe("system");
   });
 
   it("remembers the choice and updates open canvases at once", () => {

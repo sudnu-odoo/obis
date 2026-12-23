@@ -27,4 +27,3 @@ export function preferredVersion(local: string[], saved?: string | null): string
 }
 
 /** "saas-19.2" -> "19.2"; major versions stay as they are. */
-export const versionLabel = (v: string) => v.replace(/^saas-/, "");

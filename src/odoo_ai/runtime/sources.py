@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 from pydantic import BaseModel, Field
 
 from odoo_ai.runtime.errors import GithubTimeout, NoAccess, OdooError
+from odoo_ai.runtime.github import ENTERPRISE_SSH_URL
 from odoo_ai.runtime.models import CamelModel
 from odoo_ai.runtime.state import now_ms, tail
 from odoo_ai.runtime.version import OdooVersion, release_branch, validate_version
@@ -37,8 +38,9 @@ if TYPE_CHECKING:
     from odoo_ai.runtime.runtime import Runtime
 
 ODOO_GIT_URL = "https://github.com/odoo/odoo.git"
-ENTERPRISE_GIT_URL = "https://github.com/odoo/enterprise.git"
-OLDEST_MAJOR = 17
+ENTERPRISE_GIT_URL = ENTERPRISE_SSH_URL
+# The oldest series with a published runtime image (see .github/workflows/runtime-images.yml).
+OLDEST_MAJOR = 16
 """Oldest major version the app offers."""
 SIZE_FRESH_SECONDS = 600.0
 

@@ -25,7 +25,7 @@ Cause = Literal[
 ]
 FixKind = Literal["automatic", "manual"]
 
-REINSTALL = "Reinstall Odoo AI Desktop: it comes with everything needed."
+REINSTALL = "Reinstall Obis: it comes with everything needed."
 START_ENGINE_SCRIPT = (
     "if [ -d /run/systemd/system ]; then systemctl enable --now docker;"
     " else service docker start; fi"

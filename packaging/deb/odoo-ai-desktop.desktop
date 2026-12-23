@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Odoo AI Desktop
-Comment=Turn an Odoo requirement into a visual development specification
+Name=Obis
+GenericName=Odoo Business Assistant
+Comment=Answers Odoo questions, prepares RFPs and gap analyses, and draws specifications
 Exec=odoo-ai-desktop
 Icon=odoo-ai-desktop
 Terminal=false

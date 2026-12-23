@@ -1,6 +1,5 @@
 import type { GithubStatus } from "../lib/types";
 import { useCallback, useEffect, useState } from "react";
-import { versionLabel } from "../lib/versions";
 import { api } from "../lib/api";
 import { confirmAction } from "../lib/confirm";
 import { pickFolder } from "../lib/pickFolder";
@@ -38,7 +37,7 @@ export function useVersionActions(reload: () => Promise<void>) {
 
   const remove = async (version: string) => {
     const ok = await confirmAction(
-      `Remove Odoo ${versionLabel(version)} from this computer? Its databases stay, and it downloads again when a session needs it.`,
+      `Remove Odoo ${version} from this computer? Its databases stay, and it downloads again when a session needs it.`,
       "Remove version",
     );
     if (ok) await act(version, "Removing…", () => api.removeOdooVersion(version));
@@ -46,7 +45,7 @@ export function useVersionActions(reload: () => Promise<void>) {
 
   /** Use folders the person already has for a version. */
   const chooseFolders = async (version: string) => {
-    const label = versionLabel(version);
+    const label = version;
     const community = await pickFolder(`Choose your Odoo ${label} folder (Community)`);
     if (!community) return;
     await act(version, "Checking the folder…", async () => {

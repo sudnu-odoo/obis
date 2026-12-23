@@ -4,7 +4,6 @@ import { useSessionSearch } from "../app/useSessionSearch";
 import type { SearchHit } from "../lib/bindings/SearchHit";
 import type { ProjectInfo, SessionRef } from "../lib/types";
 import { Icon } from "./Icon";
-import { versionLabel } from "../lib/versions";
 
 export interface SearchPaletteProps {
   /** Every project, to find them by name. */
@@ -22,7 +21,7 @@ type Item = { kind: "project"; project: ProjectInfo } | { kind: "session"; hit: 
 function where(hit: SearchHit): string {
   const s = hit.session;
   const hosting = s.hosting === "online" ? "Online" : s.hosting === "sh" ? "Odoo.sh" : null;
-  return [hosting, s.version ? versionLabel(s.version) : null].filter(Boolean).join(" · ");
+  return [hosting, s.version ? s.version : null].filter(Boolean).join(" · ");
 }
 
 /** The words of the search in bold. */

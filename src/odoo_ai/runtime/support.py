@@ -30,7 +30,7 @@ class SupportReport:
     user: str
 
     def render(self) -> str:
-        lines = [f"Odoo AI Desktop {self.app_version}", "", "Tools"]
+        lines = [f"Obis {self.app_version}", "", "Tools"]
         lines += [
             f"  ok    {r.label}"
             if r.cause is None

@@ -7,14 +7,18 @@ import os
 import threading
 import webbrowser
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 import webview
 from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtWebEngineCore import QWebEnginePage
 from PyQt6.QtWidgets import QApplication
+from webview.platforms import qt as webview_qt
 
-APP_NAME = "Odoo AI Desktop"
+APP_NAME = "Obis"
+ICON = Path(__file__).parent / "assets" / "icon.png"
 DIAGRAM_SESSION_EVENT = "diagram-session"
 DIAGRAM_DOCKED_EVENT = "diagram-docked"
 
@@ -35,7 +39,8 @@ class Desktop:
         if os.environ.get("WAYLAND_DISPLAY"):
             # Native Wayland first; X11 (which needs libxcb-cursor0) only as a fallback.
             os.environ.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
-        webview.start(gui="qt", private_mode=False)
+        _answer_permissions_with_qt6_enums()
+        webview.start(gui="qt", private_mode=False, icon=str(ICON))
 
     def pick_folder(self, title: str) -> str | None:
         return _first(self._window().create_file_dialog(webview.FOLDER_DIALOG))
@@ -124,4 +129,26 @@ _zoomer: _Zoomer | None = None
 def _zoom(window: webview.Window, size: float) -> None:
     global _zoomer  # noqa: PLW0603 - one per process, created once Qt runs
     _zoomer = _zoomer or _Zoomer()
-    _zoomer.requested.emit(window.native.view, size)
+    _zoomer.requested.emit(window.native.webview, size)
+
+
+_GRANTED_FEATURES = {
+    QWebEnginePage.Feature.ClipboardReadWrite,
+    QWebEnginePage.Feature.MediaAudioCapture,
+    QWebEnginePage.Feature.MediaVideoCapture,
+    QWebEnginePage.Feature.MediaAudioVideoCapture,
+}
+
+
+def _answer_permission(page: QWebEnginePage, url: Any, feature: QWebEnginePage.Feature) -> None:
+    policy = QWebEnginePage.PermissionPolicy
+    granted = feature in _GRANTED_FEATURES
+    page.setFeaturePermission(
+        url, feature, policy.PermissionGrantedByUser if granted else policy.PermissionDeniedByUser
+    )
+
+
+def _answer_permissions_with_qt6_enums() -> None:
+    """pywebview answers permission requests with plain ints, which PyQt6 rejects by aborting
+    the whole app (first seen when the UI copies to the clipboard)."""
+    webview_qt.BrowserView.WebPage.onFeaturePermissionRequested = _answer_permission

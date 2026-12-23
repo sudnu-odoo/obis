@@ -9,9 +9,9 @@ const CHANGED = "canvas-theme-changed";
 export function getCanvasTheme(): CanvasTheme {
   try {
     const v = localStorage.getItem(KEY);
-    return v === "dark" || v === "system" ? v : "light";
+    return v === "light" || v === "dark" ? v : "system";
   } catch {
-    return "light";
+    return "system";
   }
 }
 

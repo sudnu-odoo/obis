@@ -12,7 +12,7 @@ export type { DatabaseInfo } from "./bindings/DatabaseInfo";
 export type { Edition } from "./bindings/Edition";
 export type { FixKind } from "./bindings/FixKind";
 export type { FoundSource } from "./bindings/FoundSource";
-export type { GithubDevice } from "./bindings/GithubDevice";
+export type { GithubKey } from "./bindings/GithubKey";
 export type { GithubStatus } from "./bindings/GithubStatus";
 export type { Model } from "./bindings/Model";
 export type { NewDatabase } from "./bindings/NewDatabase";

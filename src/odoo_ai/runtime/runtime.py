@@ -6,7 +6,7 @@ all run in containers.
 <root>/downloads/<version>      downloaded sources, one worktree per edition
 <root>/data                     Odoo's data dir (filestores)
 <root>/state                    the database catalog and locks
-<root>/github-token             the GitHub sign-in (only readable by the person)
+<root>/ssh                      the key for GitHub (only readable by the person)
 ```
 
 Databases are numbered per version (`specs_db_19_1`, shown as "db-19-1"); they never
@@ -79,7 +79,7 @@ class Runtime(Sources, Databases):
     ) -> None:
         self.root = Path(root)
         self.engine: Engine = engine or DockerEngine()
-        self.github = github or GithubAccount(self.root / "github-token")
+        self.github = github or GithubAccount(self.root / "ssh")
         self.downloads_dir = downloads_dir or self.root / "downloads"
         self.odoo_git_url = odoo_git_url
         self.enterprise_git_url = enterprise_git_url
@@ -96,8 +96,11 @@ class Runtime(Sources, Databases):
         return self.root / "state"
 
     def github_token(self) -> str | None:
-        """The GitHub sign-in, or `None` when nobody signed in."""
-        return self.github.token()
+        """The GitHub sign-in that reads the app's private releases, or `None`."""
+        try:
+            return (self.root / "github-token").read_text().strip() or None
+        except FileNotFoundError:
+            return None
 
     def python_ready(self, version: str) -> bool:
         """The version's Odoo engine (Python and Odoo's libraries) is on this computer."""

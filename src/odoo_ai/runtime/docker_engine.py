@@ -282,7 +282,9 @@ class DockerEngine:
             "network": NETWORK,
             "volumes": volumes,
             "user": f"{os.getuid()}:{os.getgid()}",
-            "environment": {"HOME": "/tmp"},
+            # The person's uid has no account in the image: Odoo up to 18.0 asks
+            # getpass.getuser() at start, which then needs USER to answer.
+            "environment": {"HOME": "/tmp", "USER": "odoo", "LOGNAME": "odoo"},
         }
 
     def _ensure_network(self) -> None:

@@ -12,9 +12,8 @@ import type {
 } from "../lib/types";
 import type { OdooVersionsState } from "../app/useOdooVersions";
 import DownloadVersionForm from "./DownloadVersionForm";
-import GithubCode from "./GithubCode";
+import GithubKeyStep from "./GithubKeyStep";
 import { useGithubSignIn } from "../app/useGithubSignIn";
-import { versionLabel } from "../lib/versions";
 
 export interface SetupScreenProps {
   setup: Setup;
@@ -27,7 +26,7 @@ export interface SetupScreenProps {
 type RowState = "done" | "working" | "todo" | "attention";
 
 function versionList(versions: string[]): string {
-  const shown = versions.slice(0, 4).map(versionLabel).join(", ");
+  const shown = versions.slice(0, 4).join(", ");
   return versions.length > 4 ? `${shown} and ${versions.length - 4} more` : shown;
 }
 
@@ -56,7 +55,7 @@ export default function SetupScreen({ setup, versions, providers, onLogin, onDon
   return (
     <div className="setup" role="main" aria-labelledby="setup-title">
       <div className="setup-card">
-        <p className="setup-eyebrow">Odoo AI Desktop</p>
+        <p className="setup-eyebrow">Obis</p>
         <h1 id="setup-title">Set up your workspace</h1>
         <p className="setup-lead">
           {setup.complete
@@ -139,7 +138,7 @@ export default function SetupScreen({ setup, versions, providers, onLogin, onDon
           />
           {Object.entries(download.downloads).map(([version, task]) => (
             <div key={version} className="setup-download-progress" role="status">
-              <strong>Odoo {versionLabel(version)}</strong>
+              <strong>Odoo {version}</strong>
               {(["community", "enterprise"] as const).map((edition) => {
                 const step = task[edition];
                 if (!step) return null;
@@ -239,8 +238,8 @@ function SourceRow({
           <span className="setup-broken">
             {broken.map((b) => (
               <span key={`${b.version}-${b.edition}`} className="setup-broken-item">
-                {versionLabel(b.version)} {b.edition === "community" ? "Community" : "Enterprise"}: its folder
-                was moved or deleted ({b.path}).
+                {b.version} {b.edition === "community" ? "Community" : "Enterprise"}: its folder was moved or
+                deleted ({b.path}).
                 <button className="btn btn-small" onClick={() => onChooseAgain(b.version, b.edition)}>
                   Choose again
                 </button>
@@ -356,7 +355,7 @@ function SourceDetails({
       {sources.map((v) => (
         <li key={v.version} data-ok="true">
           <span aria-hidden="true">✓</span>
-          <span>{versionLabel(v.version)}</span>
+          <span>{v.version}</span>
           <small>{v.enterprise.state === "ready" ? "Community + Enterprise" : "Community"}</small>
           <code>{where(v)}</code>
           <EngineState
@@ -370,7 +369,7 @@ function SourceDetails({
       {found.map((v) => (
         <li key={`found-${v}`} data-ok="false">
           <span aria-hidden="true">·</span>
-          <span>{versionLabel(v)}</span>
+          <span>{v}</span>
           <small>Found, not used yet</small>
         </li>
       ))}
@@ -433,17 +432,17 @@ function GithubRow({ github, onFinished }: { github: GithubStatus | null; onFini
     return (
       <Row
         label="GitHub"
-        state={signIn.device ? "working" : "todo"}
-        detail={signIn.error ?? "Optional: sign in with your GitHub account to download Odoo versions."}
+        state={signIn.githubKey ? "working" : "todo"}
+        detail={signIn.error ?? "Needed for Enterprise: connect your GitHub account once."}
         action={
-          !signIn.device && (
+          !signIn.githubKey && (
             <button className="btn btn-small" onClick={signIn.start} disabled={signIn.starting}>
               Connect GitHub
             </button>
           )
         }
       >
-        {signIn.device && <GithubCode device={signIn.device} />}
+        {signIn.githubKey && <GithubKeyStep githubKey={signIn.githubKey} />}
       </Row>
     );
   return (

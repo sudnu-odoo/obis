@@ -39,6 +39,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Recipe revision
+        id: recipe
+        run: echo "revision=$(cat src/odoo_ai/runtime/image/REVISION)" >> "$GITHUB_OUTPUT"
       - name: Odoo's requirements for this series
         run: >
           curl -fsSL -o src/odoo_ai/runtime/image/requirements.txt
@@ -51,6 +54,6 @@ jobs:
             VERSION=${{ matrix.version }}
             UBUNTU=${{ matrix.ubuntu }}
           push: true
-          tags: ${{ env.IMAGE }}:${{ matrix.version }}
+          tags: ${{ env.IMAGE }}:${{ matrix.version }}-r${{ steps.recipe.outputs.revision }}
           cache-from: type=gha,scope=${{ matrix.version }}
           cache-to: type=gha,mode=max,scope=${{ matrix.version }}

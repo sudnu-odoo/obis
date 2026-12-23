@@ -1,5 +1,4 @@
 import { newestFirst } from "../lib/versions";
-import { versionLabel } from "../lib/versions";
 
 export interface VersionQuestionProps {
   /** The versions whose source is on this computer. */
@@ -43,7 +42,7 @@ export default function VersionQuestion({
                   className={"btn btn-small" + (v === offered[0] ? " btn-primary" : "")}
                   onClick={() => onPick(v)}
                 >
-                  {versionLabel(v)}
+                  {v}
                 </button>
               ))}
             </div>

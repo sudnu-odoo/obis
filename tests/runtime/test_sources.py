@@ -99,7 +99,7 @@ def test_rejects_versions_that_are_not_odoo_branches(env):
 
 
 def test_the_versions_on_github_are_listed_newest_first(env):
-    assert env.runtime.available_versions() == ["20.0", "19.0", "saas-18.2", "18.0", "17.0"]
+    assert env.runtime.available_versions() == ["20.0", "19.0", "saas-18.2", "18.0", "17.0", "16.0"]
     assert env.runtime.latest_saas() == "saas-18.2"
 
 
@@ -256,7 +256,7 @@ def test_community_is_downloaded_then_prepared_enterprise_only_downloaded(env):
     seen = []
     rt.download_and_prepare("20.0", Edition.COMMUNITY, seen.append)
     assert seen[-1] is None
-    assert env.engine.built == [("odoo-ai-runtime:20.0", {"VERSION": "20.0", "UBUNTU": "noble"})]
+    assert env.engine.built == [("odoo-ai-runtime:20.0-r2", {"VERSION": "20.0", "UBUNTU": "noble"})]
     assert env.engine.postgres
     assert rt.python_ready("20.0")
     rt.download_and_prepare("17.0", Edition.ENTERPRISE, seen.append)
@@ -297,7 +297,7 @@ def test_two_downloads_of_one_version_wait_for_each_other(env):
 def test_the_published_engine_is_downloaded_when_there_is_one(env, monkeypatch):
     monkeypatch.setattr(images, "RUNTIME_IMAGE_REPOSITORY", "ghcr.io/odoo/odoo-ai-runtime")
     env.runtime.ensure_image("saas-19.2")
-    assert env.engine.pulled == ["ghcr.io/odoo/odoo-ai-runtime:20.0"]
+    assert env.engine.pulled == ["ghcr.io/odoo/odoo-ai-runtime:20.0-r2"]
     assert env.engine.built == []
     assert env.runtime.python_ready("20.0")
 
@@ -306,4 +306,4 @@ def test_the_engine_is_built_here_when_it_cannot_be_downloaded(env, monkeypatch)
     monkeypatch.setattr(images, "RUNTIME_IMAGE_REPOSITORY", "ghcr.io/odoo/odoo-ai-runtime")
     env.engine.unpublished = True
     env.runtime.ensure_image("18.0")
-    assert env.engine.built == [("odoo-ai-runtime:18.0", {"VERSION": "18.0", "UBUNTU": "noble"})]
+    assert env.engine.built == [("odoo-ai-runtime:18.0-r2", {"VERSION": "18.0", "UBUNTU": "noble"})]

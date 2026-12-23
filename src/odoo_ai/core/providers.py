@@ -82,9 +82,7 @@ def login_command(provider: Provider, program: Path) -> list[str]:
     return [str(program)]
 
 
-_STAY_OPEN = (
-    "\"$@\"; echo; printf 'Done. You can close this window and go back to Odoo AI Desktop.'; read _"
-)
+_STAY_OPEN = "\"$@\"; echo; printf 'Done. You can close this window and go back to Obis.'; read _"
 
 
 def terminal_args(terminal: Path, command: list[str]) -> list[str]:

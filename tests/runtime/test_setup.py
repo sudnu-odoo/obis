@@ -1,12 +1,10 @@
 import threading
 from pathlib import Path
 
-import httpx
 import pytest
 
 from odoo_ai.runtime.docker_engine import EngineState
 from odoo_ai.runtime.errors import OdooError
-from odoo_ai.runtime.github import GithubAccount
 from odoo_ai.runtime.setup import FIRST_VERSION, Machine, Setup, TaskRegistry, finished, running
 from odoo_ai.runtime.sources import Edition
 from odoo_ai.runtime.system import SystemProbe
@@ -159,36 +157,25 @@ def test_the_setup_status_lists_versions_and_the_computer(env):
     }
 
 
-def test_github_connect_gives_the_code_then_downloads_enterprise(env, monkeypatch):
-    answers = [
-        {
-            "device_code": "d",
-            "user_code": "WXYZ-0000",
-            "verification_uri": "https://github.com/login/device",
-            "expires_in": 60,
-            "interval": 0,
-        },
-        {"access_token": "gho_t"},
-    ]
-
-    def handle(request):
-        if request.url.host == "api.github.com":
-            return httpx.Response(200)
-        return httpx.Response(200, json=answers.pop(0))
-
-    env.runtime.github = GithubAccount(
-        env.runtime.root / "github-token", http=httpx.Client(transport=httpx.MockTransport(handle))
-    )
+def test_github_connect_gives_the_key_then_downloads_enterprise_once_added(env):
     env.runtime.ensure_source("19.0")
     setup, events = make_setup(env)
-    device = setup.github_connect()
-    assert device.user_code == "WXYZ-0000" and device.device_code == ""
+    env.runtime.github.known = True
+    key = setup.github_connect(wait_seconds=5, every_seconds=0.01)
+    assert key.public_key.startswith("ssh-ed25519 ")
     github = events.of("github")
-    assert github[0]["message"] == "Type the code WXYZ-0000 on https://github.com/login/device"
+    assert github[0]["message"] == "Paste the key on GitHub, then click Add SSH key."
     assert github[-1] == {"state": "done", "progress": None, "message": "GitHub is connected."}
     assert events.of("enterprise:19.0")[-1]["state"] == "done"
     status = setup.github_status()
     assert status.connected and status.enterprise and status.installed
+
+
+def test_github_connect_gives_up_when_the_key_is_never_added(env):
+    setup, events = make_setup(env)
+    setup.github_connect(wait_seconds=0.05, every_seconds=0.01)
+    assert events.of("github")[-1]["state"] == "failed"
+    assert "connect again" in events.of("github")[-1]["message"]
 
 
 def test_versions_and_published_versions(env):
@@ -199,7 +186,7 @@ def test_versions_and_published_versions(env):
     assert [v["version"] for v in versions["downloaded"]] == ["17.0"]
     published = setup.odoo_published_versions().model_dump(by_alias=True)
     assert published == {
-        "available": ["20.0", "19.0", "saas-18.2", "18.0", "17.0"],
+        "available": ["20.0", "19.0", "saas-18.2", "18.0", "17.0", "16.0"],
         "latestSaas": "saas-18.2",
     }
 

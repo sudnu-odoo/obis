@@ -24,14 +24,14 @@ def test_first_use_of_a_version_gets_the_source_and_the_engine_once(env):
     rt.ensure_database("20.0", ["sale"], True)
     rt.ensure_database("20.0", ["stock"], True)
     assert rt.ready_versions() == ["20.0"]
-    assert env.engine.built == [("odoo-ai-runtime:20.0", {"VERSION": "20.0", "UBUNTU": "noble"})]
+    assert env.engine.built == [("odoo-ai-runtime:20.0-r2", {"VERSION": "20.0", "UBUNTU": "noble"})]
 
 
 def test_creates_the_database_with_odoo_bin_in_a_container(env):
     name = env.runtime.ensure_database("19.0", ["sale", "stock"], True)
     assert name == "specs_19_0_sale_stock_demo"
     job = env.engine.jobs[-1]
-    assert job.image == "odoo-ai-runtime:19.0"
+    assert job.image == "odoo-ai-runtime:19.0-r2"
     assert job.command[:3] == [f"{COMMUNITY_MOUNT}/odoo-bin", "-d", name]
     assert "-i" in job.command and "sale,stock" in job.command
     assert job.command[-2:] == ["--with-demo", "--stop-after-init"]

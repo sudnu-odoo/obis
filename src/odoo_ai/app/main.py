@@ -50,7 +50,7 @@ def main() -> None:
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     commands.load_all()
     token = "dev" if args.server_only else secrets.token_urlsafe(32)
-    port = args.port or _free_port()
+    port = args.port or _window_port()
     bus = EventBus()
     desktop = Desktop(f"http://127.0.0.1:{port}/?token={token}", bus.emit)
     ctx = build_context(bus, desktop)
@@ -89,10 +89,20 @@ def _give_shared_databases_one_project(workspace: Workspace) -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
+# The window keeps what the UI saves (theme, text size, layout) per address, so the
+# same port every launch is what makes those choices stick.
+WINDOW_PORT = 47821
+
+
+def _window_port() -> int:
+    for port in (WINDOW_PORT, 0):
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return int(probe.getsockname()[1])
+    raise OSError("No free local port for the window.")
 
 
 if __name__ == "__main__":

@@ -65,7 +65,7 @@ describe("Sidebar", () => {
     setup({ running: ["s2"] });
     expect(screen.getByRole("button", { name: "Delivery window" })).toHaveAttribute(
       "title",
-      expect.stringContaining("Online · 19.2"),
+      expect.stringContaining("Online · saas-19.2"),
     );
     const invoice = screen.getByRole("button", { name: "Invoice layout" }).parentElement!;
     expect(within(invoice).getByRole("status", { name: "Working" })).toBeInTheDocument();

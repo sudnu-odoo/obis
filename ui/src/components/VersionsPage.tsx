@@ -3,10 +3,9 @@ import type { Download, DownloadStep, OdooDownloads } from "../app/useOdooDownlo
 import { useOdooVersions } from "../app/useOdooVersions";
 import { useGithub, useVersionActions } from "../app/useVersionActions";
 import { useGithubSignIn } from "../app/useGithubSignIn";
-import GithubCode from "./GithubCode";
+import GithubKeyStep from "./GithubKeyStep";
 import { sizeText } from "../lib/odooApps";
 import type { Edition, VersionInfo } from "../lib/types";
-import { versionLabel } from "../lib/versions";
 import DownloadVersionForm from "./DownloadVersionForm";
 
 const edition = (v: VersionInfo) =>
@@ -48,6 +47,12 @@ function stepText(which: Edition, step: DownloadStep): string {
     default:
       return `${name}: failed (${step.message})`;
   }
+}
+
+/** The running step's share done, or `null` while it cannot tell. */
+function downloadPercent(d: Download): number | null {
+  const step = [d.community, d.enterprise].find((s) => s?.state === "running");
+  return step?.progress ?? null;
 }
 
 function downloadText(d: Download): string {
@@ -103,11 +108,11 @@ export default function VersionsPage({ sourceDownloads }: { sourceDownloads: Odo
               key={v.version}
               className="settings-row"
               role="group"
-              aria-label={`Odoo ${versionLabel(v.version)}`}
+              aria-label={`Odoo ${v.version}`}
               aria-busy={inProgress(v.version) || !!busy[v.version] || undefined}
             >
               <div className="settings-row-text">
-                <span>Odoo {versionLabel(v.version)}</span>
+                <span>Odoo {v.version}</span>
                 <small>
                   {busy[v.version] ?? `${edition(v)} · ${sizeText(v.sizeBytes)} · ${updatedText(v.updated)}`}
                 </small>
@@ -155,15 +160,25 @@ export default function VersionsPage({ sourceDownloads }: { sourceDownloads: Odo
             key={version}
             className="settings-row"
             role="group"
-            aria-label={`Odoo ${versionLabel(version)}`}
+            aria-label={`Odoo ${version}`}
             aria-busy={inProgress(version) || undefined}
           >
             <div className="settings-row-text">
-              <span>Odoo {versionLabel(version)}</span>
+              <span>Odoo {version}</span>
               <small>{downloadText(downloads[version])}</small>
+              {downloadPercent(downloads[version]) !== null && (
+                <progress
+                  className="download-bar"
+                  max={100}
+                  value={downloadPercent(downloads[version])!}
+                  aria-label={`Odoo ${version} download`}
+                />
+              )}
               {folder && <small className="settings-path">{`${folder}/${version}`}</small>}
             </div>
-            {inProgress(version) && <span className="spinner" aria-hidden="true" />}
+            {inProgress(version) && downloadPercent(downloads[version]) === null && (
+              <span className="spinner" aria-hidden="true" />
+            )}
           </div>
         ))}
         {versions.loading && (
@@ -183,7 +198,7 @@ export default function VersionsPage({ sourceDownloads }: { sourceDownloads: Odo
             <small>
               {github?.connected
                 ? "Connected: versions can be downloaded and are updated every week."
-                : "Optional: only needed to download versions. Sign in with your GitHub account."}
+                : "Needed for Enterprise: connect your GitHub account once."}
             </small>
             {github?.connected && (
               <small>
@@ -192,10 +207,10 @@ export default function VersionsPage({ sourceDownloads }: { sourceDownloads: Odo
                   : "Odoo Enterprise: no access with this account, so only Community can be downloaded."}
               </small>
             )}
-            {signIn.device && <GithubCode device={signIn.device} />}
+            {signIn.githubKey && <GithubKeyStep githubKey={signIn.githubKey} />}
             {signIn.error && <p className="form-error">{signIn.error}</p>}
           </div>
-          {github && !github.connected && !signIn.device && (
+          {github && !github.connected && !signIn.githubKey && (
             <button className="btn btn-small" disabled={signIn.starting} onClick={signIn.start}>
               Connect GitHub
             </button>

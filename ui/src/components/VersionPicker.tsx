@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { usePopover } from "../app/usePopover";
-import { versionLabel } from "../lib/versions";
 
 export default function VersionPicker({
   versions,
@@ -12,12 +11,26 @@ export default function VersionPicker({
   onChange: (version: string) => void;
 }) {
   const { open, setOpen, root } = usePopover();
-  const [up, setUp] = useState(false);
+  // Fixed to the window so a scrolling settings page never clips the list.
+  const [place, setPlace] = useState<CSSProperties>({});
+  const [query, setQuery] = useState("");
+  const shown = versions.filter((v) => v.toLowerCase().includes(query.trim().toLowerCase()));
+  const choose = (v: string) => {
+    onChange(v);
+    setOpen(false);
+    setQuery("");
+  };
 
   function toggle() {
     const box = root.current?.getBoundingClientRect();
-    // The list is at most 260 px tall: open it where it fits.
-    if (box) setUp(window.innerHeight - box.bottom < 270 && box.top > window.innerHeight - box.bottom);
+    if (box) {
+      const below = window.innerHeight - box.bottom;
+      const up = below < 350 && box.top > below;
+      setPlace({
+        right: window.innerWidth - box.right,
+        ...(up ? { bottom: window.innerHeight - box.top + 4 } : { top: box.bottom + 4 }),
+      });
+    }
     setOpen((o) => !o);
   }
 
@@ -26,45 +39,55 @@ export default function VersionPicker({
       <button
         type="button"
         className="btn btn-small version-picker-button"
-        aria-label={`Version to add: ${value ? versionLabel(value) : "none chosen"}`}
+        aria-label={`Version to add: ${value ? value : "none chosen"}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={toggle}
       >
-        {value ? versionLabel(value) : "Choose…"}
+        {value ? value : "Choose…"}
         <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
           <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </button>
       {open && (
-        <ul
-          className={"menu version-list" + (up ? " version-list-up" : "")}
-          role="listbox"
-          aria-label="Versions Odoo publishes"
-        >
-          {versions.map((v) => (
-            <li
-              key={v}
-              role="option"
-              aria-selected={v === value}
-              className="menu-item"
-              tabIndex={0}
-              onClick={() => {
-                onChange(v);
-                setOpen(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onChange(v);
-                  setOpen(false);
-                }
-              }}
-            >
-              {versionLabel(v)}
-            </li>
-          ))}
-        </ul>
+        <div className="menu version-list" style={place}>
+          <input
+            className="version-search"
+            type="search"
+            placeholder="Search, e.g. saas-19 or 18.0"
+            aria-label="Search versions"
+            value={query}
+            autoFocus
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && shown.length) {
+                e.preventDefault();
+                choose(shown[0]);
+              }
+            }}
+          />
+          <ul role="listbox" aria-label="Versions Odoo publishes">
+            {shown.map((v) => (
+              <li
+                key={v}
+                role="option"
+                aria-selected={v === value}
+                className="menu-item"
+                tabIndex={0}
+                onClick={() => choose(v)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    choose(v);
+                  }
+                }}
+              >
+                {v}
+              </li>
+            ))}
+            {!shown.length && <li className="menu-item version-none">No version matches</li>}
+          </ul>
+        </div>
       )}
     </div>
   );

@@ -6,7 +6,7 @@
 # builds it that way from the downloaded source when no published image exists:
 #
 #   cp <odoo>/requirements.txt . && docker build --build-arg VERSION=19.0 \
-#       --build-arg UBUNTU=noble -t odoo-ai-runtime:19.0 .
+#       --build-arg UBUNTU=noble -t odoo-ai-runtime:19.0-r$(cat REVISION) .
 #
 # Ubuntu per series, as Odoo builds it: 16.0 and 17.0 on jammy (Python 3.10),
 # 18.0 and newer on noble (Python 3.12).
@@ -38,9 +38,10 @@ RUN set -eux; \
     python3 -m venv /opt/venv; \
     # Odoo pins gevent 21.8.0 for jammy, which predates Python 3.10 and no longer builds.
     sed -i 's/gevent==21.8.0/gevent==21.12.0/' /tmp/requirements.txt; \
-    pip install --upgrade pip wheel setuptools; \
+    # Odoo 16.0 to 18.0 import pkg_resources, which setuptools 81 removed.
+    pip install --upgrade pip wheel "setuptools<81"; \
     pip install -r /tmp/requirements.txt; \
-    python3 -c "import babel, lxml, psycopg2, werkzeug, PIL"; \
+    python3 -c "import babel, lxml, psycopg2, werkzeug, PIL, pkg_resources"; \
     rm /tmp/requirements.txt; \
     apt-get purge -y build-essential python3-dev; \
     apt-get autoremove -y; \

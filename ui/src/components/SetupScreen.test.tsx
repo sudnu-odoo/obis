@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Setup } from "../app/useSetup";
 import { api } from "../lib/api";
-import { openExternal } from "../lib/openExternal";
 import type { SetupStatus, SetupTask } from "../lib/types";
 import SetupScreen from "./SetupScreen";
 
@@ -12,11 +11,8 @@ let progress: Progress = () => {};
 vi.mock("../lib/api", () => ({
   api: {
     githubConnect: vi.fn(async () => ({
-      userCode: "ABCD-1234",
-      verificationUri: "https://github.com/login/device",
-      expiresIn: 900,
-      deviceCode: "",
-      interval: 5,
+      publicKey: "ssh-ed25519 AAAAkey",
+      addUrl: "https://github.com/settings/ssh/new",
     })),
     onSetupProgress: vi.fn(async (handler: Progress) => {
       progress = handler;
@@ -24,7 +20,6 @@ vi.mock("../lib/api", () => ({
     }),
   },
 }));
-vi.mock("../lib/openExternal", () => ({ openExternal: vi.fn(async () => {}) }));
 
 vi.mock("../lib/pickFolder", () => ({ pickFolder: vi.fn(async () => "/home/me/odev/worktrees/19.0") }));
 
@@ -127,7 +122,7 @@ describe("SetupScreen", () => {
       enterprise: false,
       unreachable: false,
     });
-    expect(row("GitHub")).toHaveTextContent("Optional");
+    expect(row("GitHub")).toHaveTextContent("Needed for Enterprise");
     expect(row("Odoo source")).toHaveTextContent("nothing is downloaded");
   });
 
@@ -137,7 +132,7 @@ describe("SetupScreen", () => {
       found: ["saas-19.2", "19.0", "18.0", "17.0", "saas-18.4"].map(found),
     });
     expect(row("Odoo source")).toHaveTextContent(
-      "Found on this computer: Odoo 19.2, 19.0, 18.0, 17.0 and 1 more",
+      "Found on this computer: Odoo saas-19.2, 19.0, 18.0, 17.0 and 1 more",
     );
     await userEvent.click(screen.getByRole("button", { name: "Set up everything" }));
     expect(s.setUpEverything).toHaveBeenCalled();
@@ -150,7 +145,7 @@ describe("SetupScreen", () => {
     });
     expect(row("Odoo source")).toHaveAttribute("data-state", "done");
     expect(row("Odoo source")).toHaveTextContent("Using Odoo 19.0, 20.0.");
-    expect(row("Odoo source")).toHaveTextContent("Also found: 19.4, 19.2, 18.0");
+    expect(row("Odoo source")).toHaveTextContent("Also found: saas-19.4, saas-19.2, 18.0");
     await userEvent.click(within(row("Odoo source")).getByRole("button", { name: "Use them too" }));
     expect(s.useFound).toHaveBeenCalled();
   });
@@ -175,7 +170,7 @@ describe("SetupScreen", () => {
 
   it("says which versions are in use", () => {
     setup({ versions: ["saas-19.2", "19.0"] });
-    expect(row("Odoo source")).toHaveTextContent("Using Odoo 19.2, 19.0.");
+    expect(row("Odoo source")).toHaveTextContent("Using Odoo saas-19.2, 19.0.");
     expect(row("Odoo source")).toHaveAttribute("data-state", "done");
   });
 
@@ -317,17 +312,20 @@ describe("SetupScreen", () => {
       unreachable: false,
     });
     await userEvent.click(within(row("GitHub")).getByRole("button", { name: "Connect GitHub" }));
-    const code = await within(row("GitHub")).findByRole("group", { name: "GitHub sign-in code" });
-    expect(code).toHaveTextContent("ABCD-1234");
-    expect(code).toHaveTextContent("Paste the code on the GitHub page, then click Authorize.");
+    const code = await within(row("GitHub")).findByRole("group", { name: "GitHub key" });
+    expect(code).toHaveTextContent("Click Add SSH key");
+    expect(code).toHaveTextContent("paste it in the Key box");
     expect(code).toHaveTextContent("Waiting for GitHub");
 
-    await userEvent.click(within(code).getByRole("button", { name: "Copy code & open GitHub" }));
-    expect(writeText).toHaveBeenCalledWith("ABCD-1234");
-    expect(openExternal).toHaveBeenCalledWith("https://github.com/login/device");
+    await userEvent.click(within(code).getByRole("button", { name: "Copy the key" }));
+    expect(writeText).toHaveBeenCalledWith("ssh-ed25519 AAAAkey");
+    expect(within(code).getByRole("button", { name: "Copied" })).toBeInTheDocument();
 
     act(() =>
-      progress({ key: "github", task: { state: "running", progress: null, message: "Type the code" } }),
+      progress({
+        key: "github",
+        task: { state: "running", progress: null, message: "Paste the key on GitHub" },
+      }),
     );
     expect(s.refresh).not.toHaveBeenCalled();
     act(() =>
@@ -335,9 +333,7 @@ describe("SetupScreen", () => {
     );
     expect(s.refresh).toHaveBeenCalled();
     expect(row("GitHub")).toHaveTextContent("The code expired.");
-    expect(
-      within(row("GitHub")).queryByRole("group", { name: "GitHub sign-in code" }),
-    ).not.toBeInTheDocument();
+    expect(within(row("GitHub")).queryByRole("group", { name: "GitHub key" })).not.toBeInTheDocument();
     expect(within(row("GitHub")).getByRole("button", { name: "Connect GitHub" })).toBeInTheDocument();
   });
 

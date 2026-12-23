@@ -33,8 +33,12 @@ echo "Packaging"
 install -Dm755 "$ROOT/packaging/deb/launcher.sh" "$PKG/usr/bin/odoo-ai-desktop"
 install -Dm644 "$ROOT/packaging/deb/odoo-ai-desktop.desktop" \
   "$PKG/usr/share/applications/odoo-ai-desktop.desktop"
-install -Dm644 "$ROOT/packaging/deb/icon.png" \
-  "$PKG/usr/share/icons/hicolor/256x256/apps/odoo-ai-desktop.png"
+for size in 16 24 32 48 64 128 256 512; do
+  install -Dm644 "$ROOT/packaging/deb/icons/$size.png" \
+    "$PKG/usr/share/icons/hicolor/${size}x${size}/apps/odoo-ai-desktop.png"
+done
+install -Dm644 "$ROOT/packaging/deb/icons/obis.svg" \
+  "$PKG/usr/share/icons/hicolor/scalable/apps/odoo-ai-desktop.svg"
 mkdir -p "$PKG/DEBIAN"
 sed "s/@VERSION@/$VERSION/" "$ROOT/packaging/deb/control.in" > "$PKG/DEBIAN/control"
 echo "Installed-Size: $(du -sk "$PKG" | cut -f1)" >> "$PKG/DEBIAN/control"

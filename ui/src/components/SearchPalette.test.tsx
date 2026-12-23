@@ -73,7 +73,7 @@ describe("SearchPalette", () => {
     const said = screen.getByRole("group", { name: "In conversations" });
     expect(said).toContainElement(hit);
     expect(hit).toHaveTextContent("Acme");
-    expect(hit).toHaveTextContent("Online · 19.2");
+    expect(hit).toHaveTextContent("Online · saas-19.2");
     expect(hit).toHaveTextContent("expiration_date is already printed");
     expect(screen.getByRole("group", { name: "Sessions" })).toHaveTextContent("Expiration in the title");
   });

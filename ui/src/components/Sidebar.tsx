@@ -3,7 +3,6 @@ import UsageStatus from "./UsageStatus";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useClosedProjects } from "../app/useClosedProjects";
 import type { ProjectInfo, SessionMeta, SessionRef } from "../lib/types";
-import { versionLabel } from "../lib/versions";
 import { Icon, type IconName } from "./Icon";
 import RowMenu from "./RowMenu";
 
@@ -322,7 +321,10 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <div className="sidebar-title">
-        <span className="brand">Odoo AI Desktop</span>
+        <span className="brand">
+          <img className="brand-logo" src="/obis-icon.svg" alt="" width={22} height={22} />
+          Obis
+        </span>
         <button className="icon-btn" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
           <Icon name="settings" />
         </button>
@@ -566,7 +568,7 @@ function SessionRow(p: SessionRowProps) {
 /** "Online · 19.2 · 2h": hosting and version when chosen, and how long ago it was used. */
 function sessionMeta(s: SessionMeta): string {
   const hosting = s.hosting === "online" ? "Online" : s.hosting === "sh" ? "Odoo.sh" : null;
-  return [hosting, s.version ? versionLabel(s.version) : null, ago(s.updated_at)].filter(Boolean).join(" · ");
+  return [hosting, s.version ? s.version : null, ago(s.updated_at)].filter(Boolean).join(" · ");
 }
 
 /** "now", "5m", "2h", "3d" since a time in ms; nothing when unknown. */
