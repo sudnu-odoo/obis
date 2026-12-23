@@ -1,7 +1,7 @@
 import pytest
 
-from odoo_ai.runtime.errors import OdooError
-from odoo_ai.runtime.version import OdooVersion, latest_saas
+from obis.runtime.errors import OdooError
+from obis.runtime.version import OdooVersion, latest_saas
 
 
 def v(text: str) -> OdooVersion:

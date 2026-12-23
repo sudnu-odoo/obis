@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Obis
+GenericName=Odoo Business Assistant
+Comment=Answers Odoo questions, prepares RFPs and gap analyses, and draws specifications
+Exec=obis
+Icon=obis
+Terminal=false
+Categories=Development;Office;
+StartupWMClass=obis

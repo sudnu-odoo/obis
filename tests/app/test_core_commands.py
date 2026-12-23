@@ -7,13 +7,13 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from odoo_ai.app.commands import projects, sessions, settings, skills  # noqa: F401
-from odoo_ai.app.events import EventBus
-from odoo_ai.app.server import TOKEN_HEADER, create_server
-from odoo_ai.core.running import RunningSessions
-from odoo_ai.core.settings import SettingsStore
-from odoo_ai.core.transcript import Assistant, User
-from odoo_ai.core.workspace import Workspace
+from obis.app.commands import projects, sessions, settings, skills  # noqa: F401
+from obis.app.events import EventBus
+from obis.app.server import TOKEN_HEADER, create_server
+from obis.core.running import RunningSessions
+from obis.core.settings import SettingsStore
+from obis.core.transcript import Assistant, User
+from obis.core.workspace import Workspace
 
 
 class Harness:

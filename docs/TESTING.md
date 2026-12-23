@@ -9,12 +9,12 @@ note what you see.
 ## 1. From the source folder (quickest)
 
 ```bash
-cd ~/Documents/Projects/odoo-ai-desktop
+cd ~/Documents/Projects/obis
 make install    # once
 make run        # builds the UI and opens the window
 ```
 
-Your data goes to `~/OdooAI` (projects) and `~/.local/share/odoo-ai-desktop`
+Your data goes to `~/Obis` (projects) and `~/.local/share/obis`
 (Odoo sources and sign-in). The Rust app's data is not touched.
 
 UI-only check, without the window: `make dev`, then open
@@ -23,11 +23,11 @@ http://localhost:1420/?token=dev in a browser.
 ## 2. From the installer
 
 ```bash
-sudo apt install ./dist/odoo-ai-desktop_0.1.0_amd64.deb
+sudo apt install ./dist/obis_0.1.0_amd64.deb
 ```
 
-Then open **Odoo AI Desktop** from your apps. Remove it with
-`sudo apt remove odoo-ai-desktop`.
+Then open **Obis** from your apps. Remove it with
+`sudo apt remove obis`.
 
 ## What to check, in order
 
@@ -42,7 +42,7 @@ Then open **Odoo AI Desktop** from your apps. Remove it with
 6. **A spec:** ask for a small change. Screenshots appear and the drawing
    builds.
 7. **Speed and memory of the window:** run
-   `bench/measure_app.sh /usr/bin/odoo-ai-desktop` and
+   `bench/measure_app.sh /usr/bin/obis` and
    `bench/measure_app.sh /usr/bin/odoo-dev-specs`, then add both to
    `docs/BASELINE.md`.
 

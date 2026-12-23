@@ -16,12 +16,12 @@ from typing import Any
 import pytest
 from mcp import Client
 
-from odoo_ai.core.project_databases import NEEDS_DATABASE_FILE
-from odoo_ai.mcp.browser import screenshots
-from odoo_ai.mcp.errors import ToolError, error_text
-from odoo_ai.mcp.server import SCENE_FILE, DiagramServer, mcp_server
-from odoo_ai.mcp.shots import Capture, Shot, Viewport, elements_to_json
-from odoo_ai.runtime.runtime import Running
+from obis.core.project_databases import NEEDS_DATABASE_FILE
+from obis.mcp.browser import screenshots
+from obis.mcp.errors import ToolError, error_text
+from obis.mcp.server import SCENE_FILE, DiagramServer, mcp_server
+from obis.mcp.shots import Capture, Shot, Viewport, elements_to_json
+from obis.runtime.runtime import Running
 
 SITE = {
     "web/login/index.html": '<form action="/after/"><input name="login"><input name="password">'

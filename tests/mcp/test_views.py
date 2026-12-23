@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from odoo_ai.mcp.views import Rpc, catalog, read
+from obis.mcp.views import Rpc, catalog, read
 
 FORM = """<form>
 <header>

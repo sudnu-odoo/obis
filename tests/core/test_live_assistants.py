@@ -9,17 +9,17 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core import skills
-from odoo_ai.core.assistant import AssistantConfig
-from odoo_ai.core.assistants import Assistants
-from odoo_ai.core.chat import send_message
-from odoo_ai.core.claude import catalog, one_shot
-from odoo_ai.core.events import ChatEvent, Finished, PlanUsage
-from odoo_ai.core.locate import locate
-from odoo_ai.core.providers import Provider
-from odoo_ai.core.settings import SettingsStore
-from odoo_ai.core.transcript import Assistant
-from odoo_ai.core.workspace import Workspace
+from obis.core import skills
+from obis.core.assistant import AssistantConfig
+from obis.core.assistants import Assistants
+from obis.core.chat import send_message
+from obis.core.claude import catalog, one_shot
+from obis.core.events import ChatEvent, Finished, PlanUsage
+from obis.core.locate import locate
+from obis.core.providers import Provider
+from obis.core.settings import SettingsStore
+from obis.core.transcript import Assistant
+from obis.core.workspace import Workspace
 
 pytestmark = pytest.mark.live
 
@@ -33,9 +33,9 @@ def real(provider: Provider, model: str | None = None) -> AssistantConfig:
 
 
 def mcp_program() -> Path:
-    found = Path(sys.executable).parent / "odoo-ai-mcp"
+    found = Path(sys.executable).parent / "obis-mcp"
     if not found.is_file():
-        found = Path(shutil.which("odoo-ai-mcp") or "")
+        found = Path(shutil.which("obis-mcp") or "")
     assert found.is_file(), "install the app first: pip install -e ."
     return found
 

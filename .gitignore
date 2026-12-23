@@ -19,8 +19,8 @@ build/
 dist/
 *.deb
 target/
-src/odoo_ai/ui/
-src/odoo_ai/runtime/image/requirements.txt
+src/obis/ui/
+src/obis/runtime/image/requirements.txt
 
 # Benchmarks: the generated dataset and the Rust build
 bench/data/

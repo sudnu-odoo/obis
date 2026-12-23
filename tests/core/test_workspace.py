@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.providers import Provider
-from odoo_ai.core.transcript import Assistant, Tool, TranscriptEntry, User
-from odoo_ai.core.workspace import Workspace
+from obis.core.providers import Provider
+from obis.core.transcript import Assistant, Tool, TranscriptEntry, User
+from obis.core.workspace import Workspace
 
 CLAUDE = Provider.CLAUDE
 

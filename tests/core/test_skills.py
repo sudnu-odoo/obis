@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core import guides, skills
-from odoo_ai.core.skills import BUILT_IN, SkillDraft
-from odoo_ai.core.workspace import Workspace
+from obis.core import guides, skills
+from obis.core.skills import BUILT_IN, SkillDraft
+from obis.core.workspace import Workspace
 
 
 @pytest.fixture

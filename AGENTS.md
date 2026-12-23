@@ -1,19 +1,19 @@
 # Development conventions
 
-Odoo AI Desktop is the Python rewrite of the Rust proof of concept in
+Obis is the Python rewrite of the Rust proof of concept in
 `../odoo-dev-specs`. When behaviour is unclear, the Rust app is the reference.
 See `docs/PLAN.md`, `docs/FEATURES.md` and `docs/BASELINE.md`.
 
 ## Architecture
 
-- `src/odoo_ai/app`: window, local server, commands (one module per UI area in
+- `src/obis/app`: window, local server, commands (one module per UI area in
   `app/commands/`). Commands only translate between the UI and the feature
   packages; they hold no business rules.
-- `src/odoo_ai/core`: workspace, projects, sessions, chat, AI assistants, skills.
-- `src/odoo_ai/runtime`: Odoo sources, GitHub, Docker, databases.
-- `src/odoo_ai/excalidraw`, `src/odoo_ai/mcp`: drawings and the AI's tools.
+- `src/obis/core`: workspace, projects, sessions, chat, AI assistants, skills.
+- `src/obis/runtime`: Odoo sources, GitHub, Docker, databases.
+- `src/obis/excalidraw`, `src/obis/mcp`: drawings and the AI's tools.
 - Feature packages never import from `app`. Files and folders are located only in
-  `odoo_ai/paths.py`.
+  `obis/paths.py`.
 - The UI's types in `ui/src/lib/bindings` are the contract: Python models must
   serialize to exactly those shapes (pydantic aliases where needed).
 - Keep blocking work (files, processes, Docker, network) out of the event loop:

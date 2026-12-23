@@ -1,5 +1,5 @@
-from odoo_ai.core.events import Finished, TextDelta, ToolFinished, ToolStarted
-from odoo_ai.core.transcript import Assistant, Error, Tool, TurnRecorder, User
+from obis.core.events import Finished, TextDelta, ToolFinished, ToolStarted
+from obis.core.transcript import Assistant, Error, Tool, TurnRecorder, User
 
 
 def record(events: list) -> list:

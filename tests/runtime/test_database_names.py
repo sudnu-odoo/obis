@@ -1,4 +1,4 @@
-from odoo_ai.runtime.database_names import MAX_NAME, DatabaseSpec, DbName, demo_flags
+from obis.runtime.database_names import MAX_NAME, DatabaseSpec, DbName, demo_flags
 
 
 def database_name(version: str, modules: list[str], demo: bool, ee: bool) -> str:

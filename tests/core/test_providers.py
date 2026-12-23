@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from odoo_ai.app.registry import to_json
-from odoo_ai.core.providers import (
+from obis.app.registry import to_json
+from obis.core.providers import (
     Provider,
     ProviderStatus,
     claude_logged_in,

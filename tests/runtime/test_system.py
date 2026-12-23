@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from odoo_ai.runtime import doctor, system
-from odoo_ai.runtime.docker_engine import EngineState
-from odoo_ai.runtime.sources import BrokenSource, Edition, SourceMissing, SourceReady, VersionInfo
-from odoo_ai.runtime.support import AssistantLine, SupportReport, redact
-from odoo_ai.runtime.system import Fix, SystemProbe
+from obis.runtime import doctor, system
+from obis.runtime.docker_engine import EngineState
+from obis.runtime.sources import BrokenSource, Edition, SourceMissing, SourceReady, VersionInfo
+from obis.runtime.support import AssistantLine, SupportReport, redact
+from obis.runtime.system import Fix, SystemProbe
 
 
 def test_a_ready_machine_needs_nothing():

@@ -1,4 +1,4 @@
-from odoo_ai.excalidraw.text import CHAR_WIDTH, FONT_SIZE, measure, wrap
+from obis.excalidraw.text import CHAR_WIDTH, FONT_SIZE, measure, wrap
 
 
 def test_wraps_at_word_boundaries():

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds every Odoo runtime image from src/odoo_ai/runtime/image (bump its REVISION
+# Builds every Odoo runtime image from src/obis/runtime/image (bump its REVISION
 # with any change) and proves each one works the way the app uses it: as the person's
 # uid, with the source mounted read-only, against postgres:16. Prints one PASS/FAIL line per version at the end.
 #
@@ -9,13 +9,13 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-RECIPE="$ROOT/src/odoo_ai/runtime/image"
+RECIPE="$ROOT/src/obis/runtime/image"
 SOURCES="${1:-$HOME/odev/worktrees}"
 shift || true
 VERSIONS=("${@:-16.0 17.0 18.0 19.0 20.0}")
 read -r -a VERSIONS <<<"${VERSIONS[*]}"
-NET=odoo-ai-check
-PG=odoo-ai-check-postgres
+NET=obis-check
+PG=obis-check-postgres
 LOGS="$(mktemp -d)"
 declare -A RESULT
 
@@ -36,7 +36,7 @@ until docker exec "$PG" pg_isready -U odoo -q; do sleep 1; done
 for v in "${VERSIONS[@]}"; do
   src="$SOURCES/$v/odoo"
   log="$LOGS/$v.log"
-  tag="odoo-ai-runtime-check:$v"
+  tag="obis-runtime-check:$v"
   if [[ ! -f "$src/odoo-bin" ]]; then
     RESULT[$v]="SKIP  no source at $src"
     continue

@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.mcp.browser import screenshot, screenshots, undo_after
-from odoo_ai.mcp.errors import ToolError, error_text
-from odoo_ai.mcp.page_scripts import elements_js
-from odoo_ai.mcp.shots import (
+from obis.mcp.browser import screenshot, screenshots, undo_after
+from obis.mcp.errors import ToolError, error_text
+from obis.mcp.page_scripts import elements_js
+from obis.mcp.shots import (
     KINDS,
     Capture,
     Element,

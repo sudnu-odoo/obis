@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from odoo_ai.core.locate import find_executable, user_bin_dirs
+from obis.core.locate import find_executable, user_bin_dirs
 
 
 def make(path: Path, executable: bool) -> None:

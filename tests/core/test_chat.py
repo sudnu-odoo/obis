@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core import attachments, project_context
-from odoo_ai.core.assistant import AssistantConfig
-from odoo_ai.core.chat import Prompt, send_message
-from odoo_ai.core.events import ChatEvent, Conversation, Finished, Warning
-from odoo_ai.core.models import Effort
-from odoo_ai.core.providers import Provider
-from odoo_ai.core.transcript import Assistant, Error, Tool, User
-from odoo_ai.core.workspace import SessionMeta, Workspace
+from obis.core import attachments, project_context
+from obis.core.assistant import AssistantConfig
+from obis.core.chat import Prompt, send_message
+from obis.core.events import ChatEvent, Conversation, Finished, Warning
+from obis.core.models import Effort
+from obis.core.providers import Provider
+from obis.core.transcript import Assistant, Error, Tool, User
+from obis.core.workspace import SessionMeta, Workspace
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 AGY_CONVERSATION = "2b27c3b2-dade-4994-93db-adb0dfdb7252"
@@ -130,7 +130,7 @@ def test_failed_first_turn_keeps_message_and_error_but_not_started(env):
     assert isinstance(events[-1], Finished) and events[-1].is_error
     assert env.ws.read_transcript(env.session.id) == [
         User(text="hello"),
-        # Said plainly, with what to do (see odoo_ai.core.errors).
+        # Said plainly, with what to do (see obis.core.errors).
         Error(
             message="The assistant is logged out. Log in again from the model menu, then "
             "resend your message."

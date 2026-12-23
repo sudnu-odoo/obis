@@ -1,7 +1,7 @@
 name: Odoo runtime images
 
 # One image per Odoo series (Python, Odoo's libraries, wkhtmltopdf; no Odoo code).
-# Pushed to the repository named in src/odoo_ai/runtime/images.py
+# Pushed to the repository named in src/obis/runtime/images.py
 # (RUNTIME_IMAGE_REPOSITORY): keep both in step.
 
 on:
@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
     paths:
-      - src/odoo_ai/runtime/image/**
+      - src/obis/runtime/image/**
       - .github/workflows/runtime-images.yml
 
 permissions:
@@ -17,7 +17,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/odoo-ai-runtime
+  IMAGE: ghcr.io/${{ github.repository_owner }}/obis-runtime
 
 jobs:
   build:
@@ -41,14 +41,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Recipe revision
         id: recipe
-        run: echo "revision=$(cat src/odoo_ai/runtime/image/REVISION)" >> "$GITHUB_OUTPUT"
+        run: echo "revision=$(cat src/obis/runtime/image/REVISION)" >> "$GITHUB_OUTPUT"
       - name: Odoo's requirements for this series
         run: >
-          curl -fsSL -o src/odoo_ai/runtime/image/requirements.txt
+          curl -fsSL -o src/obis/runtime/image/requirements.txt
           "https://raw.githubusercontent.com/odoo/odoo/${{ matrix.version }}/requirements.txt"
       - uses: docker/build-push-action@v6
         with:
-          context: src/odoo_ai/runtime/image
+          context: src/obis/runtime/image
           platforms: linux/amd64
           build-args: |
             VERSION=${{ matrix.version }}

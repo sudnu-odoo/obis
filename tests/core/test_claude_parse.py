@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.claude import parse_line
-from odoo_ai.core.events import (
+from obis.core.claude import parse_line
+from obis.core.events import (
     Finished,
     PlanUsage,
     PlanWindow,

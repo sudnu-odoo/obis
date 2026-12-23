@@ -1,7 +1,7 @@
 import stat
 import subprocess
 
-from odoo_ai.runtime.github import GithubAccount
+from obis.runtime.github import GithubAccount
 
 
 def fake_ssh(tmp_path, answer: str):

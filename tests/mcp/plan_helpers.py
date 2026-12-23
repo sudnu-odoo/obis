@@ -4,9 +4,9 @@ import itertools
 import json
 from typing import Any
 
-from odoo_ai.excalidraw import Scene
-from odoo_ai.mcp.plan import ShotData, SpecPlan
-from odoo_ai.mcp.shots import Element, Kind
+from obis.excalidraw import Scene
+from obis.mcp.plan import ShotData, SpecPlan
+from obis.mcp.shots import Element, Kind
 
 EMPTY = (
     '{"type":"excalidraw","version":2,"source":"x","elements":[],'

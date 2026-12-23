@@ -1,6 +1,6 @@
-# Odoo AI Desktop: rewrite plan
+# Obis: rewrite plan
 
-Odoo AI Desktop is the new name for Odoo Dev Specs. This plan covers
+Obis is the new name for Odoo Dev Specs. This plan covers
 rewriting it from Rust to Python. The Rust app in `odoo-dev-specs` stays
 untouched and serves as the reference: whenever we are unsure how something
 should behave, the answer is "like the Rust app does".
@@ -14,7 +14,7 @@ Status: **draft for review**. No code is written until this plan is approved.
 A business user (not a developer) can:
 
 1. install one `.deb` file on Ubuntu 22.04, 24.04 or 26.04,
-2. click the **Odoo AI Desktop** icon,
+2. click the **Obis** icon,
 3. sign in once to GitHub and once to their AI assistant,
 4. start writing specs right away.
 
@@ -43,7 +43,7 @@ Maintainers who know Odoo and Python, but not Rust, can maintain the app.
 ```
 ┌──────────────────────── the user's laptop ─────────────────────────┐
 │                                                                    │
-│  Odoo AI Desktop (one program, written in Python)                  │
+│  Obis (one program, written in Python)                  │
 │  ┌──────────────────────┐    ┌──────────────────────────────────┐  │
 │  │ Window (React UI,     │◄──►│ Backend (Python)                 │  │
 │  │ copied from today)    │    │ projects, chats, specs, setup    │  │
@@ -116,11 +116,11 @@ These choices are aimed at maintainers.
 
 | Rust today (lines) | Python package | What it covers |
 | --- | --- | --- |
-| `odoo-runtime` (6.3k) | `odoo_ai/runtime` | Odoo sources, GitHub, databases, starting and stopping Odoo. It is rebuilt on Docker, so this part changes the most. |
-| `specs-core` (12.1k) | `odoo_ai/core` | Workspace, projects, sessions, settings, attachments, skills, guides, AI providers, chat runner, usage. |
-| `specs-mcp` (10.5k) | `odoo_ai/mcp` | MCP tools, spec plan and layout, screenshots, views, model graph. `graph_build.py` is already Python. |
-| `excalidraw` (2.1k) | `odoo_ai/excalidraw` | Building Excalidraw drawings. |
-| `src-tauri` (3.9k) | `odoo_ai/app` | Window, the 94 commands (now HTTP endpoints), events, setup, updates. |
+| `odoo-runtime` (6.3k) | `obis/runtime` | Odoo sources, GitHub, databases, starting and stopping Odoo. It is rebuilt on Docker, so this part changes the most. |
+| `specs-core` (12.1k) | `obis/core` | Workspace, projects, sessions, settings, attachments, skills, guides, AI providers, chat runner, usage. |
+| `specs-mcp` (10.5k) | `obis/mcp` | MCP tools, spec plan and layout, screenshots, views, model graph. `graph_build.py` is already Python. |
+| `excalidraw` (2.1k) | `obis/excalidraw` | Building Excalidraw drawings. |
+| `src-tauri` (3.9k) | `obis/app` | Window, the 94 commands (now HTTP endpoints), events, setup, updates. |
 | `ui` (18k) | `ui` | Copied. Only `lib/api.ts` and the small dialog helpers are rewritten. |
 
 ## 5. Installation and first launch

@@ -2,17 +2,17 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.assistant import AssistantConfig
-from odoo_ai.core.models import Effort
-from odoo_ai.core.providers import Provider, ProviderStatus, status
-from odoo_ai.core.settings import Settings
-from odoo_ai.core.turn import (
+from obis.core.assistant import AssistantConfig
+from obis.core.models import Effort
+from obis.core.providers import Provider, ProviderStatus, status
+from obis.core.settings import Settings
+from obis.core.turn import (
     AssistantNotReadyError,
     RefusedError,
     TurnRequest,
     prepare_turn,
 )
-from odoo_ai.core.workspace import SessionMeta
+from obis.core.workspace import SessionMeta
 
 
 def base() -> AssistantConfig:

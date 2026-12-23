@@ -9,11 +9,11 @@ install:            ## Python and UI dependencies
 	npm --prefix ui ci
 
 dev:                ## Backend on :1421 and the UI with hot reload on :1420 (open http://localhost:1420/?token=dev)
-	$(PY)/odoo-ai-desktop --server-only --port 1421 & npm --prefix ui run dev
+	$(PY)/obis --server-only --port 1421 & npm --prefix ui run dev
 
 run:                ## The desktop app with the built UI
 	npm --prefix ui run -s build
-	$(PY)/odoo-ai-desktop
+	$(PY)/obis
 
 test:               ## Python and UI tests (live tests excluded)
 	$(PY)/pytest -q

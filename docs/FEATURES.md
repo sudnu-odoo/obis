@@ -1,4 +1,4 @@
-# Odoo AI Desktop: feature checklist
+# Obis: feature checklist
 
 This list says what the current app (Odoo Dev Specs, Rust/Tauri, in
 `odoo-dev-specs`) does. The rewrite is finished when every box is ticked
@@ -279,4 +279,4 @@ These are dropped on purpose (see PLAN.md):
 - Connecting GitHub with an SSH key (the app's own key, added through `gh` in a terminal). It is replaced by an in-app device code, with HTTPS downloads and the token stored in the keyring. <sub>`github_connect` (SSH form)</sub>
 - Installing PostgreSQL, Python/venv, Git, Chrome and poppler on the computer with `pkexec`, and **Repair PostgreSQL**. Docker replaces them. <sub>`install_tools`, `repair_postgres`, `prepare_odoo` (host venv form)</sub>
 - Detecting odev worktrees and the usual folders automatically (`use_found_sources`, the "found" list in setup). It is replaced by the Advanced "use existing folder" setting. <sub>`use_found_sources`, `use_source_folder` in setup</sub>
-- The app's own data paths and name (`odoo-dev-specs`) change with the rebranding to `odoo-ai-desktop`.
+- The app's own data paths and name (`odoo-dev-specs`) change with the rebranding to `obis`.

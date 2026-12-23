@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 
-from odoo_ai.excalidraw import Scene
-from odoo_ai.mcp.errors import ToolError, error_text
-from odoo_ai.mcp.plan import ShotData, SpecPlan, build, heal
-from odoo_ai.mcp.shots import Element, PopupFailed
+from obis.excalidraw import Scene
+from obis.mcp.errors import ToolError, error_text
+from obis.mcp.plan import ShotData, SpecPlan, build, heal
+from obis.mcp.shots import Element, PopupFailed
 
 GOLDEN = Path(__file__).parents[1] / "fixtures" / "plan_golden"
 EMPTY = (

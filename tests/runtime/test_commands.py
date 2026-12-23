@@ -4,15 +4,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from odoo_ai.app.registry import CommandError, command_names, dispatch
-from odoo_ai.core.providers import Provider, ProviderStatus
-from odoo_ai.core.running import RunningSessions
-from odoo_ai.core.workspace import Workspace
-from odoo_ai.runtime.setup import Machine, Setup
-from odoo_ai.runtime.system import SystemProbe
+from obis.app.registry import CommandError, command_names, dispatch
+from obis.core.providers import Provider, ProviderStatus
+from obis.core.running import RunningSessions
+from obis.core.workspace import Workspace
+from obis.runtime.setup import Machine, Setup
+from obis.runtime.system import SystemProbe
 
 for module in ("setup", "databases", "project_databases"):
-    importlib.import_module(f"odoo_ai.app.commands.{module}")
+    importlib.import_module(f"obis.app.commands.{module}")
 
 RUST_COMMANDS = [
     "setup_status",

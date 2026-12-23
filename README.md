@@ -2,7 +2,7 @@
   <img src="packaging/deb/icon.png" width="96" alt="">
 </p>
 
-<h1 align="center">Odoo AI Desktop</h1>
+<h1 align="center">Obis</h1>
 
 **Turn an Odoo requirement into a visual development specification.**
 
@@ -19,7 +19,7 @@ and [docs/BASELINE.md](docs/BASELINE.md) for the speed measurements.
 
 1. Download the file ending in **`.deb`** from the latest release.
 2. Double-click it and choose **Install**. Ubuntu asks for your password once.
-3. Open **Odoo AI Desktop** from your apps.
+3. Open **Obis** from your apps.
 
 On the first launch the app downloads the newest Odoo by itself. Meanwhile,
 sign in once to:
@@ -34,21 +34,21 @@ about 3 GB of disk space.
 ## How it is built
 
 - **Window:** the React UI in `ui/`, shown in a Qt web view (pywebview).
-- **Backend:** Python in `src/odoo_ai`, reached by the UI through a local
+- **Backend:** Python in `src/obis`, reached by the UI through a local
   server that only this computer, and only the app's own window, can use.
 - **Odoo and PostgreSQL** run in Docker, which the user never sees. Each Odoo
   version runs in its own image (`packaging/odoo-runtime/Dockerfile`), which
   contains only Odoo's libraries. The Odoo source is downloaded with the
   user's GitHub sign-in and kept on the computer.
 - **The AI's tools** (drawing, Odoo screenshots, views and models) are an MCP
-  server, `odoo-ai-mcp`, started by the assistant's CLI.
+  server, `obis-mcp`, started by the assistant's CLI.
 
 | Folder | What it holds |
 | --- | --- |
-| `src/odoo_ai/app` | Window, local server, commands the UI calls, app updates |
-| `src/odoo_ai/core` | Projects, sessions, chat, AI assistants, skills, attachments |
-| `src/odoo_ai/runtime` | Odoo sources, GitHub sign-in, Docker, databases, setup |
-| `src/odoo_ai/excalidraw`, `src/odoo_ai/mcp` | Drawings and the AI's tools |
+| `src/obis/app` | Window, local server, commands the UI calls, app updates |
+| `src/obis/core` | Projects, sessions, chat, AI assistants, skills, attachments |
+| `src/obis/runtime` | Odoo sources, GitHub sign-in, Docker, databases, setup |
+| `src/obis/excalidraw`, `src/obis/mcp` | Drawings and the AI's tools |
 | `ui/` | The React UI |
 | `packaging/` | The `.deb` build and the Odoo runtime images |
 | `bench/` | Speed measurements, Rust baseline and Python |
@@ -60,7 +60,7 @@ make install   # Python venv and UI packages
 make dev       # backend on :1421, UI with hot reload: open http://localhost:1420/?token=dev
 make run       # the desktop app with the built UI
 make check     # formatting, lint and all tests (what CI runs)
-make deb       # dist/odoo-ai-desktop_<version>_amd64.deb
+make deb       # dist/obis_<version>_amd64.deb
 ```
 
 Tests that contact real services (AI assistants, Docker, GitHub) are marked
@@ -69,9 +69,9 @@ Tests that contact real services (AI assistants, Docker, GitHub) are marked
 ## Release setup
 
 - GitHub sign-in: the OAuth App's client id is `GITHUB_CLIENT_ID`
-  (`src/odoo_ai/runtime/github.py`), with device flow enabled.
+  (`src/obis/runtime/github.py`), with device flow enabled.
 - Odoo engine images: `.github/workflows/runtime-images.yml` publishes them
-  to `RUNTIME_IMAGE_REPOSITORY` (`src/odoo_ai/runtime/images.py`). Make the
+  to `RUNTIME_IMAGE_REPOSITORY` (`src/obis/runtime/images.py`). Make the
   package public on GitHub (it holds no Odoo code) so every computer can
   download it; without it, each computer builds its own.
-- Updates read the releases of `REPOSITORY` (`src/odoo_ai/app/updates.py`).
+- Updates read the releases of `REPOSITORY` (`src/obis/app/updates.py`).

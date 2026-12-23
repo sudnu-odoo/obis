@@ -4,7 +4,7 @@ import statistics
 import time
 from pathlib import Path
 
-from odoo_ai.core.claude import parse_line
+from obis.core.claude import parse_line
 
 DATA = Path(__file__).parent / "data" / "claude_stream.jsonl"
 RUNS = 20

@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.runtime.docker_engine import EngineState
-from odoo_ai.runtime.errors import OdooError
-from odoo_ai.runtime.setup import FIRST_VERSION, Machine, Setup, TaskRegistry, finished, running
-from odoo_ai.runtime.sources import Edition
-from odoo_ai.runtime.system import SystemProbe
+from obis.runtime.docker_engine import EngineState
+from obis.runtime.errors import OdooError
+from obis.runtime.setup import FIRST_VERSION, Machine, Setup, TaskRegistry, finished, running
+from obis.runtime.sources import Edition
+from obis.runtime.system import SystemProbe
 
 
 class Events(list):

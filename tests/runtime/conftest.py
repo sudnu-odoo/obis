@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from runtime_fakes import FakeEngine
 
-from odoo_ai.runtime import images
-from odoo_ai.runtime.github import GithubAccess, GithubKey
-from odoo_ai.runtime.images import runtime_image
-from odoo_ai.runtime.runtime import Runtime
+from obis.runtime import images
+from obis.runtime.github import GithubAccess, GithubKey
+from obis.runtime.images import runtime_image
+from obis.runtime.runtime import Runtime
 
 VERSIONS = ("17.0", "saas-18.2", "18.0", "19.0", "20.0", "16.0", "master")
 

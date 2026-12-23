@@ -3,7 +3,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // In development the backend runs on its own port (`make dev`); the UI forwards /api to it.
-const backend = `http://127.0.0.1:${process.env.ODOO_AI_PORT ?? "1421"}`;
+const backend = `http://127.0.0.1:${process.env.OBIS_PORT ?? "1421"}`;
 
 export default defineConfig({
   plugins: [react()],

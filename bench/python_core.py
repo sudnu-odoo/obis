@@ -8,8 +8,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from odoo_ai.core.search import search
-from odoo_ai.core.workspace import Workspace
+from obis.core.search import search
+from obis.core.workspace import Workspace
 
 DATA = Path(__file__).parent / "data"
 BUDGETS_MS = {

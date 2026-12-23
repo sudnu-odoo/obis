@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.assistants import AssistantError, Assistants
-from odoo_ai.core.events import ChatEvent, Finished
-from odoo_ai.core.providers import Provider
-from odoo_ai.core.settings import SettingsStore
-from odoo_ai.core.turn import RefusedError, TurnRequest
-from odoo_ai.core.workspace import Workspace
+from obis.core.assistants import AssistantError, Assistants
+from obis.core.events import ChatEvent, Finished
+from obis.core.providers import Provider
+from obis.core.settings import SettingsStore
+from obis.core.turn import RefusedError, TurnRequest
+from obis.core.workspace import Workspace
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "claude_read_tool.jsonl"
 

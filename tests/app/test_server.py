@@ -1,9 +1,9 @@
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from odoo_ai.app.events import EventBus
-from odoo_ai.app.registry import CommandError, command
-from odoo_ai.app.server import TOKEN_HEADER, create_server
+from obis.app.events import EventBus
+from obis.app.registry import CommandError, command
+from obis.app.server import TOKEN_HEADER, create_server
 
 
 class Greeting(BaseModel):

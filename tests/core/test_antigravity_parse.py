@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.antigravity import parse_line
-from odoo_ai.core.events import (
+from obis.core.antigravity import parse_line
+from obis.core.events import (
     ChatEvent,
     Conversation,
     Finished,

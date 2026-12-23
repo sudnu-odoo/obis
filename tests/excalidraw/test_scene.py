@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from odoo_ai.excalidraw import Color, DiagramError, OnImage, Placement, Point, Rect, Scene
+from obis.excalidraw import Color, DiagramError, OnImage, Placement, Point, Rect, Scene
 
 EMPTY = (
     '{"type":"excalidraw","version":2,"source":"x","elements":[],'

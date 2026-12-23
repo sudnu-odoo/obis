@@ -4,7 +4,7 @@ editor accepts what the assistant's tools write. `make test` runs Python first."
 
 from pathlib import Path
 
-from odoo_ai.excalidraw import Color, OnImage, Placement, Rect, Scene
+from obis.excalidraw import Color, OnImage, Placement, Rect, Scene
 
 EMPTY = '{"type":"excalidraw","version":2,"source":"x","elements":[],"files":{}}'
 

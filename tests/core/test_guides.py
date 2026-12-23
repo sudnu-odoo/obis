@@ -1,7 +1,7 @@
 import pytest
 
-from odoo_ai.core.assistant import SYSTEM_PROMPT
-from odoo_ai.core.guides import DIR, GUIDES, install
+from obis.core.assistant import SYSTEM_PROMPT
+from obis.core.guides import DIR, GUIDES, install
 
 
 def test_writes_every_guide_and_repairs_an_edited_one(tmp_path):

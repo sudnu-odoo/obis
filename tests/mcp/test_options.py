@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.mcp.errors import ToolError
-from odoo_ai.mcp.options import Options, parse_args
+from obis.mcp.errors import ToolError
+from obis.mcp.options import Options, parse_args
 
 
 def test_session_dir_alone() -> None:

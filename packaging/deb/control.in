@@ -1,4 +1,4 @@
-Package: odoo-ai-desktop
+Package: obis
 Version: @VERSION@
 Architecture: amd64
 Maintainer: Odoo <noreply@odoo.com>

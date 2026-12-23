@@ -1,5 +1,5 @@
 [project]
-name = "odoo-ai-desktop"
+name = "obis"
 version = "0.1.0"
 description = "Turn an Odoo requirement into a visual development specification."
 requires-python = ">=3.12"
@@ -20,8 +20,8 @@ dependencies = [
 dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8", "mypy>=1.13"]
 
 [project.scripts]
-odoo-ai-desktop = "odoo_ai.app.main:main"
-odoo-ai-mcp = "odoo_ai.mcp.server:main"
+obis = "obis.app.main:main"
+obis-mcp = "obis.mcp.server:main"
 
 [build-system]
 requires = ["setuptools>=75"]

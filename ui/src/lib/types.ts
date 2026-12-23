@@ -1,5 +1,5 @@
 // The types sent between the app and this UI. Those in ./bindings mirror the
-// Python models in src/odoo_ai: change both together. Only the UI's own types
+// Python models in src/obis: change both together. Only the UI's own types
 // are written here.
 
 export type { BrokenSource } from "./bindings/BrokenSource";

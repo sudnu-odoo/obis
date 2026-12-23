@@ -1,6 +1,6 @@
 import pytest
 
-from odoo_ai.app import updates
+from obis.app import updates
 
 ASSETS = f"https://api.github.com/repos/{updates.REPOSITORY}/releases/assets"
 
@@ -37,12 +37,12 @@ def test_compares_versions_as_numbers():
 
 
 def test_a_newer_release_with_a_package_is_offered_with_its_notes(latest):
-    latest(release("v0.2.0", ["odoo-ai-desktop_0.2.0_amd64.deb", "source.zip"]))
+    latest(release("v0.2.0", ["obis_0.2.0_amd64.deb", "source.zip"]))
     found = updates.check("token")
     assert found is not None
     assert found.version == "0.2.0"
     assert found.notes == "- Pick the database per session"
-    assert found.deb_url.endswith("odoo-ai-desktop_0.2.0_amd64.deb")
+    assert found.deb_url.endswith("obis_0.2.0_amd64.deb")
     assert found.model_dump(by_alias=True).keys() == {"version", "notes", "debUrl"}
 
 
@@ -61,7 +61,7 @@ def test_nothing_is_checked_before_signing_in_to_github(latest):
 def test_only_assets_of_this_repository_are_downloaded():
     assert updates.is_release_asset(f"{ASSETS}/123")
     for bad in [
-        "https://api.github.com/repos/someone-else/odoo-ai-desktop/releases/assets/1",
+        "https://api.github.com/repos/someone-else/obis/releases/assets/1",
         f"http://api.github.com/repos/{updates.REPOSITORY}/releases/assets/1",
         f"{ASSETS}/../../../x",
         f"{ASSETS}/",

@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.providers import Provider
-from odoo_ai.core.search import search, snippet
-from odoo_ai.core.transcript import Assistant, User
-from odoo_ai.core.workspace import Workspace
+from obis.core.providers import Provider
+from obis.core.search import search, snippet
+from obis.core.transcript import Assistant, User
+from obis.core.workspace import Workspace
 
 
 def said(ws: Workspace, id: str, user: str, assistant: str) -> None:

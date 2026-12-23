@@ -4,8 +4,8 @@ fresh database and serves it. Slow the first time; run with `pytest -m live`."""
 import httpx
 import pytest
 
-from odoo_ai.runtime.docker_engine import DockerEngine, EngineState
-from odoo_ai.runtime.runtime import Runtime
+from obis.runtime.docker_engine import DockerEngine, EngineState
+from obis.runtime.runtime import Runtime
 
 pytestmark = pytest.mark.live
 

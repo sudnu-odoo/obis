@@ -1,4 +1,4 @@
-from odoo_ai.core.errors import friendly
+from obis.core.errors import friendly
 
 
 def test_a_used_up_quota_says_when_it_comes_back_and_what_to_do():

@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from odoo_ai.runtime.docker_engine import EngineState, OdooContainer, OdooJob
-from odoo_ai.runtime.errors import OdooError
+from obis.runtime.docker_engine import EngineState, OdooContainer, OdooJob
+from obis.runtime.errors import OdooError
 
 
 class _Answer(BaseHTTPRequestHandler):

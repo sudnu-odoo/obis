@@ -20,9 +20,9 @@ from plan_helpers import (
     vertical_runs,
 )
 
-from odoo_ai.excalidraw import Placement
-from odoo_ai.mcp.errors import ToolError
-from odoo_ai.mcp.plan import (
+from obis.excalidraw import Placement
+from obis.mcp.errors import ToolError
+from obis.mcp.plan import (
     TAG,
     auto_prototype,
     build,
@@ -33,7 +33,7 @@ from odoo_ai.mcp.plan import (
     screens,
     validate,
 )
-from odoo_ai.mcp.shots import PopupFailed
+from obis.mcp.shots import PopupFailed
 
 
 def error_of(p, given) -> str:

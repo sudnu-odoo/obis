@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.antigravity import PromptTooLongError, args, write_mcp_config
-from odoo_ai.core.assistant import SYSTEM_PROMPT, DiagramTools, TurnSpec
-from odoo_ai.core.models import Effort
+from obis.core.antigravity import PromptTooLongError, args, write_mcp_config
+from obis.core.assistant import SYSTEM_PROMPT, DiagramTools, TurnSpec
+from obis.core.models import Effort
 
 
 def spec(conversation: str | None = None, **changes) -> TurnSpec:

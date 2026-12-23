@@ -1,5 +1,5 @@
-from odoo_ai.app.registry import to_json
-from odoo_ai.core.models import (
+from obis.app.registry import to_json
+from obis.core.models import (
     Effort,
     Model,
     all_models,
@@ -9,7 +9,7 @@ from odoo_ai.core.models import (
     provider_of,
     session_provider,
 )
-from odoo_ai.core.providers import Provider
+from obis.core.providers import Provider
 
 CLAUDE, ANTIGRAVITY = Provider.CLAUDE, Provider.ANTIGRAVITY
 

@@ -9,10 +9,10 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from odoo_ai.core.workspace import Workspace
-from odoo_ai.excalidraw import Scene
-from odoo_ai.mcp.plan import ShotData, SpecPlan, build
-from odoo_ai.mcp.shots import Element, Kind
+from obis.core.workspace import Workspace
+from obis.excalidraw import Scene
+from obis.mcp.plan import ShotData, SpecPlan, build
+from obis.mcp.shots import Element, Kind
 
 DATA = Path(__file__).parent / "data"
 BUDGETS_MS = {"spec_build_layout": 2000, "load_scene": 150, "save_scene": 150}

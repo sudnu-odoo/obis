@@ -1,0 +1,310 @@
+"""One chat turn end to end: record the user message, run the AI CLI in the session
+folder, stream events, and persist the reply."""
+
+import re
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from obis.core import errors, guides, project_context, skills
+from obis.core.adapters import adapter
+from obis.core.assistant import AssistantConfig, DiagramTools, LineParser, TurnSpec
+from obis.core.events import ChatEvent, Conversation, Finished, Warning
+from obis.core.providers import Provider
+from obis.core.runner import CliTurn, run_turn
+from obis.core.transcript import Assistant, Error, TranscriptEntry, TurnRecorder, User
+from obis.core.workspace import Access, Hosting, SessionMeta, Workspace
+from obis.runtime.version import parse_or_none
+
+COMPACT = "/compact"
+"""Shortens the conversation so far, keeping a summary (Claude's own command)."""
+
+HANDOVER_LIMIT = 20_000
+"""The longest handover, in characters; older messages are left out first."""
+
+_HOSTING_NAMES: dict[Hosting, str] = {"sh": "Odoo.sh", "online": "Odoo Online"}
+
+_ACCESS_LINES: dict[Access, str] = {
+    "askFirst": "[Database access: Ask first. Install the apps you need, but describe any record "
+    "you would make or change and ask before doing it.]",
+    "auto": "[Database access: Auto. You may make sample records for screens; ask before "
+    "deleting anything or other destructive changes.]",
+    "readOnly": "[Database access: Read only. Never set up or change a database: read screens "
+    "and source only.]",
+}
+
+_TRAILING_PUNCTUATION = re.compile(r"[^A-Za-z0-9]+$")
+
+
+@dataclass(frozen=True)
+class Prompt:
+    """The message as the AI gets it: one line on the client's hosting and Odoo version,
+    the project's context when there is one, then the text as typed. Both go with
+    every message, so a change reaches the AI at once."""
+
+    text: str
+    hosting: Hosting | None = None
+    version: str | None = None
+    project: str | None = None
+    handover: str | None = None
+    """What was said in the session while this AI was away."""
+    skills: str | None = None
+    """The skills the message asks for with `/id`."""
+    access: Access = "auto"
+
+    def render(self) -> str:
+        head = [_hosting_line(self.hosting, self.version), _ACCESS_LINES[self.access]]
+        head += [line for line in (_compare_line(self.text), self.handover, self.skills) if line]
+        head_text = "\n".join(head)
+        if self.project is not None:
+            return f"{head_text}\n{self.project}\n\n{self.text}"
+        return f"{head_text}\n\n{self.text}"
+
+
+def _hosting_line(hosting: Hosting | None, version: str | None) -> str:
+    odoo = f", Odoo {version}" if version else ""
+    if hosting == "online":
+        return (
+            f"[Hosting: Odoo Online (SaaS){odoo}. No custom Python code; check what is "
+            "possible first.]"
+        )
+    if hosting == "sh":
+        return f"[Hosting: Odoo.sh{odoo}. Custom modules with Python are possible.]"
+    return (
+        f"[Hosting: not chosen yet{odoo}. Ask whether the client is on Odoo Online or Odoo.sh "
+        "before the feasibility check.]"
+    )
+
+
+def mentioned_versions(text: str) -> list[tuple[str, Hosting]]:
+    """The Odoo versions a message names with `/version-sh-19.0` or `/version-saas-19.3`
+    tokens, as (branch, hosting) in order, once each."""
+    found: list[tuple[str, Hosting]] = []
+    for word in text.split():
+        token = _TRAILING_PUNCTUATION.sub("", word)
+        if not token.startswith("/version-"):
+            continue
+        rest = token.removeprefix("/version-")
+        hosting: Hosting
+        if rest.startswith("sh-"):
+            hosting, number = "sh", rest.removeprefix("sh-")
+        elif rest.startswith("saas-"):
+            hosting, number = "online", rest.removeprefix("saas-")
+        else:
+            continue
+        branch = f"saas-{number}" if hosting == "online" and not number.endswith(".0") else number
+        if parse_or_none(branch) and (branch, hosting) not in found:
+            found.append((branch, hosting))
+    return found
+
+
+def _compare_line(text: str) -> str | None:
+    versions = mentioned_versions(text)
+    if not versions:
+        return None
+    named = " and ".join(f"{branch} ({_HOSTING_NAMES[hosting]})" for branch, hosting in versions)
+    return (
+        f"[Odoo source to use: {named}. Read it by passing each as `version` to odoo_model "
+        "and odoo_where_used. No database is needed for this.]"
+    )
+
+
+def _handover_text(entries: list[TranscriptEntry]) -> str | None:
+    """The messages another AI had in the session, for the AI taking over."""
+    lines = [
+        f"User: {e.text}" if isinstance(e, User) else f"Other AI: {e.text}"
+        for e in entries
+        if isinstance(e, User | Assistant)
+    ]
+    if not lines:
+        return None
+    total = sum(len(line.encode()) + 1 for line in lines)
+    while total > HANDOVER_LIMIT and len(lines) > 1:
+        total -= len(lines.pop(0).encode()) + 1
+    joined = "\n".join(lines)
+    return (
+        "[Handover: before this message the user worked in this session with another AI. "
+        f"You have not seen this part; read it and continue from it.]\n{joined}\n[End of handover]"
+    )
+
+
+def send_message(
+    workspace: Workspace,
+    session_id: str,
+    text: str,
+    assistant: AssistantConfig,
+    *,
+    on_event: Callable[[ChatEvent], None],
+    cancel: threading.Event,
+) -> Finished:
+    """Send `text` in a session and stream the reply to `on_event`. Blocks until done.
+
+    The closing `Finished` is returned rather than streamed: it is only produced once
+    the transcript and session state are saved, so the caller can release the session
+    before telling the UI the turn is over. Raises only for workspace problems; AI
+    failures come back as a failed `Finished` and are saved in the transcript."""
+    context = _prepare_context(workspace, session_id, text, assistant)
+    for message in context.warnings:
+        on_event(Warning(message=message))
+    try:
+        turn, parse = _build_invocation(workspace, context, text, assistant)
+    except ValueError as e:
+        # Kept in the transcript like any failed answer: the message is there already.
+        workspace.append_transcript(session_id, [Error(message=str(e))])
+        return Finished(is_error=True, message=str(e))
+    return _run_and_record(workspace, context.meta, turn, parse, on_event=on_event, cancel=cancel)
+
+
+@dataclass
+class _TurnContext:
+    meta: SessionMeta
+    cwd: Path
+    project: str
+    project_prompt: str | None
+    handover: str | None
+    warnings: list[str]
+
+
+def _prepare_context(
+    workspace: Workspace, session_id: str, text: str, assistant: AssistantConfig
+) -> _TurnContext:
+    """Record the user message, give a new session its assistant and bring the project
+    context up to date."""
+    meta, handover = _take_over(workspace, workspace.session(session_id), assistant.provider)
+    # A version token says where the client's Odoo runs: the session remembers it.
+    versions = mentioned_versions(text)
+    if versions and meta.hosting != versions[0][1]:
+        meta = workspace.set_hosting(session_id, versions[0][1])
+    cwd = workspace.session_dir(session_id)
+    # Where the session is now, not where the caller last saw it: the project decides
+    # which context and memory the AI may read and write.
+    project = workspace.project_of(session_id)
+    guides.install(cwd)
+    skills.install(workspace, cwd)
+    workspace.append_transcript(session_id, [User(text=text)])
+    warnings: list[str] = []
+    try:
+        project_prompt = project_context.prompt(workspace, project)
+    except Exception as e:
+        project_prompt = None
+        warnings.append(
+            f"The project context could not be read, so this message goes without it: {e}"
+        )
+    if warnings:
+        workspace.append_transcript(session_id, [Error(message=m) for m in warnings])
+    return _TurnContext(meta, cwd, project, project_prompt, handover, warnings)
+
+
+def _take_over(
+    workspace: Workspace, meta: SessionMeta, provider: Provider
+) -> tuple[SessionMeta, str | None]:
+    """Give the session to `provider`; another AI taking over is told what was said
+    while it was away."""
+    if meta.provider == provider:
+        return meta, None
+    if not meta.started:
+        return workspace.set_provider(meta.id, provider), None
+    entries = workspace.read_transcript(meta.id)
+    switched, since = workspace.switch_provider(meta.id, provider, len(entries))
+    return switched, _handover_text(entries[min(since, len(entries)) :])
+
+
+def _build_invocation(
+    workspace: Workspace, context: _TurnContext, text: str, assistant: AssistantConfig
+) -> tuple[CliTurn, LineParser]:
+    meta = context.meta
+    spec = TurnSpec(
+        prompt=_prompt(workspace, context, text),
+        session_id=meta.id,
+        resume=meta.started,
+        conversation_id=meta.conversation_id,
+        read_dirs=list(assistant.read_dirs),
+        model=assistant.model,
+        effort=assistant.effort,
+        diagram_tools=_diagram_tools(assistant, context.cwd),
+    )
+    # Access to the project's folder and memory goes with its context, never with what
+    # the message happens to say.
+    if context.project_prompt is not None:
+        _grant_project(workspace, context.project, spec)
+    invocation = adapter(assistant.provider).invocation(spec, context.cwd)
+    turn = CliTurn(assistant.program, invocation.args, context.cwd, invocation.stdin)
+    return turn, invocation.parse
+
+
+def _prompt(workspace: Workspace, context: _TurnContext, text: str) -> str:
+    # The CLI's own command to shorten the conversation goes as typed.
+    if text.strip() == COMPACT:
+        return COMPACT
+    meta = context.meta
+    return Prompt(
+        text=text,
+        skills=skills.requested(workspace, text),
+        hosting=meta.hosting,
+        version=meta.version,
+        project=context.project_prompt,
+        access=meta.access,
+        handover=context.handover,
+    ).render()
+
+
+def _diagram_tools(assistant: AssistantConfig, session_dir: Path) -> DiagramTools | None:
+    if assistant.diagram_tools is None:
+        return None
+    return DiagramTools(
+        program=assistant.diagram_tools,
+        session_dir=session_dir,
+        runtime_dir=assistant.runtime_dir,
+        demo_data=assistant.demo_data,
+    )
+
+
+def _grant_project(workspace: Workspace, project: str, spec: TurnSpec) -> None:
+    spec.read_dirs.append(project_context.create_dir(workspace, project))
+    spec.write_files.append(project_context.memory_file(workspace, project))
+    # The client's linked modules are read where they are.
+    folders = project_context.read(workspace, project).module_folders
+    spec.read_dirs.extend(Path(folder.path) for folder in folders)
+
+
+def _run_and_record(
+    workspace: Workspace,
+    meta: SessionMeta,
+    turn: CliTurn,
+    parse: LineParser,
+    *,
+    on_event: Callable[[ChatEvent], None],
+    cancel: threading.Event,
+) -> Finished:
+    recorder = TurnRecorder()
+    state = _TurnState()
+
+    def handle(event: ChatEvent) -> None:
+        if isinstance(event, Finished) and event.is_error and event.message:
+            event = Finished(is_error=True, message=errors.friendly(event.message))
+        # The conversation exists once the CLI produced anything, or finished cleanly.
+        state.conversation_exists |= not (isinstance(event, Finished) and event.is_error)
+        recorder.push(event)
+        if isinstance(event, Conversation):
+            state.conversation_id = event.id
+        if isinstance(event, Finished):
+            state.finished = event
+        else:
+            on_event(event)
+
+    run_turn(turn, parse, handle, cancel)
+    workspace.append_transcript(meta.id, recorder.finish())
+    if state.conversation_id is not None:
+        workspace.set_conversation_id(meta.id, state.conversation_id)
+    if state.conversation_exists and not meta.started:
+        workspace.mark_started(meta.id)
+    # run_turn guarantees a Finished; the fallback only guards a broken invariant.
+    return state.finished or Finished(is_error=True, message="No answer.")
+
+
+@dataclass
+class _TurnState:
+    conversation_exists: bool = False
+    conversation_id: str | None = None
+    finished: Finished | None = None

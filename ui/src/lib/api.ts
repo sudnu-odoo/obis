@@ -1,4 +1,4 @@
-// Typed boundary to the backend; command handlers live in src/odoo_ai/app/commands/.
+// Typed boundary to the backend; command handlers live in src/obis/app/commands/.
 // Components never call `invoke` directly.
 import type { Access } from "./bindings/Access";
 import type { Attachment } from "./bindings/Attachment";

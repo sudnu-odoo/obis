@@ -1,6 +1,6 @@
 import json
 
-from odoo_ai.core.claude.catalog import parse
+from obis.core.claude.catalog import parse
 
 
 def test_keeps_the_main_models_in_the_clis_order():

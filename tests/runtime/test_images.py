@@ -1,4 +1,4 @@
-from odoo_ai.runtime.images import REVISION, runtime_image, series, ubuntu_release
+from obis.runtime.images import REVISION, runtime_image, series, ubuntu_release
 
 
 def test_each_version_runs_on_the_series_whose_libraries_it_needs():
@@ -12,7 +12,7 @@ def test_each_version_runs_on_the_series_whose_libraries_it_needs():
 
 
 def test_the_image_name_changes_with_the_recipe_revision():
-    assert runtime_image("saas-19.2") == f"odoo-ai-runtime:20.0-r{REVISION}"
+    assert runtime_image("saas-19.2") == f"obis-runtime:20.0-r{REVISION}"
 
 
 def test_each_series_is_built_on_the_ubuntu_odoo_uses():

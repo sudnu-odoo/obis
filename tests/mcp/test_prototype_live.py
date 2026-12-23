@@ -1,5 +1,5 @@
 """Prototypes made for real on a local Odoo: run with `-m live`, given the app's runtime
-folder in ODOO_AI_RUNTIME_DIR and a database of it in ODOO_AI_DATABASE."""
+folder in OBIS_RUNTIME_DIR and a database of it in OBIS_DATABASE."""
 
 import json
 import os
@@ -9,16 +9,16 @@ from typing import Any
 import pytest
 from mcp import Client
 
-from odoo_ai.mcp.server import SCENE_FILE, DiagramServer, mcp_server
-from odoo_ai.runtime.runtime import Runtime
+from obis.mcp.server import SCENE_FILE, DiagramServer, mcp_server
+from obis.runtime.runtime import Runtime
 
 pytestmark = pytest.mark.live
 
 
 async def build_live(tmp_path: Path, plan: dict[str, Any]) -> tuple[str, bool, Path]:
-    root, database = os.environ.get("ODOO_AI_RUNTIME_DIR"), os.environ.get("ODOO_AI_DATABASE")
+    root, database = os.environ.get("OBIS_RUNTIME_DIR"), os.environ.get("OBIS_DATABASE")
     if not root or not database:
-        pytest.skip("set ODOO_AI_RUNTIME_DIR and ODOO_AI_DATABASE")
+        pytest.skip("set OBIS_RUNTIME_DIR and OBIS_DATABASE")
     (tmp_path / SCENE_FILE).write_text('{"type":"excalidraw","elements":[],"files":{}}')
     (tmp_path / "odoo.json").write_text(json.dumps({"database": database}))
     async with Client(mcp_server(DiagramServer(tmp_path, Runtime(Path(root))))) as client:

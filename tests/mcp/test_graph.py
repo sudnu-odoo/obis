@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from odoo_ai.mcp import graph
-from odoo_ai.mcp.errors import ToolError
+from obis.mcp import graph
+from obis.mcp.errors import ToolError
 
 
 def sample() -> dict[str, Any]:

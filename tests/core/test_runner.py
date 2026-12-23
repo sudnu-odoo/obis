@@ -5,9 +5,9 @@ import threading
 import time
 from pathlib import Path
 
-from odoo_ai.core.claude import parse_line
-from odoo_ai.core.events import ChatEvent, Finished
-from odoo_ai.core.runner import CliTurn, run_turn
+from obis.core.claude import parse_line
+from obis.core.events import ChatEvent, Finished
+from obis.core.runner import CliTurn, run_turn
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "claude_read_tool.jsonl"
 

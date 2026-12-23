@@ -2,12 +2,12 @@ import shutil
 
 import pytest
 
-from odoo_ai.core import project_context
-from odoo_ai.core import project_databases as pdb
-from odoo_ai.core.providers import Provider
-from odoo_ai.core.workspace import Workspace
-from odoo_ai.runtime.databases import NewDatabase
-from odoo_ai.runtime.runtime import ADDONS_MOUNT
+from obis.core import project_context
+from obis.core import project_databases as pdb
+from obis.core.providers import Provider
+from obis.core.workspace import Workspace
+from obis.runtime.databases import NewDatabase
+from obis.runtime.runtime import ADDONS_MOUNT
 
 
 @pytest.fixture

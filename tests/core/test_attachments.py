@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.attachments import (
+from obis.core.attachments import (
     FOLDER,
     Attachment,
     PdfTools,

@@ -1,6 +1,6 @@
 import pytest
 
-from odoo_ai.core.running import RunningSessions
+from obis.core.running import RunningSessions
 
 
 def test_a_reserved_session_blocks_a_turn_and_other_reservations():

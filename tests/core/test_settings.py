@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core.providers import Provider
-from odoo_ai.core.settings import Settings, SettingsStore
+from obis.core.providers import Provider
+from obis.core.settings import Settings, SettingsStore
 
 
 @pytest.fixture

@@ -9,14 +9,14 @@ import pytest
 from mcp import Client
 from mcp.types import CallToolResult
 
-from odoo_ai.mcp.server import SCENE_FILE, DiagramServer, mcp_server
+from obis.mcp.server import SCENE_FILE, DiagramServer, mcp_server
 
 EMPTY = (
     '{"type":"excalidraw","version":2,"source":"x","elements":[],'
     '"appState":{"viewBackgroundColor":"#ffffff"},"files":{}}'
 )
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "specs_mcp_tools.json"
-SKILL = Path(__file__).parents[2] / "src" / "odoo_ai" / "core" / "spec_skill.md"
+SKILL = Path(__file__).parents[2] / "src" / "obis" / "core" / "spec_skill.md"
 
 
 def png(width: int, height: int) -> bytes:

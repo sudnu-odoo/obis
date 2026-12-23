@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from odoo_ai.core.assistant import SYSTEM_PROMPT, DiagramTools, TurnSpec
-from odoo_ai.core.claude import ALLOWED_TOOLS, args
-from odoo_ai.core.models import Effort
+from obis.core.assistant import SYSTEM_PROMPT, DiagramTools, TurnSpec
+from obis.core.claude import ALLOWED_TOOLS, args
+from obis.core.models import Effort
 
 
 def spec(resume: bool = False, **changes) -> TurnSpec:
@@ -38,12 +38,12 @@ def test_effort_is_passed_only_when_chosen():
 
 
 def test_diagram_tools_are_offered_and_preapproved_for_the_session():
-    a = args(spec(diagram_tools=tools("/home/u/OdooAI/Acme/abc")))
+    a = args(spec(diagram_tools=tools("/home/u/Obis/Acme/abc")))
     assert json.loads(value_after(a, "--mcp-config")) == {
         "mcpServers": {
             "specs": {
                 "command": "/app/specs-mcp",
-                "args": ["--session-dir", "/home/u/OdooAI/Acme/abc"],
+                "args": ["--session-dir", "/home/u/Obis/Acme/abc"],
             }
         }
     }
@@ -53,13 +53,13 @@ def test_diagram_tools_are_offered_and_preapproved_for_the_session():
 
 
 def test_the_runtime_is_passed_on_for_screenshots():
-    a = args(spec(diagram_tools=tools("/s", "/home/u/.local/share/odoo-ai-desktop/runtime")))
+    a = args(spec(diagram_tools=tools("/s", "/home/u/.local/share/obis/runtime")))
     config = json.loads(value_after(a, "--mcp-config"))
     assert config["mcpServers"]["specs"]["args"] == [
         "--session-dir",
         "/s",
         "--runtime-dir",
-        "/home/u/.local/share/odoo-ai-desktop/runtime",
+        "/home/u/.local/share/obis/runtime",
     ]
     assert "odoo_views" in SYSTEM_PROMPT
 

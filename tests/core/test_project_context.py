@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from odoo_ai.core import project_context
-from odoo_ai.core.attachments import PdfTools
-from odoo_ai.core.providers import Provider
-from odoo_ai.core.workspace import Workspace
+from obis.core import project_context
+from obis.core.attachments import PdfTools
+from obis.core.providers import Provider
+from obis.core.workspace import Workspace
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 STUDIO_DATA = """<?xml version="1.0" encoding="utf-8"?>

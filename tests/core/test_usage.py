@@ -1,7 +1,7 @@
 import pytest
 
-from odoo_ai.app.registry import to_json
-from odoo_ai.core.usage import (
+from obis.app.registry import to_json
+from obis.core.usage import (
     ClaudeSignIn,
     UsageCache,
     UsageWindow,
