@@ -1,0 +1,28 @@
+import type { Effort } from "./Effort";
+
+export type Model = { 
+/**
+ * Value passed to the CLI's `--model` flag.
+ */
+id: string, 
+/**
+ * Short human label, e.g. "Sonnet 5.5".
+ */
+label: string, 
+/**
+ * Provider name, used to group the picker.
+ */
+provider: string, 
+/**
+ * The effort the model's id fixes (e.g. `gemini-3.8-flash-low`): no other
+ * effort can be chosen with it.
+ */
+effort?: Effort, 
+/**
+ * The provider is not logged in, so the model cannot be chosen yet.
+ */
+locked: boolean, 
+/**
+ * The installed CLI is too old for this model: it is shown, but cannot be chosen.
+ */
+needsUpdate?: boolean, };

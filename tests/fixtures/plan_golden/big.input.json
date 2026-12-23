@@ -1,0 +1,499 @@
+{
+ "plan": {
+  "title": "Large benchmark spec",
+  "need": "Sales want to promise a delivery date on each quotation.",
+  "context": [
+   "Customers ask for a date before they sign."
+  ],
+  "version": "19.0",
+  "modules": [
+   "sale_management"
+  ],
+  "sections": [
+   {
+    "title": "Requirement 0: quotation deadline",
+    "text": [
+     "1. The salesperson fills the quotation",
+     "2. Confirms it"
+    ],
+    "screens": [
+     {
+      "name": "today0",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "caption": "CURRENT",
+      "notes": [
+       {
+        "lines": [
+         "Confirm is allowed",
+         "without a date"
+        ],
+        "anchor": "button:action_confirm"
+       }
+      ]
+     },
+     {
+      "name": "expected0",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "new_fields": [
+       {
+        "near": "validity_date",
+        "label": "Deadline",
+        "value": "12/20/2026",
+        "technical": "x_deadline",
+        "type": "date"
+       }
+      ],
+      "notes": [
+       {
+        "lines": [
+         "Blocked if the",
+         "deadline is empty"
+        ],
+        "anchor": "button:action_confirm"
+       },
+       {
+        "lines": [
+         "Copied to the delivery"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Requirement 1: quotation deadline",
+    "text": [
+     "1. The salesperson fills the quotation",
+     "2. Confirms it"
+    ],
+    "screens": [
+     {
+      "name": "today1",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "caption": "CURRENT",
+      "notes": [
+       {
+        "lines": [
+         "Confirm is allowed",
+         "without a date"
+        ],
+        "anchor": "button:action_confirm"
+       }
+      ]
+     },
+     {
+      "name": "expected1",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "new_fields": [
+       {
+        "near": "validity_date",
+        "label": "Deadline",
+        "value": "12/20/2026",
+        "technical": "x_deadline",
+        "type": "date"
+       }
+      ],
+      "notes": [
+       {
+        "lines": [
+         "Blocked if the",
+         "deadline is empty"
+        ],
+        "anchor": "button:action_confirm"
+       },
+       {
+        "lines": [
+         "Copied to the delivery"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Requirement 2: quotation deadline",
+    "text": [
+     "1. The salesperson fills the quotation",
+     "2. Confirms it"
+    ],
+    "screens": [
+     {
+      "name": "today2",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "caption": "CURRENT",
+      "notes": [
+       {
+        "lines": [
+         "Confirm is allowed",
+         "without a date"
+        ],
+        "anchor": "button:action_confirm"
+       }
+      ]
+     },
+     {
+      "name": "expected2",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "new_fields": [
+       {
+        "near": "validity_date",
+        "label": "Deadline",
+        "value": "12/20/2026",
+        "technical": "x_deadline",
+        "type": "date"
+       }
+      ],
+      "notes": [
+       {
+        "lines": [
+         "Blocked if the",
+         "deadline is empty"
+        ],
+        "anchor": "button:action_confirm"
+       },
+       {
+        "lines": [
+         "Copied to the delivery"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "links": [
+   {
+    "from": "today0",
+    "to": "expected0",
+    "label": "becomes"
+   },
+   {
+    "from": "today1",
+    "to": "expected1",
+    "label": "becomes"
+   },
+   {
+    "from": "today2",
+    "to": "expected2",
+    "label": "becomes"
+   }
+  ],
+  "tests": [
+   "Salesperson: confirms without a deadline -> blocked"
+  ]
+ },
+ "shots": {
+  "today0": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  },
+  "expected0": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  },
+  "today1": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  },
+  "expected1": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  },
+  "today2": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  },
+  "expected2": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  }
+ }
+}

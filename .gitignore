@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# UI
+node_modules/
+ui/dist/
+*.tsbuildinfo
+
+# Build output
+build/
+dist/
+*.deb
+target/
+src/odoo_ai/ui/
+src/odoo_ai/runtime/image/requirements.txt
+
+# Benchmarks: the generated dataset and the Rust build
+bench/data/
+bench/rust-baseline/target/
+
+# Local files
+.env
+.env.*
+*.log
+.idea/
+.vscode/
+.DS_Store

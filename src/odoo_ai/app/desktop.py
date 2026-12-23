@@ -1,0 +1,127 @@
+"""The desktop windows (pywebview) and the native dialogs the UI asks for."""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+import webbrowser
+from collections.abc import Callable
+from typing import Any
+from urllib.parse import quote
+
+import webview
+from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtWidgets import QApplication
+
+APP_NAME = "Odoo AI Desktop"
+DIAGRAM_SESSION_EVENT = "diagram-session"
+DIAGRAM_DOCKED_EVENT = "diagram-docked"
+
+
+class Desktop:
+    def __init__(self, url: str, emit: Callable[[str, Any], None]) -> None:
+        self._url = url
+        self._emit = emit
+        self._main: webview.Window | None = None
+        self._diagram: webview.Window | None = None
+        self._lock = threading.Lock()
+
+    def run(self, on_closed: Callable[[], None]) -> None:
+        self._main = webview.create_window(
+            APP_NAME, self._url, width=1400, height=900, min_size=(900, 600)
+        )
+        self._main.events.closed += on_closed
+        if os.environ.get("WAYLAND_DISPLAY"):
+            # Native Wayland first; X11 (which needs libxcb-cursor0) only as a fallback.
+            os.environ.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
+        webview.start(gui="qt", private_mode=False)
+
+    def pick_folder(self, title: str) -> str | None:
+        return _first(self._window().create_file_dialog(webview.FOLDER_DIALOG))
+
+    def pick_file(self, title: str, extensions: list[str]) -> str | None:
+        dialog = self._window().create_file_dialog
+        return _first(dialog(webview.OPEN_DIALOG, file_types=_file_types(title, extensions)))
+
+    def pick_save_path(self, title: str, suggested_name: str, extensions: list[str]) -> str | None:
+        dialog = self._window().create_file_dialog
+        return _first(
+            dialog(
+                webview.SAVE_DIALOG,
+                save_filename=suggested_name,
+                file_types=_file_types(title, extensions),
+            )
+        )
+
+    def confirm(self, message: str, title: str) -> bool:
+        return bool(self._window().create_confirmation_dialog(title, message))
+
+    def set_zoom(self, size: float) -> None:
+        for window in (self._main, self._diagram):
+            if window is not None:
+                _zoom(window, size)
+
+    @staticmethod
+    def open_url(url: str) -> None:
+        webbrowser.open(url)
+
+    def open_diagram(self, target: dict[str, str]) -> None:
+        title = f"{target['title']} — Diagram"
+        with self._lock:
+            if self._diagram is not None:
+                self._diagram.set_title(title)
+                self._diagram.restore()
+                self._emit(DIAGRAM_SESSION_EVENT, target)
+                return
+            url = f"{self._url}&diagram={quote(json.dumps(target))}"
+            self._diagram = webview.create_window(title, url, width=1100, height=800)
+            self._diagram.events.closed += self._diagram_closed
+
+    def dock_diagram(self) -> None:
+        with self._lock:
+            window, self._diagram = self._diagram, None
+        if window is not None:
+            window.destroy()
+
+    def _diagram_closed(self) -> None:
+        with self._lock:
+            self._diagram = None
+        self._emit(DIAGRAM_DOCKED_EVENT, None)
+
+    def _window(self) -> webview.Window:
+        if self._main is None:
+            raise RuntimeError("The window is not open yet")
+        return self._main
+
+
+def _first(chosen: Any) -> str | None:
+    if not chosen:
+        return None
+    return chosen if isinstance(chosen, str) else chosen[0]
+
+
+def _file_types(title: str, extensions: list[str]) -> tuple[str, ...]:
+    if not extensions:
+        return ()
+    return (f"{title} ({';'.join('*.' + e for e in extensions)})",)
+
+
+class _Zoomer(QObject):
+    """Carries zoom requests from worker threads to the Qt thread that owns the views."""
+
+    requested = pyqtSignal(object, float)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.moveToThread(QApplication.instance().thread())
+        self.requested.connect(lambda view, size: view.setZoomFactor(size))
+
+
+_zoomer: _Zoomer | None = None
+
+
+def _zoom(window: webview.Window, size: float) -> None:
+    global _zoomer  # noqa: PLW0603 - one per process, created once Qt runs
+    _zoomer = _zoomer or _Zoomer()
+    _zoomer.requested.emit(window.native.view, size)

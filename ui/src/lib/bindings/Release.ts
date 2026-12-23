@@ -1,0 +1,12 @@
+/**
+ * A newer version, as the update banner shows it.
+ */
+export type Release = { 
+/**
+ * "0.2.3", without the "v".
+ */
+version: string, 
+/**
+ * What changed, as written in the release.
+ */
+notes: string, debUrl: string, };

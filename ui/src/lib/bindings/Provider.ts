@@ -1,0 +1,6 @@
+/**
+ * An AI assistant the app drives. Stored in settings and in each session's
+ * `session.json` by its id ("claude", "antigravity"): never rename the variants'
+ * serialized names.
+ */
+export type Provider = "claude" | "antigravity";

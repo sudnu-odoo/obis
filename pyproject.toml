@@ -1,0 +1,54 @@
+[project]
+name = "odoo-ai-desktop"
+version = "0.1.0"
+description = "Turn an Odoo requirement into a visual development specification."
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic>=2.9",
+  "pywebview[qt]>=5.3",
+  "mcp>=1.2",
+  "docker>=7.1",
+  "httpx>=0.27",
+  "python-calamine>=0.3",
+  "pypdf>=5.1",
+  "playwright>=1.49",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8", "mypy>=1.13"]
+
+[project.scripts]
+odoo-ai-desktop = "odoo_ai.app.main:main"
+odoo-ai-mcp = "odoo_ai.mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["*.md", "*.py", "*.json", "Dockerfile"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "C4", "PL"]
+ignore = ["PLR0913", "PLR2004"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["live: contacts real services (run with -m live)"]
+addopts = "-m 'not live'"
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+ignore_missing_imports = true

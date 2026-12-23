@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Odoo AI Desktop
+Comment=Turn an Odoo requirement into a visual development specification
+Exec=odoo-ai-desktop
+Icon=odoo-ai-desktop
+Terminal=false
+Categories=Development;Office;
+StartupWMClass=odoo-ai-desktop

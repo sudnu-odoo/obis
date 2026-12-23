@@ -1,0 +1,1 @@
+export type TranscriptEntry = { "role": "user", text: string, } | { "role": "assistant", text: string, } | { "role": "tool", name: string, is_error: boolean, } | { "role": "error", message: string, };

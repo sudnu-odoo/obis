@@ -1,0 +1,36 @@
+"""Where the app keeps its files. Every location is decided here, nowhere else."""
+
+import os
+from pathlib import Path
+
+APP_ID = "odoo-ai-desktop"
+
+
+def _xdg(variable: str, fallback: str) -> Path:
+    return Path(os.environ.get(variable) or Path.home() / fallback)
+
+
+def workspace_dir() -> Path:
+    """Projects and their sessions, visible to the user."""
+    return Path(os.environ.get("ODOO_AI_WORKSPACE") or Path.home() / "OdooAI")
+
+
+def data_dir() -> Path:
+    """Odoo sources, runtime state and the GitHub sign-in."""
+    return _xdg("XDG_DATA_HOME", ".local/share") / APP_ID
+
+
+def config_dir() -> Path:
+    return _xdg("XDG_CONFIG_HOME", ".config") / APP_ID
+
+
+def cache_dir() -> Path:
+    return _xdg("XDG_CACHE_HOME", ".cache") / APP_ID
+
+
+def ui_dir() -> Path:
+    """The built React UI: next to the package when installed, `ui/dist` in a checkout."""
+    bundled = Path(__file__).parent / "ui"
+    if bundled.is_dir():
+        return bundled
+    return Path(__file__).resolve().parents[2] / "ui" / "dist"

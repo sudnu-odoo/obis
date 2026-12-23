@@ -1,0 +1,18 @@
+[package]
+name = "rust-baseline"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Standalone: measures the Rust proof of concept without touching its repository.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+specs-core = { path = "../../../odoo-dev-specs/crates/specs-core" }
+specs-mcp = { path = "../../../odoo-dev-specs/crates/specs-mcp" }
+excalidraw = { path = "../../../odoo-dev-specs/crates/excalidraw" }
+
+[profile.release]
+debug = false

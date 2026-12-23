@@ -1,0 +1,755 @@
+{
+ "plan": {
+  "title": "Approvals",
+  "need": "Big quotations need a manager's approval > 5,000.",
+  "context": [
+   "Call action_confirm() first",
+   "Total >= 10 means big"
+  ],
+  "version": "19.0",
+  "prototype": {
+   "models": [
+    {
+     "model": "x_approval",
+     "label": "Approval"
+    }
+   ],
+   "fields": [
+    {
+     "model": "x_approval",
+     "name": "x_name",
+     "label": "Name",
+     "type": "char"
+    },
+    {
+     "model": "x_approval",
+     "name": "x_amount",
+     "label": "Amount",
+     "type": "monetary"
+    }
+   ]
+  },
+  "sections": [
+   {
+    "title": "Ask approval",
+    "note": "NOTE: only above 5,000",
+    "text": [
+     "The salesperson asks",
+     "The manager approves"
+    ],
+    "screens": [
+     {
+      "name": "header",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "condition": "IF BIG",
+      "caption": "EXPECTED",
+      "notes": [
+       {
+        "lines": [
+         "Note for button 0"
+        ],
+        "anchor": "button:action_0"
+       },
+       {
+        "lines": [
+         "Note for button 1"
+        ],
+        "anchor": "button:action_1"
+       },
+       {
+        "lines": [
+         "Note for button 2"
+        ],
+        "anchor": "button:action_2"
+       },
+       {
+        "lines": [
+         "Note for button 3"
+        ],
+        "anchor": "button:action_3"
+       },
+       {
+        "lines": [
+         "Note for button 4"
+        ],
+        "anchor": "button:action_4"
+       },
+       {
+        "lines": [
+         "Note for button 5"
+        ],
+        "anchor": "button:action_5"
+       },
+       {
+        "lines": [
+         "Note for button 6"
+        ],
+        "anchor": "button:action_6"
+       },
+       {
+        "lines": [
+         "Note for button 7"
+        ],
+        "anchor": "button:action_7"
+       },
+       {
+        "lines": [
+         "Note for button 8"
+        ],
+        "anchor": "button:action_8"
+       },
+       {
+        "lines": [
+         "Note for button 9"
+        ],
+        "anchor": "button:action_9"
+       },
+       {
+        "lines": [
+         "Customer rule",
+         "only companies"
+        ],
+        "anchor": "partner_id"
+       },
+       {
+        "lines": [
+         "Left note"
+        ],
+        "anchor": "validity_date",
+        "side": "left"
+       },
+       {
+        "lines": [
+         "Price column"
+        ],
+        "anchor": "column:price_unit",
+        "outline": false
+       },
+       {
+        "lines": [
+         "Missing thing"
+        ],
+        "anchor": "button:nope"
+       },
+       {
+        "lines": [
+         "Weird side"
+        ],
+        "anchor": "note",
+        "side": "middle"
+       },
+       {
+        "lines": [
+         "Status"
+        ],
+        "anchor": "statusbar:state"
+       },
+       {
+        "lines": [
+         "General note",
+         "on the screen"
+        ]
+       }
+      ],
+      "new_fields": [
+       {
+        "near": "validity_date",
+        "label": "Deadline",
+        "technical": "x_deadline",
+        "type": "date",
+        "required": "once Submitted",
+        "invisible": "while in Draft",
+        "extra": "auto fill: from [project_id]"
+       },
+       {
+        "near": "partner_id",
+        "label": "Lines",
+        "technical": "x_lines",
+        "type": "one2many (sale.order.line)",
+        "place": "right"
+       },
+       {
+        "near": "nowhere",
+        "label": "Other",
+        "technical": "x_other",
+        "type": "one2many (res.partner)",
+        "place": "weird"
+       },
+       {
+        "near": "x",
+        "label": "Ghost",
+        "technical": "x_ghost",
+        "type": "char"
+       }
+      ],
+      "new_buttons": [
+       {
+        "label": "Ask Approval",
+        "after": "action_confirm",
+        "action": "status becomes To Approve",
+        "invisible": "except in Draft",
+        "lines": [
+         "calls action_ask()"
+        ]
+       }
+      ]
+     },
+     {
+      "name": "approval",
+      "page": "model:x_approval",
+      "model": "x_approval",
+      "notes": [
+       {
+        "lines": [
+         "The list"
+        ],
+        "anchor": "x_deadline"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Side by side",
+    "horizontal": true,
+    "screens": [
+     {
+      "name": "before",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "caption": "BEFORE",
+      "notes": [
+       {
+        "lines": [
+         "Here"
+        ],
+        "anchor": "button:action_confirm"
+       }
+      ]
+     },
+     {
+      "name": "after",
+      "page": "/odoo/sales/3",
+      "model": "sale.order",
+      "caption": "AFTER",
+      "scenario": {
+       "popup": {
+        "title": "Validation Error",
+        "message": "Too big",
+        "buttons": [
+         "Confirm",
+         "Cancel"
+        ]
+       }
+      },
+      "notes": [
+       {
+        "lines": [
+         "In the pop-up"
+        ],
+        "anchor": "button:ok"
+       },
+       {
+        "lines": [
+         "Field"
+        ],
+        "anchor": "x_deadline"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Another",
+    "screens": [
+     {
+      "name": "third",
+      "page": "/odoo/sales/4",
+      "model": "sale.order",
+      "notes": [
+       {
+        "lines": [
+         "x"
+        ],
+        "anchor": "validity_date"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "links": [
+   {
+    "from": "header",
+    "to": "approval",
+    "label": "creates",
+    "from_anchor": "button:Ask Approval"
+   },
+   {
+    "from": "before",
+    "to": "after",
+    "label": "then",
+    "from_anchor": "button:action_confirm",
+    "to_anchor": "x_deadline"
+   },
+   {
+    "from": "header",
+    "to": "third",
+    "label": "far"
+   },
+   {
+    "from": "approval",
+    "to": "third",
+    "to_anchor": "missing_one"
+   },
+   {
+    "from": "third",
+    "to": "header",
+    "label": "back up"
+   }
+  ],
+  "tests": [
+   "  first test ",
+   "second if total > 5 000"
+  ]
+ },
+ "shots": {
+  "header": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_0",
+     "text": "Button 0",
+     "x": 40,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_1",
+     "text": "Button 1",
+     "x": 150,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_2",
+     "text": "Button 2",
+     "x": 260,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_3",
+     "text": "Button 3",
+     "x": 370,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_4",
+     "text": "Button 4",
+     "x": 480,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_5",
+     "text": "Button 5",
+     "x": 590,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_6",
+     "text": "Button 6",
+     "x": 700,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_7",
+     "text": "Button 7",
+     "x": 810,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_8",
+     "text": "Button 8",
+     "x": 920,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "action_9",
+     "text": "Button 9",
+     "x": 1030,
+     "y": 120,
+     "w": 100,
+     "h": 30
+    },
+    {
+     "kind": "field",
+     "name": "partner_id",
+     "text": "Azure",
+     "x": 900,
+     "y": 300,
+     "w": 300,
+     "h": 24
+    },
+    {
+     "kind": "label",
+     "name": "partner_id",
+     "text": "Customer",
+     "x": 700,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "column",
+     "name": "price_unit",
+     "text": "Unit Price",
+     "x": 600,
+     "y": 820,
+     "w": 100,
+     "h": 24
+    },
+    {
+     "kind": "cell",
+     "name": "price_unit",
+     "text": "10.00",
+     "x": 600,
+     "y": 850,
+     "w": 100,
+     "h": 24
+    },
+    {
+     "kind": "statusbar",
+     "name": "state",
+     "text": "Quotation",
+     "x": 1100,
+     "y": 120,
+     "w": 300,
+     "h": 30
+    },
+    {
+     "kind": "button",
+     "name": "Ask Approval",
+     "text": "Ask Approval",
+     "x": 1000,
+     "y": 160,
+     "w": 120,
+     "h": 30
+    },
+    {
+     "kind": "tab",
+     "name": "other_info",
+     "text": "Other Info",
+     "x": 100,
+     "y": 600,
+     "w": 120,
+     "h": 30
+    },
+    {
+     "kind": "field",
+     "name": "note",
+     "text": "Terms",
+     "x": 100,
+     "y": 700,
+     "w": 600,
+     "h": 60
+    }
+   ]
+  },
+  "approval": {
+   "w": 1440,
+   "h": 1200,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  },
+  "before": {
+   "w": 1200,
+   "h": 800,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  },
+  "after": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "dialog",
+     "name": "dialog",
+     "text": "Warning",
+     "x": 400,
+     "y": 200,
+     "w": 600,
+     "h": 400
+    },
+    {
+     "kind": "button",
+     "name": "ok",
+     "text": "Ok",
+     "x": 450,
+     "y": 540,
+     "w": 60,
+     "h": 30
+    }
+   ],
+   "popup_failed": true
+  },
+  "third": {
+   "w": 1440,
+   "h": 900,
+   "map": [
+    {
+     "kind": "label",
+     "name": "validity_date",
+     "text": "Expiration",
+     "x": 100,
+     "y": 300,
+     "w": 120,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "validity_date",
+     "text": "12/31/2026",
+     "x": 300,
+     "y": 300,
+     "w": 200,
+     "h": 24
+    },
+    {
+     "kind": "button",
+     "name": "action_confirm",
+     "text": "Confirm",
+     "x": 40,
+     "y": 120,
+     "w": 90,
+     "h": 30
+    },
+    {
+     "kind": "label",
+     "name": "x_deadline",
+     "text": "Deadline",
+     "x": 100,
+     "y": 340,
+     "w": 140,
+     "h": 24
+    },
+    {
+     "kind": "field",
+     "name": "x_deadline",
+     "text": "12/20/2026",
+     "x": 300,
+     "y": 340,
+     "w": 200,
+     "h": 24
+    }
+   ]
+  }
+ }
+}
