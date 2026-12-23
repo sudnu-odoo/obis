@@ -36,16 +36,9 @@ Then open **Odoo AI Desktop** from your apps. Remove it with
    message gets an answer.
 3. **The Odoo engine:** the setup shows Docker as running. If not, run
    `sudo systemctl start docker`.
-4. **GitHub sign-in** needs the OAuth app first (see "Before the first
-   release" in the README). Without it, the Connect button will fail.
-5. **Odoo 20.0** needs the runtime image published. Until then, build it
-   locally:
-   ```bash
-   docker build -t ghcr.io/TODO-owner/odoo-ai-runtime:20.0 \
-     --build-arg VERSION=20.0 --build-arg UBUNTU=noble packaging/odoo-runtime
-   ```
-   Then use **Settings → Odoo versions → Advanced → use an existing folder**
-   with one of your odev worktrees.
+4. **GitHub sign-in:** **Connect GitHub** shows a code; approve it on GitHub.
+5. **Odoo 20.0:** the app downloads the Odoo engine image, or builds it on
+   this computer (5–15 minutes) while none is published.
 6. **A spec:** ask for a small change. Screenshots appear and the drawing
    builds.
 7. **Speed and memory of the window:** run

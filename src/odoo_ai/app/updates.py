@@ -15,7 +15,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-REPOSITORY = "OWNER/odoo-ai-desktop"
+REPOSITORY = "sudnu-odoo/odoo-ai-desktop"
 PACKAGE_SUFFIX = "_amd64.deb"
 TIMEOUT = httpx.Timeout(20.0, read=300.0)
 

@@ -66,14 +66,12 @@ make deb       # dist/odoo-ai-desktop_<version>_amd64.deb
 Tests that contact real services (AI assistants, Docker, GitHub) are marked
 `live`: `.venv/bin/pytest -m live`.
 
-## Before the first release
+## Release setup
 
-These need the project owner:
-
-- Register a GitHub OAuth App with device flow enabled, and put its client
-  id in `GITHUB_CLIENT_ID` (`src/odoo_ai/runtime/github.py`).
-- Set the image registry in `RUNTIME_IMAGE_REPOSITORY`
-  (`src/odoo_ai/runtime/images.py`) and let
-  `.github/workflows/runtime-images.yml` publish the images.
-- Set the app's repository in `REPOSITORY` (`src/odoo_ai/app/updates.py`),
-  which is used for updates.
+- GitHub sign-in: the OAuth App's client id is `GITHUB_CLIENT_ID`
+  (`src/odoo_ai/runtime/github.py`), with device flow enabled.
+- Odoo engine images: `.github/workflows/runtime-images.yml` publishes them
+  to `RUNTIME_IMAGE_REPOSITORY` (`src/odoo_ai/runtime/images.py`). Make the
+  package public on GitHub (it holds no Odoo code) so every computer can
+  download it; without it, each computer builds its own.
+- Updates read the releases of `REPOSITORY` (`src/odoo_ai/app/updates.py`).

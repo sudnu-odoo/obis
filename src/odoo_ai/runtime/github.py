@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict
 from odoo_ai.runtime.errors import OdooError
 from odoo_ai.runtime.models import CamelModel
 
-GITHUB_CLIENT_ID = "TODO-register-oauth-app"
+GITHUB_CLIENT_ID = "Ov23liwF8FwSrMHMhUQt"
 """The OAuth App registered for Odoo AI Desktop (device flow enabled)."""
 # Reading the private Enterprise repository needs `repo`: OAuth Apps have no narrower
 # scope for private repositories.

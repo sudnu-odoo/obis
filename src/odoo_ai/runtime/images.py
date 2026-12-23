@@ -11,9 +11,9 @@ from pathlib import Path
 
 from odoo_ai.runtime.version import OdooVersion
 
-RUNTIME_IMAGE_REPOSITORY = ""
-"""Where `.github/workflows/runtime-images.yml` publishes, e.g. "ghcr.io/odoo/odoo-ai-runtime".
-Empty until the images are published: every computer builds its own."""
+RUNTIME_IMAGE_REPOSITORY = "ghcr.io/sudnu-odoo/odoo-ai-runtime"
+"""Where `.github/workflows/runtime-images.yml` publishes. Empty: every computer builds
+its own image."""
 
 LOCAL_REPOSITORY = "odoo-ai-runtime"
 RECIPE_DIR = Path(__file__).parent / "image"

@@ -8,6 +8,7 @@ import httpx
 import pytest
 from runtime_fakes import FakeEngine
 
+from odoo_ai.runtime import images
 from odoo_ai.runtime.github import GithubAccount
 from odoo_ai.runtime.images import runtime_image
 from odoo_ai.runtime.runtime import Runtime
@@ -90,6 +91,12 @@ class Env:
             "network_timeout": 5.0,
         } | changes
         return Runtime(self.dir / "runtime", **options)
+
+
+@pytest.fixture(autouse=True)
+def unpublished_images(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests start without published images; those about publishing set one."""
+    monkeypatch.setattr(images, "RUNTIME_IMAGE_REPOSITORY", "")
 
 
 @pytest.fixture
