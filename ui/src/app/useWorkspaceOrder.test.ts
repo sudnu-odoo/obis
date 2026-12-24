@@ -46,3 +46,14 @@ it("preserves manual ordering through updates and restarts and puts new projects
   next.unmount();
   localStorage.clear();
 });
+
+it("keeps the same functions and lists while nothing changed, so readers do not reload", () => {
+  localStorage.clear();
+  const projects: ProjectInfo[] = [{ name: "Alpha", sessions: [session("one", 20)] }];
+  const hook = renderHook(() => useWorkspaceOrder(projects));
+  const first = hook.result.current;
+  hook.rerender();
+  expect(hook.result.current.addProject).toBe(first.addProject);
+  expect(hook.result.current.addSession).toBe(first.addSession);
+  expect(hook.result.current.projects).toBe(first.projects);
+});

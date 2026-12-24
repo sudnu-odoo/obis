@@ -58,6 +58,12 @@ def delete_session(ctx: AppContext, session_id: str) -> None:
 
 
 @command()
+def restore_session(ctx: AppContext, session_id: str) -> None:
+    """Undo the last `delete_session`."""
+    ctx.workspace.restore_session(session_id)
+
+
+@command()
 def load_session(ctx: AppContext, session_id: str) -> SessionData:
     workspace = ctx.workspace
     return SessionData(

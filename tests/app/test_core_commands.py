@@ -63,7 +63,19 @@ def test_project_and_session_lifecycle(h: Harness):
     assert json.loads(data["scene"])["type"] == "excalidraw"
 
     h.call("delete_session", {"sessionId": id})
-    assert not (h.root / "Acme" / id).exists()
+    assert h.call("list_projects")[0]["sessions"] == []
+    h.call("restore_session", {"sessionId": id})
+    assert h.call("list_projects")[0]["sessions"][0]["id"] == id
+
+
+def test_a_session_outside_a_project_lists_its_own_results(h: Harness):
+    id = h.call("create_session", {"project": "", "title": "Quick question"})["id"]
+    outputs = h.root / ".sessions" / id / "outputs"
+    outputs.mkdir()
+    (outputs / "scores.csv").write_text("a,b")
+    results = h.call("session_results", {"sessionId": id})
+    assert [(f["shown"], f["output"]) for f in results["files"]] == [("scores.csv", True)]
+    assert results["drawings"] == []
 
 
 def test_errors_come_back_as_readable_messages(h: Harness):

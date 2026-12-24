@@ -19,7 +19,7 @@ from obis.core.fsutil import write_atomic
 from obis.excalidraw import COLOR_NAMES, Color, OnImage, Placement, Point, Rect, Scene, Target
 from obis.runtime.runtime import Runtime
 
-from . import anchors, graph, plan, proto, scenario, tools, views
+from . import anchors, compare, graph, plan, proto, scenario, tools, views
 from .errors import ToolError, error_text
 from .odoo_session import OdooAccess, Page, session_version
 from .options import parse_args
@@ -244,6 +244,11 @@ class DiagramServer(OdooAccess):
 
     async def odoo_model(self, p: tools.OdooModel) -> str:
         return graph.model_text(await self.graph(p.version), p.model, p.fields)
+
+    async def odoo_compare(self, p: tools.CompareVersions) -> str:
+        old = (p.from_version, await self.graph(p.from_version))
+        new = (p.to_version, await self.graph(p.to_version))
+        return compare.compare_text(old, new, p.module, p.models)
 
     async def odoo_where_used(self, p: tools.WhereUsed) -> str:
         return graph.uses_text(await self.graph(p.version), p.name, p.model)
@@ -501,6 +506,7 @@ TOOLS: dict[str, Tool] = {
         Tool("diagram_move", tools.MOVE, tools.MoveElement, DiagramServer.diagram_move),
         Tool("diagram_set_text", tools.SET_TEXT, tools.SetText, DiagramServer.diagram_set_text),
         Tool("diagram_summary", tools.SUMMARY, tools.Empty, DiagramServer.diagram_summary),
+        Tool("odoo_compare", tools.COMPARE, tools.CompareVersions, DiagramServer.odoo_compare),
         Tool("odoo_model", tools.MODEL, tools.OdooModel, DiagramServer.odoo_model),
         Tool(
             "odoo_screenshots", tools.SCREENSHOTS, tools.Screenshots, DiagramServer.odoo_screenshots

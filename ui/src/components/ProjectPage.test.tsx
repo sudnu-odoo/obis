@@ -157,7 +157,7 @@ describe("Project loading regressions", () => {
         }),
     );
     const { props, rerender } = show(a);
-    rerender(<ProjectPage {...props} project={{ ...project, name: "Other client" }} />);
+    rerender(<ProjectPage {...props} project={{ ...project, name: "Other project" }} />);
     const artifacts = await screen.findByRole("button", { name: "View artifacts" });
     await screen.findByText("Odoo 19 rollout for Acme");
     await act(async () => resolveOld({ drawings: [], files: [] }));

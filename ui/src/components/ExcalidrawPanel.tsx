@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Excalidraw, exportToBlob, loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
+import {
+  Excalidraw,
+  exportToBlob,
+  getCommonBounds,
+  loadFromBlob,
+  serializeAsJSON,
+} from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI, NormalizedZoomValue } from "@excalidraw/excalidraw/types";
 import { layoutElements } from "../diagram/layout";
 import { Autosave } from "../diagram/autosave";
 import { layoutChanged } from "../diagram/fit";
+import { openingView } from "../diagram/openingView";
 import { mergeElements } from "../diagram/merge";
 import { parseScene, sceneFingerprint } from "../diagram/scene";
 import { saveFile } from "../lib/saveFile";
 import { useResolvedCanvasTheme } from "../lib/canvasTheme";
+import RowMenu, { type RowMenuItem } from "./RowMenu";
 
 /** Wait this long after the last edit before saving to disk. */
 const AUTOSAVE_MS = 800;
@@ -20,8 +28,10 @@ export interface ExcalidrawPanelProps {
   scene: string;
   /** Called with the full .excalidraw JSON after the user changed the diagram. */
   onSceneChange: (scene: string) => void;
-  /** Extra toolbar buttons. */
-  actions?: ReactNode;
+  /** Before the title (e.g. the way back to the list). */
+  leading?: ReactNode;
+  /** More actions for the toolbar's menu. */
+  menu?: RowMenuItem[];
   /** A newer copy of the diagram from disk (e.g. edited by the assistant) to merge in. */
   incoming?: IncomingScene;
   /** Do not write to disk for now (the assistant is editing the same file). */
@@ -34,15 +44,23 @@ export interface IncomingScene {
   revision: number;
 }
 
+function showFromStart(api: ExcalidrawImperativeAPI) {
+  const elements = api.getSceneElements();
+  if (elements.length === 0) return;
+  const { scrollX, scrollY, zoom } = openingView(getCommonBounds(elements), api.getAppState());
+  api.updateScene({ appState: { scrollX, scrollY, zoom: { value: zoom as NormalizedZoomValue } } });
+}
+
 function fileNameFor(title: string) {
-  return title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "spec";
+  return title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Drawing";
 }
 
 export default function ExcalidrawPanel({
   name,
   scene,
   onSceneChange,
-  actions,
+  leading,
+  menu = [],
   incoming,
   holdSaves,
 }: ExcalidrawPanelProps) {
@@ -59,6 +77,9 @@ export default function ExcalidrawPanel({
     const elements = disk.elements ?? [];
     return [{ ...disk, elements: layoutElements(elements) }, sceneFingerprint(elements, disk.files ?? {})];
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A drawing opens at its start. An empty canvas has nothing to show yet: that waits for the
+  // assistant's first drawing, and never moves the view under someone's own first shape.
+  const showFromStartNext = useRef(initialData.elements.some((e) => !e.isDeleted));
   const saveRef = useRef(onSceneChange);
   saveRef.current = onSceneChange;
   const autosave = useMemo(
@@ -92,6 +113,8 @@ export default function ExcalidrawPanel({
     const diskElements = disk.elements ?? [];
     autosave.markSaved(sceneFingerprint(diskElements, disk.files ?? {}));
     api.addFiles(Object.values(disk.files ?? {}));
+    if (api.getSceneElements().length === 0 && diskElements.some((e) => !e.isDeleted))
+      showFromStartNext.current = true;
     api.updateScene({
       elements: layoutElements(mergeElements(api.getSceneElementsIncludingDeleted(), diskElements)),
     });
@@ -103,10 +126,10 @@ export default function ExcalidrawPanel({
       const scene = await loadFromBlob(file, null, null);
       api.updateScene({ elements: scene.elements, appState: { ...scene.appState } });
       api.addFiles(Object.values(scene.files));
-      api.scrollToContent(undefined, { fitToContent: true });
+      showFromStart(api);
       setError(null);
     } catch {
-      setError(`${file.name} is not a valid .excalidraw file.`);
+      setError(`${file.name} is not a drawing Obis can open. Choose an .excalidraw file.`);
     }
   }
 
@@ -144,23 +167,27 @@ export default function ExcalidrawPanel({
   return (
     <section className="artifact">
       <header className="artifact-toolbar">
-        <span className="artifact-title">{fileName}.excalidraw</span>
-        {error && <span className="artifact-error">{error}</span>}
+        {leading}
+        <span className="artifact-title" title={name}>
+          {name}
+        </span>
         <div className="artifact-actions">
-          {actions}
-          <button
-            className="btn"
-            title="Replace this diagram with an .excalidraw file"
-            onClick={() => fileInput.current?.click()}
-          >
-            Import
-          </button>
-          <button className="btn" onClick={exportPng}>
-            Export PNG
-          </button>
-          <button className="btn btn-primary" onClick={download}>
-            Download .excalidraw
-          </button>
+          <RowMenu
+            label="the drawing"
+            button={{ text: "Download", icon: "download" }}
+            items={[
+              { text: "Excalidraw file", icon: "shapes", run: () => void download() },
+              { text: "Picture (PNG)", icon: "image", run: () => void exportPng() },
+            ]}
+          />
+          <RowMenu
+            label="the drawing"
+            className="artifact-more"
+            items={[
+              ...menu,
+              { text: "Replace with a file…", icon: "files", run: () => fileInput.current?.click() },
+            ]}
+          />
         </div>
         <input
           ref={fileInput}
@@ -174,6 +201,11 @@ export default function ExcalidrawPanel({
           }}
         />
       </header>
+      {error && (
+        <div role="alert" className="banner-error">
+          {error}
+        </div>
+      )}
       <div className="artifact-canvas">
         <Excalidraw
           excalidrawAPI={setApi}
@@ -181,11 +213,15 @@ export default function ExcalidrawPanel({
           // Excalidraw counter-inverts images, so screenshots keep their real colours.
           theme={theme}
           initialData={initialData}
-          onChange={(elements, appState, files) =>
+          onChange={(elements, appState, files) => {
+            if (api && showFromStartNext.current && elements.length > 0) {
+              showFromStartNext.current = false;
+              showFromStart(api);
+            }
             autosave.change(sceneFingerprint(elements, files), () =>
               serializeAsJSON(elements, appState, files, "local"),
-            )
-          }
+            );
+          }}
         />
       </div>
     </section>

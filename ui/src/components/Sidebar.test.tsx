@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import Sidebar, { type SidebarProps } from "./Sidebar";
 import type { ProjectInfo } from "../lib/types";
 
@@ -29,6 +29,13 @@ const projects: ProjectInfo[] = [
   { name: "Globex", sessions: [] },
 ];
 const withLoose: ProjectInfo[] = [{ name: "", sessions: [session("s3", "Quick question")] }, ...projects];
+
+/** Projects left open last time. */
+const openClients = (...names: string[]) =>
+  localStorage.setItem("sidebar.openClients", JSON.stringify(names));
+const inProjects = () => within(screen.getByRole("group", { name: "Projects" }));
+
+beforeEach(() => localStorage.clear());
 
 function setup(overrides: Partial<SidebarProps> = {}) {
   const props: SidebarProps = {
@@ -61,17 +68,14 @@ async function rowAction(row: string, action: string | RegExp) {
 }
 
 describe("Sidebar", () => {
-  it("shows each session's client hosting and version, and a spinner while it works", () => {
+  it("shows a spinner on a session while it works", () => {
     setup({ running: ["s2"] });
-    expect(screen.getByRole("button", { name: "Delivery window" })).toHaveAttribute(
-      "title",
-      expect.stringContaining("Online · saas-19.2"),
-    );
     const invoice = screen.getByRole("button", { name: "Invoice layout" }).parentElement!;
     expect(within(invoice).getByRole("status", { name: "Working" })).toBeInTheDocument();
   });
 
   it("reorders projects and sessions without moving sessions between projects", () => {
+    openClients("Acme");
     const props = setup({ onReorderProject: vi.fn(), onReorderSession: vi.fn() });
     const transfer = { setData: vi.fn(), effectAllowed: "", dropEffect: "" };
     const acme = screen.getByRole("button", { name: "Acme" }).closest(".tree-project")!;
@@ -80,8 +84,8 @@ describe("Sidebar", () => {
     fireEvent.dragOver(acme, { dataTransfer: transfer });
     fireEvent.drop(acme, { dataTransfer: transfer });
     expect(props.onReorderProject).toHaveBeenCalledWith("Globex", "Acme", false);
-    const source = screen.getByRole("button", { name: "Invoice layout" }).closest(".tree-session")!;
-    const target = screen.getByRole("button", { name: "Delivery window" }).closest(".tree-session")!;
+    const source = inProjects().getByRole("button", { name: "Invoice layout" }).closest(".tree-session")!;
+    const target = inProjects().getByRole("button", { name: "Delivery window" }).closest(".tree-session")!;
     fireEvent.dragStart(source, { dataTransfer: transfer });
     fireEvent.dragOver(target, { dataTransfer: transfer });
     fireEvent.drop(target, { dataTransfer: transfer });
@@ -95,36 +99,45 @@ describe("Sidebar", () => {
     expect(props.onOpenProject).toHaveBeenCalledWith("Acme");
   });
 
-  it("folds and unfolds an open project's sessions by its name, like Claude Desktop", async () => {
-    const props = setup({ projectOpen: "Acme" });
+  it("unfolds and folds an open project's sessions by its name", async () => {
+    const props = setup({ projectOpen: "Acme", selected: null });
     const name = screen.getByRole("button", { name: "Acme" });
     await userEvent.click(name);
-    expect(name).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("button", { name: "Delivery window" })).not.toBeInTheDocument();
+    expect(name).toHaveAttribute("aria-expanded", "true");
+    expect(inProjects().getByRole("button", { name: "Delivery window" })).toBeInTheDocument();
     await userEvent.click(name);
-    expect(screen.getByRole("button", { name: "Delivery window" })).toBeInTheDocument();
+    expect(inProjects().queryByRole("button", { name: "Delivery window" })).not.toBeInTheDocument();
     expect(props.onOpenProject).not.toHaveBeenCalled();
   });
 
-  it("shows or hides a project's sessions with its folder", async () => {
-    setup();
-    const acme = screen.getByRole("button", { name: "Hide sessions of Acme" });
-    expect(acme).toHaveAttribute("aria-expanded", "true");
-    await userEvent.click(acme);
-    expect(acme).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("button", { name: "Delivery window" })).not.toBeInTheDocument();
+  it("keeps projects closed, with their number of sessions, until their folder is clicked", async () => {
+    setup({ selected: null });
+    const acme = screen.getByRole("button", { name: "Show sessions of Acme" });
+    expect(acme.parentElement).toHaveTextContent("2");
+    expect(inProjects().queryByRole("button", { name: "Delivery window" })).not.toBeInTheDocument();
     // Still possible to start a session in a closed project.
     expect(screen.getByRole("button", { name: "More actions for Acme" })).toBeInTheDocument();
     await userEvent.click(acme);
-    expect(screen.getByRole("button", { name: "Delivery window" })).toBeInTheDocument();
+    expect(inProjects().getByRole("button", { name: "Delivery window" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("sidebar.openClients")!)).toEqual(["Acme"]);
   });
 
-  it("lists projects with their sessions and marks the open one", () => {
-    setup();
-    expect(screen.getByText("Acme")).toBeInTheDocument();
-    expect(screen.getByText("Globex")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delivery window" })).toHaveAttribute("aria-current", "true");
-    expect(screen.getByRole("button", { name: "Invoice layout" })).not.toHaveAttribute("aria-current");
+  it("lists the projects first, then the sessions without one", () => {
+    setup({ projects: withLoose, selected: null });
+    const titles = [...document.querySelectorAll(".side-section-toggle")].map((t) => t.textContent);
+    expect(titles).toEqual(["Projects", "Sessions"]);
+    const quick = screen.getByRole("button", { name: "Quick question" });
+    expect(quick.closest(".tree-loose")).not.toBeNull();
+    // A project's sessions are listed in their project only.
+    expect(screen.queryByRole("button", { name: "Invoice layout" })).not.toBeInTheDocument();
+  });
+
+  it("unfolds the project of the open session", () => {
+    setup({ selected: { project: "Acme", sessionId: "s1" } });
+    expect(inProjects().getByRole("button", { name: "Delivery window" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   });
 
   it("opens a session on click", async () => {
@@ -200,14 +213,7 @@ describe("Sidebar", () => {
 
   it("guides the user when there are no sessions yet", () => {
     setup({ projects: [], selected: null });
-    expect(screen.getByText(/Start with New session/)).toBeInTheDocument();
-  });
-
-  it("lists sessions without a project under Sessions, apart from the projects", () => {
-    setup({ projects: withLoose });
-    const quick = screen.getByRole("button", { name: "Quick question" });
-    expect(quick.closest(".tree-loose")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Add a project to keep/)).toBeInTheDocument();
   });
 
   it("asks for a new project", async () => {
@@ -237,20 +243,22 @@ describe("Sidebar", () => {
     fireEvent.drop(acme, { dataTransfer });
     expect(props.onMoveSession).not.toHaveBeenCalled();
     fireEvent.dragStart(row, { dataTransfer });
+    // The place to drop it shows only while dragging.
     fireEvent.drop(document.querySelector(".tree-loose")!, { dataTransfer });
     expect(props.onMoveSession).toHaveBeenCalledWith({ project: "Acme", sessionId: "s2" }, "");
   });
 
   it("lists five sessions per project, with Show more for the rest, and the open one always", async () => {
+    openClients("Big");
     const many = Array.from({ length: 8 }, (_, i) => session(`m${i}`, `Spec ${i}`));
     setup({ projects: [{ name: "Big", sessions: many }], selected: { project: "Big", sessionId: "m7" } });
-    expect(screen.getByRole("button", { name: "Spec 4" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Spec 5" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Spec 7" })).toBeInTheDocument();
+    expect(inProjects().getByRole("button", { name: "Spec 4" })).toBeInTheDocument();
+    expect(inProjects().queryByRole("button", { name: "Spec 5" })).not.toBeInTheDocument();
+    expect(inProjects().getByRole("button", { name: "Spec 7" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Show 2 more" }));
-    expect(screen.getByRole("button", { name: "Spec 5" })).toBeInTheDocument();
+    expect(inProjects().getByRole("button", { name: "Spec 5" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Show less" }));
-    expect(screen.queryByRole("button", { name: "Spec 5" })).not.toBeInTheDocument();
+    expect(inProjects().queryByRole("button", { name: "Spec 5" })).not.toBeInTheDocument();
   });
 
   it("unfolds a closed project when it is picked in the search", async () => {
@@ -273,10 +281,9 @@ describe("Sidebar", () => {
       onOpenSettings: vi.fn(),
     };
     const { rerender } = render(<Sidebar {...props} />);
-    await userEvent.click(screen.getByRole("button", { name: "Hide sessions of Acme" }));
-    expect(screen.queryByRole("button", { name: "Invoice layout" })).not.toBeInTheDocument();
+    expect(inProjects().queryByRole("button", { name: "Invoice layout" })).not.toBeInTheDocument();
     rerender(<Sidebar {...props} reveal={{ project: "Acme", at: 1 }} />);
-    expect(await screen.findByRole("button", { name: "Invoice layout" })).toBeInTheDocument();
+    expect(await inProjects().findByRole("button", { name: "Invoice layout" })).toBeInTheDocument();
   });
 
   it("pins a session or a project, and lists what is pinned on top", async () => {

@@ -8,6 +8,7 @@ from typing import Protocol
 
 from obis.core import models
 from obis.core.assistant import AssistantConfig
+from obis.core.chat import mentioned_versions
 from obis.core.providers import Provider, ProviderStatus
 from obis.core.settings import Settings
 from obis.core.workspace import SessionMeta
@@ -67,7 +68,8 @@ def prepare_turn(
     model = request.model if request.model and models.is_valid(provider, request.model) else None
     read_dirs = base.read_dirs
     if sources is not None:
-        read_dirs = _source_dirs(sources, session.version)
+        asked = [version for version, _ in mentioned_versions(request.text)]
+        read_dirs = _source_dirs(sources, session.version, asked)
     return dataclasses.replace(
         base,
         provider=provider,
@@ -92,8 +94,11 @@ def _ready_program(assistants: list[ProviderStatus], provider: Provider) -> Path
     return status.program
 
 
-def _source_dirs(sources: OdooSources, version: str | None) -> list[Path]:
+def _source_dirs(sources: OdooSources, version: str | None, asked: list[str]) -> list[Path]:
     """Only the session's version when it is here, so the assistant never mixes up two
-    versions' code; otherwise every version downloaded."""
+    versions' code, plus those the message asks about; otherwise every version downloaded."""
     own = sources.source_dirs_for(version) if version else []
-    return own or sources.source_dirs()
+    if not own:
+        return sources.source_dirs()
+    others = [path for other in asked for path in sources.source_dirs_for(other)]
+    return list(dict.fromkeys(own + others))

@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -70,8 +73,27 @@ def crash() -> None:
     raise RuntimeError("socket closed")
 
 
-def test_an_unexpected_failure_still_answers_with_its_message():
+def test_an_unexpected_failure_is_said_plainly():
     with client() as c:
         reply = call(c, "test_crash")
     assert reply.status_code == 500
-    assert reply.json() == "Something went wrong: socket closed"
+    assert reply.json().startswith("Something went wrong. Try again")
+    assert "socket closed" not in reply.json()
+
+
+@command("test_missing_file")
+def missing_file() -> None:
+    Path("/nowhere/spec.excalidraw").read_text()
+
+
+@command("test_bad_json")
+def bad_json() -> None:
+    json.loads("{")
+
+
+def test_a_computer_s_own_error_never_shows_its_code():
+    with client() as c:
+        missing = call(c, "test_missing_file").json()
+        unreadable = call(c, "test_bad_json").json()
+    assert missing == "A file that Obis needs is no longer there (spec.excalidraw)."
+    assert unreadable.startswith("Something went wrong. Try again")

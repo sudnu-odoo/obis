@@ -142,6 +142,12 @@ def project_overview(ctx: AppContext, project: str) -> ProjectOverview:
 
 
 @command()
+def session_results(ctx: AppContext, session_id: str) -> ProjectOverview:
+    """The drawing and files of one session, for those outside a project."""
+    return project_context.session_results(ctx.workspace, session_id)
+
+
+@command()
 def open_project_file(
     ctx: AppContext,
     project: str,

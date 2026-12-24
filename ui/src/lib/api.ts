@@ -51,12 +51,16 @@ export const api = {
   renameSession: (ref: SessionRef, title: string) =>
     invoke<SessionMeta>("rename_session", { sessionId: ref.sessionId, title }),
   deleteSession: (ref: SessionRef) => invoke<void>("delete_session", { sessionId: ref.sessionId }),
+  /** Undo the last `deleteSession`. */
+  restoreSession: (ref: SessionRef) => invoke<void>("restore_session", { sessionId: ref.sessionId }),
+  /** The drawing and files of one session, for those outside a project. */
+  sessionResults: (sessionId: string) => invoke<ProjectOverview>("session_results", { sessionId }),
   deleteProject: (project: string) => invoke<void>("delete_project", { project }),
   /** Put a session in a project ("" = none). */
   moveSession: (sessionId: string, project: string) => invoke<void>("move_session", { sessionId, project }),
   pinSession: (sessionId: string, pinned: boolean) => invoke<void>("pin_session", { sessionId, pinned }),
   pinProject: (project: string, pinned: boolean) => invoke<void>("pin_project", { project, pinned }),
-  /** What every session of a project reads: instructions, files, the client's modules. */
+  /** What every session of a project reads: instructions, files, the custom modules. */
   projectContext: (project: string) => invoke<ProjectContext>("project_context", { project }),
   setProjectInstructions: (project: string, text: string) =>
     invoke<void>("set_project_instructions", { project, text }),
@@ -81,7 +85,7 @@ export const api = {
   /** A thumbnail data URL for a picture or PDF; null for other kinds. */
   projectFilePreview: (project: string, name: string) =>
     invoke<string | null>("project_file_preview", { project, name }),
-  /** The client's Studio export (.zip); replaces the previous one. Customer records are left out. */
+  /** The project's Studio export (.zip); replaces the previous one. Customer records are left out. */
   importProjectStudio: (project: string, path: string) =>
     invoke<ContextModule[]>("import_project_studio", { project, path }),
   /** Modules in a zip (Odoo Online), copied without customer records. */
@@ -95,7 +99,7 @@ export const api = {
     invoke<void>("remove_project_module", { project, name }),
   forgetProjectMemory: (project: string, line: string) =>
     invoke<void>("forget_project_memory", { project, line }),
-  /** A project's databases with where each client module stands on them. */
+  /** A project's databases with where each custom module stands on them. */
   projectDatabases: (project: string) => invoke<ProjectDatabase[]>("project_databases", { project }),
   /** Make a database in the project (can take minutes). */
   /** Drop one of the project's databases. */
@@ -105,19 +109,19 @@ export const api = {
     invoke<string>("create_project_database", { project, database }),
   setDefaultProjectDatabase: (project: string, database: string) =>
     invoke<void>("set_default_project_database", { project, database }),
-  /** Install client modules or Studio customizations on some databases (can take minutes). */
+  /** Install custom modules or Studio customizations on some databases (can take minutes). */
   installProjectCustomization: (project: string, databases: string[], customization: Customization) =>
     invoke<void>("install_project_customization", { project, databases, customization }),
   clientModulesVersion: (project: string) => invoke<VersionGuess>("client_modules_version", { project }),
   /** Database name → the project it belongs to. */
-  /** The owner name under which a database outside projects keeps its client modules and Studio export. */
+  /** The owner name under which a database outside projects keeps its custom modules and Studio export. */
   ownDatabaseCustomizations: (database: string) =>
     invoke<string>("own_database_customizations", { database }),
   renameProject: (project: string, name: string) => invoke<void>("rename_project", { project, name }),
   setProjectDescription: (project: string, text: string) =>
     invoke<void>("set_project_description", { project, text }),
   databaseProjects: () => invoke<Record<string, string>>("database_projects"),
-  /** Link a folder of the client's modules (an Odoo.sh repository). */
+  /** Link a folder of the custom modules (an Odoo.sh repository). */
   addProjectModuleFolder: (project: string, path: string) =>
     invoke<ModuleFolder>("add_project_module_folder", { project, path }),
   removeProjectModuleFolder: (project: string, path: string) =>

@@ -43,12 +43,16 @@ MEMBER = "project"
 """In a session folder: the project it belongs to ("" = none), when it was moved."""
 REMOVED = ".removed"
 """In a project folder: the project was deleted (its folder only holds others' sessions)."""
+DELETED = ".deleted"
+"""In a session folder: the session was deleted, and can still be brought back."""
 PINNED = ".pinned"
 DATABASE_FILE = "odoo.json"
 """In a session folder: the database its screenshots use, also written by the screenshot tool."""
 DATABASE_OWNER = ".databases/"
 """Prefix of the owner name under which a database outside projects keeps its
 client modules and Studio customizations."""
+
+_NO_SESSION = "This session no longer exists."
 
 Hosting = Literal["online", "sh"]
 """Where a client's Odoo runs: Odoo Online or Odoo.sh."""
@@ -67,6 +71,14 @@ class PausedConversation(BaseModel):
     """How many transcript entries it had seen when the session left it."""
 
 
+class ContextUse(BaseModel):
+    """How full the conversation with the assistant is."""
+
+    tokens: int
+    window: int | None = None
+    """What fits in it; None until an answer told."""
+
+
 class SessionMeta(BaseModel):
     id: str
     title: str
@@ -83,11 +95,12 @@ class SessionMeta(BaseModel):
     its own file, never from `session.json`."""
     hosting: Hosting | None = None
     version: str | None = None
-    """The client's Odoo version: an Odoo branch, e.g. "19.0" or "saas-19.2"."""
+    """The Odoo version it is about (its database's, once chosen), e.g. "saas-19.2"."""
     pinned: bool | None = None
     access: Access = "auto"
     paused: dict[Provider, PausedConversation] = {}
     """The conversations of the other AIs this session used, to resume one later."""
+    context: ContextUse | None = None
 
     @model_serializer(mode="wrap")
     def _leave_out_empty(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
@@ -96,6 +109,8 @@ class SessionMeta(BaseModel):
             data.pop("pinned", None)
         if not self.paused:
             data.pop("paused", None)
+        if self.context is None:
+            data.pop("context", None)
         return data
 
 
@@ -150,7 +165,11 @@ class Workspace:
                     yield ProjectInfo(name=entry.name, pinned=pinned, sessions=[])
 
     def _session_folders(self) -> builtins.list[tuple[str, str]]:
-        """Every session folder, with the project it belongs to ("" = none). Plain
+        """Every session folder, with the project it belongs to ("" = none)."""
+        return [f for f in self._stored_folders() if not _is_deleted(f[0])]
+
+    def _stored_folders(self) -> builtins.list[tuple[str, str]]:
+        """`_session_folders`, with those of deleted sessions still on disk. Plain
         string paths: this runs for every session each time the sidebar is listed."""
         found: list[tuple[str, str]] = []
         with os.scandir(self._root) as folders:
@@ -195,7 +214,7 @@ class Workspace:
         folder = self.project_dir(project)
         write_atomic(folder / REMOVED, b"")
         left: list[str] = []
-        for session, member in self._session_folders():
+        for session, member in self._stored_folders():
             if member == project.strip():
                 _remove_tree(Path(session), left)
         try:
@@ -232,7 +251,7 @@ class Workspace:
             raise ValueError(f'A project named "{new_name}" already exists.')
         members = [
             Path(session)
-            for session, member in self._session_folders()
+            for session, member in self._stored_folders()
             if member == project.strip() and os.path.isfile(os.path.join(session, MEMBER))
         ]
         folder.rename(target)
@@ -247,7 +266,6 @@ class Workspace:
     def create_session(self, project: str, title: str, provider: Provider) -> SessionMeta:
         parent = self._root / LOOSE if not project.strip() else self.project_dir(project)
         now = _now_ms()
-        latest = self._latest_target(project)
         meta = SessionMeta(
             id=str(uuid.uuid4()),
             title=_validate_title(title),
@@ -255,10 +273,6 @@ class Workspace:
             created_at=now,
             updated_at=now,
             started=False,
-            # Like the client's latest session: a client that moved hosting moves
-            # every new session with it, while older specs keep theirs.
-            hosting=latest.hosting if latest else None,
-            version=latest.version if latest else None,
         )
         folder = parent / meta.id
         (folder / SCREENSHOTS).mkdir(parents=True)
@@ -272,6 +286,13 @@ class Workspace:
     def session_dir(self, id: str) -> Path:
         """Folder of an existing session, found by its id (a session moved to another
         project keeps its folder). Rejects ids that could escape the root."""
+        folder = self._stored_dir(id)
+        if _is_deleted(folder):
+            raise ValueError(_NO_SESSION)
+        return folder
+
+    def _stored_dir(self, id: str) -> Path:
+        """`session_dir`, also for a deleted session still on disk."""
         try:
             id = str(uuid.UUID(id))
         except ValueError:
@@ -282,13 +303,13 @@ class Workspace:
         try:
             folders = list(os.scandir(self._root))
         except OSError:
-            raise ValueError("This session no longer exists.") from None
+            raise ValueError(_NO_SESSION) from None
         for folder in folders:
             candidate = os.path.join(folder.path, id)
             if os.path.isfile(os.path.join(candidate, META)):
                 self._known[id] = candidate
                 return Path(candidate)
-        raise ValueError("This session no longer exists.")
+        raise ValueError(_NO_SESSION)
 
     def project_of(self, id: str) -> str:
         """The project a session belongs to ("" = none), wherever its folder is."""
@@ -300,7 +321,24 @@ class Workspace:
         return self._update_meta(id, lambda m: setattr(m, "title", title))
 
     def delete_session(self, id: str) -> None:
-        shutil.rmtree(self.session_dir(id))
+        """Delete a session. `restore_session` brings it back until the next delete or
+        the next start of the app: its folder stays in place until then, because the
+        assistants find a conversation again by the folder it ran in."""
+        folder = self.session_dir(id)
+        self.purge_deleted()
+        write_atomic(folder / DELETED, b"")
+
+    def restore_session(self, id: str) -> None:
+        """Bring back the session deleted last."""
+        (self._stored_dir(id) / DELETED).unlink(missing_ok=True)
+
+    def purge_deleted(self) -> None:
+        """Remove deleted sessions from the disk; one that cannot be stays for next time."""
+        if not self._root.is_dir():
+            return
+        for folder, _ in self._stored_folders():
+            if _is_deleted(folder):
+                shutil.rmtree(folder, ignore_errors=True)
 
     def mark_started(self, id: str) -> SessionMeta:
         """Record that the AI conversation exists, and bump `updated_at`."""
@@ -331,6 +369,7 @@ class Workspace:
             meta.started = back.started if back else False
             meta.conversation_id = back.conversation_id if back else None
             meta.provider = target
+            meta.context = None
 
         meta = self._update_meta(id, switch)
         return meta, since
@@ -338,6 +377,9 @@ class Workspace:
     def set_conversation_id(self, id: str, conversation_id: str) -> SessionMeta:
         """Remember the provider's conversation id, so later turns can resume it."""
         return self._update_meta(id, lambda m: setattr(m, "conversation_id", conversation_id))
+
+    def set_context(self, id: str, context: ContextUse) -> SessionMeta:
+        return self._update_meta(id, lambda m: setattr(m, "context", context))
 
     def set_hosting(self, id: str, hosting: Hosting | None) -> SessionMeta:
         return self._update_meta(id, lambda m: setattr(m, "hosting", hosting))
@@ -349,15 +391,6 @@ class Workspace:
         if version is not None and parse_or_none(version) is None:
             raise ValueError(f'"{version}" is not an Odoo version (like 19.0 or saas-19.2).')
         return self._update_meta(id, lambda m: setattr(m, "version", version))
-
-    def _latest_target(self, project: str) -> SessionMeta | None:
-        """The project's most recently changed session that has a hosting: new sessions
-        start with its hosting and version."""
-        if not project.strip():
-            return None
-        found = next((p for p in self.list() if p.name == project.strip()), None)
-        hosted = [s for s in (found.sessions if found else []) if s.hosting is not None]
-        return max(hosted, key=lambda s: (s.updated_at, s.created_at), default=None)
 
     def set_database(self, id: str, database: str | None) -> None:
         """Choose the database for the session's screenshots (None = Auto)."""
@@ -454,6 +487,10 @@ def _member_of(session: Path | str, folder: str) -> str:
             return file.read().strip()
     except (OSError, UnicodeDecodeError):
         return "" if folder == LOOSE else folder
+
+
+def _is_deleted(session: Path | str) -> bool:
+    return os.path.exists(os.path.join(session, DELETED))
 
 
 def _is_valid_name(name: str) -> bool:

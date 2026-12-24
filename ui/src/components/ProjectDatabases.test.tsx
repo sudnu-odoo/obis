@@ -22,7 +22,7 @@ const db = (name: string, label: string, more: Partial<ProjectDatabase> = {}): P
   ...more,
 });
 
-const setup = db("specs_setup", "Acme client setup", {
+const setup = db("specs_setup", "Acme custom setup", {
   isDefault: true,
   chats: 4,
   moduleStates: [
@@ -76,16 +76,16 @@ const show = (a: ProjectDatabaseActions, onChanged = vi.fn()) =>
   );
 
 describe("ProjectDatabases", () => {
-  it("lists each database with what its client modules need", async () => {
+  it("lists each database with what its custom modules need", async () => {
     show(actions());
     const row = (label: string) => screen.getByRole("button", { name: label }).closest("tr")!;
-    await screen.findByText("Acme client setup");
-    expect(within(row("Acme client setup")).getByText("2 of 2 up to date")).toBeTruthy();
+    await screen.findByText("Acme custom setup");
+    expect(within(row("Acme custom setup")).getByText("2 of 2 up to date")).toBeTruthy();
     expect(within(row("Acme test")).getByText("1 of 3 · 1 can't install")).toBeTruthy();
     expect(within(row("Acme standard")).getAllByText("—").length).toBeGreaterThan(0);
   });
 
-  it("installs the client modules on the selected databases at once", async () => {
+  it("installs the custom modules on the selected databases at once", async () => {
     const a = actions();
     show(a);
     await userEvent.click(await screen.findByRole("checkbox", { name: "Select Acme test" }));
@@ -111,7 +111,7 @@ describe("ProjectDatabases", () => {
   it("tags the default database and makes another one the default for new sessions", async () => {
     const a = actions();
     show(a);
-    const row = (await screen.findByRole("button", { name: "Acme client setup" })).closest("tr")!;
+    const row = (await screen.findByRole("button", { name: "Acme custom setup" })).closest("tr")!;
     expect(within(row).getByText("Default")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "More actions for Acme test" }));
     await userEvent.click(screen.getByRole("menuitem", { name: /Set as default/ }));
@@ -122,7 +122,7 @@ describe("ProjectDatabases", () => {
     const a = actions();
     a.projectDatabases = vi.fn(async () => [setup, { ...test, running: true }]);
     show(a);
-    await userEvent.click(await screen.findByRole("button", { name: "More actions for Acme client setup" }));
+    await userEvent.click(await screen.findByRole("button", { name: "More actions for Acme custom setup" }));
     await userEvent.click(screen.getByRole("menuitem", { name: /Start/ }));
     await waitFor(() => expect(a.startDatabase).toHaveBeenCalledWith("specs_setup"));
     await userEvent.click(screen.getByRole("button", { name: "More actions for Acme test" }));
@@ -148,13 +148,13 @@ describe("ProjectDatabases", () => {
     expect(a.deleteDatabase).toHaveBeenCalledWith("Acme", "specs_standard");
   });
 
-  it("makes a database with the client's setup, in the client modules' version", async () => {
+  it("makes a database with the custom setup, in the custom modules' version", async () => {
     const a = actions();
     const changed = vi.fn();
     show(a, changed);
     await userEvent.click(await screen.findByRole("button", { name: "New database" }));
     const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(within(dialog).getByRole("textbox")).toHaveValue("Acme client setup"));
+    await waitFor(() => expect(within(dialog).getByRole("textbox")).toHaveValue("Acme custom setup"));
     expect(within(dialog).getByRole("combobox", { name: "Odoo version" })).toHaveTextContent("17.0");
     await userEvent.click(within(dialog).getByRole("checkbox", { name: /Studio customizations/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Create" }));
@@ -162,7 +162,7 @@ describe("ProjectDatabases", () => {
       expect(a.createProjectDatabase).toHaveBeenCalledWith(
         "Acme",
         expect.objectContaining({
-          label: "Acme client setup",
+          label: "Acme custom setup",
           version: "17.0",
           clientModules: true,
           studio: false,
@@ -185,7 +185,7 @@ describe("ProjectDatabases", () => {
     expect(screen.getByRole("table")).toBeTruthy();
   });
 
-  it("installs the client modules on a standard database from its page", async () => {
+  it("installs the custom modules on a standard database from its page", async () => {
     const a = actions();
     show(a);
     await userEvent.click(await screen.findByRole("button", { name: "Acme standard" }));

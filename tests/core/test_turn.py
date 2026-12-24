@@ -123,3 +123,10 @@ def test_the_assistant_reads_only_the_sessions_version_when_it_is_here():
         base(), Settings(), BOTH, request(session("claude", True, "18.0"), "hi"), sources
     )
     assert len(other.read_dirs) == 2
+
+
+def test_a_message_naming_another_version_lets_the_assistant_read_it_too():
+    sources = FakeSources(["18.0", "19.0", "20.0"])
+    asked = request(session("claude", True, "19.0"), "What changed in /version-sh-20.0?")
+    config = prepare_turn(base(), Settings(), BOTH, asked, sources)
+    assert config.read_dirs == [Path("/sources/19.0/odoo"), Path("/sources/20.0/odoo")]

@@ -160,7 +160,7 @@ class InstallingModules:
     total: int
 
     def __str__(self) -> str:
-        return f"Installing client modules… {self.done} of {self.total}"
+        return f"Installing custom modules… {self.done} of {self.total}"
 
 
 Preparing = CreatingDatabase | InstallingModules
@@ -222,9 +222,17 @@ def create_session_database(
         new = _first_database(ws, project, version, demo_data)
         progress(CreatingDatabase(version, new.label))
         name = _create_reporting(ws, project, new, runtime, progress)
-    ws.set_database(chat, name)
-    ws.set_version(chat, version)
+    use_database(ws, chat, name, runtime)
     return name
+
+
+def use_database(ws: Workspace, chat: str, database: str | None, runtime: Runtime) -> None:
+    """Choose the session's database (None = Auto). The session is about that database's
+    Odoo version from then on: a project can hold databases of several versions."""
+    ws.set_database(chat, database)
+    version = runtime.database_version(database) if database else ""
+    if version:
+        ws.set_version(chat, version)
 
 
 def database_for_odoo(
@@ -284,7 +292,7 @@ def set_default(ws: Workspace, project: str, database: str) -> None:
 
 def delete(ws: Workspace, project: str, database: str, runtime: Runtime) -> None:
     if not any(d.name == database for d in project_context.linked_databases(ws, project)):
-        raise OdooError("This database is not in the project.")
+        raise OdooError("This database is not one of the project's.")
     runtime.delete_database(database)
     project_context.unlink_database(ws, project, database)
 
@@ -553,7 +561,7 @@ def _chat_database(ws: Workspace, project: str, chat: str, runtime: Runtime) -> 
     if not databases:
         raise NoDatabaseYet()
     chosen = next((d for d in databases if d.is_default), databases[0])
-    ws.set_database(chat, chosen.name)
+    use_database(ws, chat, chosen.name, runtime)
     return chosen
 
 
@@ -565,7 +573,7 @@ def _first_database(
         project_context.read(ws, project).modules
     )
     return NewProjectDatabase(
-        label=f"{project} client setup" if customized else f"{project} standard",
+        label=f"{project} custom setup" if customized else f"{project} standard",
         version=version,
         enterprise=False,
         demo_data=demo_data,

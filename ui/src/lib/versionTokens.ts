@@ -9,6 +9,12 @@ export function versionTokens(versions: string[]): string[] {
   );
 }
 
+/** "/version-sh-20.0" -> "Odoo 20.0 on Odoo.sh". */
+export function describeVersion(token: string): string {
+  const number = token.replace(/^\/version-(?:sh|saas)-/, "");
+  return `Odoo ${number} on ${token.startsWith("/version-sh-") ? "Odoo.sh" : "Odoo Online"}`;
+}
+
 /** The "/…" word being typed at the end of `text`, if any. */
 export function tokenAt(text: string): string | null {
   const match = /(?:^|\s)(\/[\w.-]*)$/.exec(text);

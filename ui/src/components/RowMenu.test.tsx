@@ -22,4 +22,18 @@ describe("RowMenu", () => {
     expect(pin).toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
+
+  it("can be a button with words, for a choice people look for", async () => {
+    const run = vi.fn();
+    render(
+      <RowMenu
+        label="the drawing"
+        button={{ text: "Download", icon: "download" }}
+        items={[{ text: "Excalidraw file", run }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Download the drawing" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Excalidraw file" }));
+    expect(run).toHaveBeenCalled();
+  });
 });

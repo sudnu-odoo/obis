@@ -77,10 +77,10 @@ export default function SettingsPanel({ onClose, onOpenSetup, sourceDownloads }:
             {page === "general" && (
               <>
                 <h2>General</h2>
-                <p className="settings-lead">The local Odoo used for screenshots.</p>
+                <p className="settings-lead">The Odoo that new sessions and screenshots start from.</p>
                 {settings && (
                   <div className="settings-card">
-                    <Row label="Odoo version" hint="For new specs; the versions on this computer">
+                    <Row label="Odoo version" hint="For new sessions; the versions on this computer">
                       <Select
                         label="Odoo version"
                         value={settings.defaultVersion}
@@ -108,7 +108,7 @@ export default function SettingsPanel({ onClose, onOpenSetup, sourceDownloads }:
                 <div className="settings-card">
                   <Row
                     label="Theme"
-                    hint="The app and the diagram. Screenshots always keep their real colours"
+                    hint="The app and the drawings. Screenshots always keep their real colours"
                   >
                     <div className="segmented" role="radiogroup" aria-label="Theme">
                       {(["light", "dark", "system"] as CanvasTheme[]).map((t) => (
@@ -158,7 +158,7 @@ export default function SettingsPanel({ onClose, onOpenSetup, sourceDownloads }:
                   <>
                     <h3>Setup</h3>
                     <div className="settings-card">
-                      <Row label="Check this computer" hint="Tools, Odoo source and AI logins">
+                      <Row label="Check this computer" hint="Tools, Odoo versions and AI logins">
                         <button className="btn btn-small" onClick={onOpenSetup}>
                           Open setup
                         </button>
@@ -227,7 +227,7 @@ function ProblemRow({ check }: { check: EnvCheck }) {
 }
 
 function AssistantRow({ status, onLogin }: { status: ProviderStatus; onLogin: () => void }) {
-  const hint = status.provider === "claude" ? "Claude Code CLI" : "Antigravity CLI (agy)";
+  const hint = status.provider === "claude" ? "Claude Code" : "Antigravity";
   return (
     <div className="settings-row" role="group" aria-label={status.name}>
       <div className="settings-row-text">

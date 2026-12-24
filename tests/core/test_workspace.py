@@ -104,11 +104,40 @@ def test_rename_and_delete_session(ws: Workspace):
     with pytest.raises(ValueError):
         ws.rename_session(s.id, " ")
 
-    folder = ws.session_dir(s.id)
     ws.delete_session(s.id)
-    assert not folder.exists()
+    assert ws.list()[0].sessions == []
     with pytest.raises(ValueError):
         ws.session(s.id)
+
+
+def test_a_deleted_session_can_be_brought_back(ws: Workspace):
+    s = ws.create_session("", "Quick question", CLAUDE)
+    folder = ws.session_dir(s.id)
+    ws.delete_session(s.id)
+    ws.restore_session(s.id)
+    assert ws.session(s.id).title == "Quick question"
+    assert ws.session_dir(s.id) == folder
+
+
+def test_only_the_session_deleted_last_is_kept_until_the_next_start(ws: Workspace):
+    first, second = (ws.create_session("", t, CLAUDE) for t in ("first", "second"))
+    folders = [ws.session_dir(s.id) for s in (first, second)]
+    ws.delete_session(first.id)
+    ws.delete_session(second.id)
+    assert [f.exists() for f in folders] == [False, True]
+    with pytest.raises(ValueError):
+        ws.restore_session(first.id)
+    ws.purge_deleted()
+    assert not folders[1].exists()
+
+
+def test_deleting_a_project_also_removes_its_deleted_sessions(ws: Workspace, tmp_path: Path):
+    ws.create_project("P")
+    s = ws.create_session("P", "old", CLAUDE)
+    folder = ws.session_dir(s.id)
+    ws.delete_session(s.id)
+    ws.delete_project("P")
+    assert not folder.parent.exists()
 
 
 def test_delete_project_removes_the_client_and_its_sessions(ws: Workspace, tmp_path: Path):
@@ -281,32 +310,21 @@ def test_a_session_shows_its_database_and_keeps_it_through_other_changes(ws: Wor
     assert ws.session(s.id).database is None
 
 
-def test_a_new_session_starts_with_the_clients_latest_hosting(ws: Workspace):
-    ws.create_project("Acme")
-    first = ws.create_session("Acme", "First", CLAUDE)
-    assert first.hosting is None, "nothing to go by yet"
-    ws.set_hosting(first.id, "online")
-    pause()
-    second = ws.create_session("Acme", "Second", CLAUDE)
-    assert second.hosting == "online"
-    pause()
-    ws.set_hosting(second.id, "sh")
-    third = ws.create_session("Acme", "Third", CLAUDE)
-    assert third.hosting == "sh"
-    assert ws.session(first.id).hosting == "online"
-
-
-def test_a_session_has_an_odoo_version_inherited_with_the_hosting(ws: Workspace):
+def test_a_new_session_takes_no_version_or_hosting_from_the_projects_others(ws: Workspace):
     ws.create_project("Acme")
     first = ws.create_session("Acme", "First", CLAUDE)
     ws.set_hosting(first.id, "online")
     ws.set_version(first.id, "saas-19.2")
     pause()
     following = ws.create_session("Acme", "Next", CLAUDE)
-    assert (following.hosting, following.version) == ("online", "saas-19.2")
+    assert (following.hosting, following.version) == (None, None)
+
+
+def test_a_session_only_takes_a_real_odoo_version(ws: Workspace):
+    session = ws.create_session("", "First", CLAUDE)
     for bad in ["19", "saas-", "../19.0", "19.0; rm"]:
         with pytest.raises(ValueError):
-            ws.set_version(first.id, bad)
+            ws.set_version(session.id, bad)
 
 
 def test_a_session_belongs_to_the_project_it_was_moved_to(ws: Workspace):

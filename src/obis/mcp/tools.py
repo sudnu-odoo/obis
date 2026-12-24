@@ -126,6 +126,19 @@ class OdooModel(ToolModel):
     )
 
 
+class CompareVersions(ToolModel):
+    from_version: str = Field(description='The older Odoo version, e.g. "16.0".')
+    to_version: str = Field(description='The newer Odoo version, e.g. "20.0".')
+    module: str | None = Field(
+        default=None,
+        description='Technical module name, e.g. "sale": only what this module adds.',
+    )
+    models: list[str] = Field(
+        default=[],
+        description='Technical model names, e.g. ["sale.order"]; without a module, across all.',
+    )
+
+
 class WhereUsed(ToolModel):
     name: str = Field(
         description='A field or method name, e.g. "scheduled_date" or "button_validate".'
@@ -224,6 +237,12 @@ WHERE_USED = (
     "Where a field or method name is used across all modules of the session's version: the "
     "modules defining or overriding it (give `model`), and the code and views using it. Use it "
     "to find what else a change touches (impact, edge cases), instead of searching the source."
+)
+COMPARE = (
+    "What differs between two Odoo versions, read from the source of both: models a module "
+    "gained or lost, and the fields, types, labels, choices and buttons that differ on a model. "
+    "Give a `module` for one app, `models` for details, or both. Something listed as gone may "
+    "have been renamed or moved: check before saying it was removed."
 )
 SPEC_BUILD = (
     "Build the whole spec diagram from one plan: title, need, business context, numbered "

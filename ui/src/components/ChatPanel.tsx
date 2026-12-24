@@ -7,24 +7,38 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type { ChatItem, PlanUsage, TokenUsage } from "../chat/chatState";
+import { isFinishedDrawing, type ChatItem } from "../chat/chatState";
+import { EMPTY_DRAFT, type Draft } from "../chat/drafts";
 import type { Attachment } from "../lib/bindings/Attachment";
+import type { ContextUse } from "../lib/bindings/ContextUse";
 import type { Model } from "../lib/types";
+import AnswerActions from "./AnswerActions";
+import { Icon } from "./Icon";
 import Markdown from "./Markdown";
 import ModelMenu from "./ModelMenu";
-import ToolSteps from "./ToolSteps";
-import UsageMeter from "./UsageMeter";
+import ToolSteps, { LiveSteps } from "./ToolSteps";
+import WorkingStatus, { COMPACT } from "./WorkingStatus";
 import ContextCircle from "./ContextCircle";
-import PermissionMenu from "./PermissionMenu";
-import type { Access } from "../lib/bindings/Access";
-import { tokenAt, versionTokens } from "../lib/versionTokens";
+import { describeVersion, tokenAt, versionTokens } from "../lib/versionTokens";
 
 export interface ChatPanelProps {
   items: ChatItem[];
   running: boolean;
-  hasSession: boolean;
-  /** `attachments` only when some are attached to this message. */
-  onSend: (text: string, attachments?: Attachment[]) => void;
+  /** What is typed and attached so far; kept outside, one per session. */
+  draft: Draft;
+  onDraftChange: (change: (draft: Draft) => Draft) => void;
+  onSend: (message: Draft) => void;
+  /** Ask the last question again, after a failure or for another answer. */
+  onAskAgain?: () => void;
+  /** Keep an answer as a file. */
+  onSaveAnswer?: (html: string) => Promise<unknown>;
+  /** The session is still being read. */
+  loading?: boolean;
+  /** Why the session could not be read. */
+  loadError?: string | null;
+  onReload?: () => void;
+  /** Shown while nothing was said yet; `begin` puts the start of a message in the box. */
+  welcome?: (begin: (text: string) => void) => ReactNode;
   onStop: () => void;
   models?: Model[];
   selectedModel?: string;
@@ -33,16 +47,12 @@ export interface ChatPanelProps {
   effort?: string;
   onEffortChange?: (effort: string) => void;
   onLogin?: (provider: string) => void;
-  usage?: TokenUsage;
-  /** Subscription limit usage; when known it replaces the raw token count. */
-  plan?: PlanUsage;
-  /** Claude's plan limits apply: false for Antigravity, which reports none. */
-  showUsage?: boolean;
-  /** Chips under the composer: the session's database and hosting. */
+  /** When the running answer was asked for, and how long the last one took. */
+  startedAt?: number;
+  tookMs?: number;
+  context?: ContextUse;
+  /** A choice beside the "+": the project of a new session, or the session's Odoo. */
   composerExtras?: ReactNode;
-  /** What the AI may do on the session's database. */
-  access?: Access;
-  onAccessChange?: (access: Access) => void;
   /** Shorten the conversation to a summary. */
   onCompact?: () => void;
   /** Versions on this computer, offered as "/version-…" tokens in the message. */
@@ -57,15 +67,21 @@ export interface ChatPanelProps {
   onOpenSpec?: () => void;
 }
 
-const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0 };
-
-const TOOL_STATUS_LABEL = { running: "…", ok: "✓", error: "✗" } as const;
+/** Closer to the end than this, new words keep the chat scrolled down. */
+const NEAR_END = 80;
 
 export default function ChatPanel({
   items,
   running,
-  hasSession,
+  draft,
+  onDraftChange,
   onSend,
+  onAskAgain,
+  onSaveAnswer,
+  loading = false,
+  loadError,
+  onReload,
+  welcome,
   onStop,
   models = [],
   selectedModel = "",
@@ -73,45 +89,60 @@ export default function ChatPanel({
   effort = "",
   onEffortChange,
   onLogin,
-  usage = NO_USAGE,
-  plan,
+  startedAt,
+  tookMs,
+  context,
   composerExtras,
-  access,
-  onAccessChange,
   onCompact,
   versions = [],
   skills = [],
   question,
-  showUsage = true,
   onAttach,
   onOpenSpec,
   notice,
 }: ChatPanelProps) {
-  const [draft, setDraft] = useState("");
-  const [attached, setAttached] = useState<Attachment[]>([]);
+  const { text: typedText, attachments } = draft;
+  const setText = (text: string) => onDraftChange((d) => ({ ...d, text }));
+  const setAttached = (change: (list: Attachment[]) => Attachment[]) =>
+    onDraftChange((d) => ({ ...d, attachments: change(d.attachments) }));
+  const ready = !loading && !loadError;
   const [attaching, setAttaching] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
-  const bottom = useRef<HTMLDivElement>(null);
-  // Until the first words of the answer arrive, show that the assistant is working.
-  // (A running step already shows that it is working.)
-  const lastItem = items.at(-1);
-  const thinking =
-    running &&
-    lastItem?.role !== "assistant" &&
-    !(lastItem?.role === "tool" && lastItem.status === "running");
+  const messages = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  // Someone reading further up is not pulled down by the words still arriving.
+  const followEnd = useRef(true);
+  const lastScrollTop = useRef(0);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: "end" });
-  }, [items, thinking]);
+    const list = messages.current;
+    if (list && followEnd.current) list.scrollTop = list.scrollHeight;
+  }, [items, running]); // when it stops running, the answer's buttons appear
 
   function send(e?: FormEvent) {
     e?.preventDefault();
-    const text = draft.trim();
-    if (!text || running || !hasSession) return;
-    if (attached.length) onSend(text, attached);
-    else onSend(text);
-    setDraft("");
-    setAttached([]);
+    const text = typedText.trim();
+    if (!text || running || !ready) return;
+    followEnd.current = true;
+    onDraftChange(() => EMPTY_DRAFT);
+    onSend({ text, attachments });
+  }
+
+  /** Start the message for the person; what they typed already stays after it. */
+  const begun = useRef("");
+  function begin(start: string) {
+    // Another way to begin replaces the one picked before, not what was typed after it.
+    const previous = begun.current;
+    begun.current = start;
+    onDraftChange((d) => ({
+      ...d,
+      text: start + (previous && d.text.startsWith(previous) ? d.text.slice(previous.length) : d.text),
+    }));
+    requestAnimationFrame(() => {
+      const box = input.current;
+      box?.focus();
+      box?.setSelectionRange(box.value.length, box.value.length);
+    });
   }
 
   async function attach() {
@@ -129,14 +160,14 @@ export default function ChatPanel({
   }
 
   // "/ver" at the end of the message: offer the matching version tokens.
-  const typed = tokenAt(draft);
+  const typed = tokenAt(typedText);
   const suggestions = typed ? slashOptions(typed, versions, skills) : [];
   const [pickedSuggestion, setPickedSuggestion] = useState(0);
   const suggestion = suggestions[Math.min(pickedSuggestion, suggestions.length - 1)]?.token;
   const highlight = useRef<HTMLDivElement>(null);
-  const known = new Set(["/compact", ...skills.map((s) => `/${s.id}`), ...versionTokens(versions)]);
+  const known = new Set([COMPACT, ...skills.map((s) => `/${s.id}`), ...versionTokens(versions)]);
   function complete(token: string) {
-    setDraft(draft.slice(0, draft.length - (typed?.length ?? 0)) + token + " ");
+    setText(typedText.slice(0, typedText.length - (typed?.length ?? 0)) + token + " ");
     setPickedSuggestion(0);
   }
 
@@ -158,40 +189,81 @@ export default function ChatPanel({
     }
   }
 
+  const groups = groupSteps(items);
   return (
     <section className="chat">
-      <div className="chat-messages">
-        {!hasSession && (
-          <div className="chat-empty">
-            <h2>Describe the feature to spec</h2>
-            <p>Start one with New session (Ctrl+N), or find one with Search (Ctrl+K).</p>
+      <div
+        className="chat-messages"
+        ref={messages}
+        onScroll={(e) => {
+          const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+          // Only scrolling up lets go of the end: new words can also arrive between our own
+          // scrolling and this event, which leaves the end far away with nobody reading.
+          if (scrollHeight - scrollTop - clientHeight < NEAR_END) followEnd.current = true;
+          else if (scrollTop < lastScrollTop.current) followEnd.current = false;
+          lastScrollTop.current = scrollTop;
+        }}
+      >
+        {loading && (
+          <div role="status" className="chat-opening">
+            <span className="spinner" aria-hidden="true" /> Opening…
           </div>
         )}
-        {hasSession && items.length === 0 && (
-          <div className="chat-empty">
-            <h2>Describe the feature to spec</h2>
-            <p>
-              The assistant reads the Odoo source and helps you turn the request into a clear spec on the
-              right.
-            </p>
-          </div>
+        {loadError && (
+          <Problem
+            message={`This session could not be opened. ${loadError}`}
+            action={onReload && { label: "Try again", run: onReload }}
+          />
         )}
-        {groupSteps(items).map((group, i) =>
-          Array.isArray(group) ? (
-            <div key={i}>
-              <ToolSteps steps={group} />
-              {onOpenSpec && drewSpec(group) && <SpecCard onOpen={onOpenSpec} />}
+        {ready && items.length === 0 && welcome?.(begin)}
+        {groups.map((group, i) => {
+          if (Array.isArray(group))
+            return (
+              <div key={i}>
+                {running && i === groups.length - 1 ? (
+                  <LiveSteps steps={group} />
+                ) : (
+                  <ToolSteps steps={group} />
+                )}
+                {onOpenSpec && drawingIsReady(groups, i, running) && <DrawingCard onOpen={onOpenSpec} />}
+              </div>
+            );
+          const next = groups[i + 1];
+          const isLast = !next && !running;
+          if (group.role === "assistant") {
+            const isDone = isLast || (!!next && !Array.isArray(next) && next.role === "user");
+            return (
+              <Answer
+                key={i}
+                text={group.text}
+                actions={isDone}
+                onAskAgain={isLast ? onAskAgain : undefined}
+                onSave={onSaveAnswer}
+                tookMs={isLast ? tookMs : undefined}
+              />
+            );
+          }
+          if (group.role === "summarized")
+            return (
+              <p key={i} className="chat-summarized">
+                Conversation shortened. The assistant goes on from a summary of what is above.
+              </p>
+            );
+          if (group.role === "error")
+            return (
+              <Problem
+                key={i}
+                message={group.message}
+                action={tryAgain(isLast && (group.unsent ? !!typedText.trim() && send : onAskAgain))}
+              />
+            );
+          return (
+            <div key={i} className="msg msg-user">
+              {group.role === "user" && markTokens(group.text, known)}
             </div>
-          ) : (
-            <Message key={i} item={group} />
-          ),
-        )}
-        {thinking && (
-          <div role="status" className="chat-thinking">
-            <span className="spinner" aria-hidden="true" /> Thinking…
-          </div>
-        )}
-        <div ref={bottom} />
+          );
+        })}
+        {running && <WorkingStatus items={items} startedAt={startedAt} />}
       </div>
       {notice && (
         <div role="status" className="chat-notice">
@@ -226,9 +298,9 @@ export default function ChatPanel({
             ))}
           </div>
         )}
-        {attached.length > 0 && (
+        {attachments.length > 0 && (
           <div className="attachments" role="group" aria-label="Attached">
-            {attached.map((a) => (
+            {attachments.map((a) => (
               <span key={a.storedFile} className="attachment-chip">
                 <span className="attachment-name">{a.name}</span>
                 <small>{attachmentText(a)}</small>
@@ -252,21 +324,20 @@ export default function ChatPanel({
         <div className="composer-input">
           {/* Behind the transparent textarea: the same text, with known tokens marked. */}
           <div className="composer-highlight" ref={highlight} aria-hidden="true">
-            {markTokens(draft, known)}
+            {markTokens(typedText, known)}
+            {/* Keeps the height of a last empty line. */}
+            {"\n"}
           </div>
           <textarea
             aria-label="Message"
             title="Enter to send · Shift+Enter for a new line"
-            placeholder={
-              hasSession
-                ? "Ask anything about Odoo, or describe the feature to spec…"
-                : "Open a session first"
-            }
+            ref={input}
+            placeholder={ready ? "Ask anything about Odoo…" : ""}
             rows={2}
-            value={draft}
-            disabled={!hasSession}
+            value={typedText}
+            disabled={!ready}
             onChange={(e) => {
-              setDraft(e.target.value);
+              setText(e.target.value);
               setPickedSuggestion(0);
             }}
             onKeyDown={onKeyDown}
@@ -277,7 +348,7 @@ export default function ChatPanel({
         </div>
         <div className="composer-bar">
           <div className="composer-chips">
-            {onAttach && hasSession && (
+            {onAttach && ready && (
               <button
                 type="button"
                 className="icon-btn attach-btn"
@@ -302,28 +373,22 @@ export default function ChatPanel({
                 )}
               </button>
             )}
-            {access && onAccessChange && hasSession && (
-              <PermissionMenu access={access} disabled={running} onChange={onAccessChange} />
-            )}
+            {ready && composerExtras}
           </div>
           <div className="composer-chips composer-chips-end">
             {models.length > 0 && (
               <ModelMenu
                 models={models}
                 selected={selectedModel}
-                disabled={running || !hasSession}
+                disabled={running || !ready}
                 onChange={onModelChange}
                 effort={effort}
                 onEffortChange={onEffortChange}
                 onLogin={onLogin}
               />
             )}
-            {onCompact && hasSession && (
-              <ContextCircle
-                usage={usage}
-                disabled={running || usage.inputTokens === 0}
-                onCompact={onCompact}
-              />
+            {onCompact && ready && (
+              <ContextCircle context={context} disabled={running} onCompact={onCompact} />
             )}
           </div>
           {running ? (
@@ -343,7 +408,7 @@ export default function ChatPanel({
               className="send-btn"
               aria-label="Send"
               title="Send"
-              disabled={!hasSession || !draft.trim()}
+              disabled={!ready || !typedText.trim()}
             >
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                 <path
@@ -359,10 +424,6 @@ export default function ChatPanel({
           )}
         </div>
       </form>
-      <div className="composer-footer">
-        <div className="composer-footer-chips">{hasSession && composerExtras}</div>
-        {showUsage && <UsageMeter plan={plan} usage={usage} />}
-      </div>
     </section>
   );
 }
@@ -380,30 +441,74 @@ function groupSteps(items: ChatItem[]): (ChatItem | ToolItem[])[] {
   return out;
 }
 
-function Message({ item }: { item: ChatItem }) {
-  switch (item.role) {
-    case "user":
-      return <div className="msg msg-user">{item.text}</div>;
-    case "assistant":
-      return (
-        <div className="msg msg-assistant markdown">
-          <Markdown text={item.text} />
-        </div>
-      );
-    case "tool":
-      return (
-        <div className="msg-tool" data-status={item.status}>
-          {item.status === "running" ? <span className="spinner spinner-small" aria-hidden="true" /> : null}
-          {item.status === "running" ? "" : TOOL_STATUS_LABEL[item.status]} {item.name}
-        </div>
-      );
-    case "error":
-      return (
-        <div role="alert" className="msg msg-error">
-          {item.message}
-        </div>
-      );
-  }
+/**
+ * Whether the drawing made in this group of steps can be offered: only after the turn's
+ * last drawing step, once the turn is over.
+ */
+function drawingIsReady(groups: (ChatItem | ToolItem[])[], index: number, running: boolean): boolean {
+  const isDrawing = (group: ChatItem | ToolItem[]) => Array.isArray(group) && group.some(isFinishedDrawing);
+  const later = groups.slice(index + 1);
+  const nextTurn = later.findIndex((group) => !Array.isArray(group) && group.role === "user");
+  if (nextTurn === -1 && running) return false;
+  const restOfTurn = nextTurn === -1 ? later : later.slice(0, nextTurn);
+  return isDrawing(groups[index]) && !restOfTurn.some(isDrawing);
+}
+
+/** One answer, and what can be done with it once it is complete. */
+function Answer({
+  text,
+  actions,
+  onAskAgain,
+  onSave,
+  tookMs,
+}: {
+  text: string;
+  actions: boolean;
+  onAskAgain?: () => void;
+  onSave?: (html: string) => Promise<unknown>;
+  tookMs?: number;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  return (
+    <div className="answer">
+      <div ref={body} className="msg msg-assistant markdown">
+        <Markdown text={text} />
+      </div>
+      {actions && (
+        <AnswerActions
+          text={text}
+          html={() => body.current?.innerHTML ?? ""}
+          onAskAgain={onAskAgain}
+          onSave={onSave}
+          tookMs={tookMs}
+        />
+      )}
+    </div>
+  );
+}
+
+interface ProblemAction {
+  label: string;
+  run: () => void;
+}
+
+function tryAgain(run: (() => void) | false | undefined): ProblemAction | undefined {
+  return run ? { label: "Try again", run: () => run() } : undefined;
+}
+
+/** What went wrong, in the chat where it happened, and the way on. */
+function Problem({ message, action }: { message: string; action?: ProblemAction }) {
+  return (
+    <div role="alert" className="msg-error">
+      <Icon name="alert" />
+      <span className="msg-error-text">{message}</span>
+      {action && (
+        <button type="button" className="btn btn-small" onClick={action.run}>
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** "2 pages · 5 items removed", or that a scan only gives its layout. */
@@ -413,31 +518,14 @@ function attachmentText(a: Attachment): string {
   return a.removed ? `${pages} · ${a.removed} items removed` : pages;
 }
 
-/** The assistant finished drawing the spec in these steps. */
-function drewSpec(steps: ToolItem[]): boolean {
-  return steps.some((s) => s.name.endsWith("spec_build") && s.status === "ok");
-}
-
-/** "The spec is ready", with the way to see it (the panel is hidden at first). */
-function SpecCard({ onOpen }: { onOpen: () => void }) {
+/** "The drawing is ready", with the way to see it. */
+function DrawingCard({ onOpen }: { onOpen: () => void }) {
   return (
     <div className="spec-card">
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-        <rect
-          x="1.5"
-          y="2.5"
-          width="13"
-          height="11"
-          rx="2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.3"
-        />
-        <path d="M9.5 2.5v11M4 6h3M4 9h3" stroke="currentColor" strokeWidth="1.3" />
-      </svg>
-      <span className="spec-card-text">The spec is drawn.</span>
-      <button className="btn btn-small btn-primary" onClick={onOpen}>
-        Open spec
+      <Icon name="shapes" />
+      <span className="spec-card-text">The drawing is ready.</span>
+      <button type="button" className="btn btn-small" onClick={onOpen}>
+        Open drawing
       </button>
     </div>
   );
@@ -446,17 +534,17 @@ function SpecCard({ onOpen }: { onOpen: () => void }) {
 interface SlashOption {
   token: string;
   detail: string;
-  group: "Commands" | "Skills" | "Odoo source";
+  group: "Commands" | "Skills" | "Odoo versions";
 }
 
-/** The message with each known "/token" in a mark; a trailing newline keeps heights equal. */
+/** Names an Odoo version, also one that is not (or no longer) on this computer. */
+const VERSION_TOKEN = /^\/version-(?:sh-|saas-)\d+\.\d$/;
+
+/** The message with each known "/token" in a mark. */
 function markTokens(text: string, known: Set<string>) {
-  const parts = text.split(/(\/[\w.-]+)/);
-  return (
-    <>
-      {parts.map((p, i) => (i % 2 === 1 && known.has(p) ? <mark key={i}>{p}</mark> : p))}
-      {"\n"}
-    </>
+  const parts = text.split(/((?<!\S)\/[\w-]+(?:\.[\w-]+)*)/);
+  return parts.map((part, i) =>
+    i % 2 === 1 && (known.has(part) || VERSION_TOKEN.test(part)) ? <mark key={i}>{part}</mark> : part,
   );
 }
 
@@ -468,14 +556,15 @@ function slashOptions(
 ): SlashOption[] {
   const word = typed.slice(1).toLowerCase();
   const commands: SlashOption[] = [
-    { token: "/compact", detail: "Shorten the conversation to a summary, to free room", group: "Commands" },
+    { token: COMPACT, detail: "Shorten the conversation to a summary, to free room", group: "Commands" },
   ];
   const fromSkills: SlashOption[] = skills
     .filter((s) => s.id.startsWith(word) || s.name.toLowerCase().includes(word))
     .map((s) => ({ token: `/${s.id}`, detail: s.description || s.name, group: "Skills" }));
   const fromVersions: SlashOption[] = versionTokens(versions)
-    .filter((t) => t.startsWith(typed))
-    .map((t) => ({ token: t, detail: "the AI reads this version's source code", group: "Odoo source" }));
+    .map((token) => ({ token, detail: describeVersion(token), group: "Odoo versions" as const }))
+    // "/20" and "/online" find them too, not only "/version-…".
+    .filter((o) => o.token.startsWith(typed) || o.detail.toLowerCase().includes(word));
   return [...commands.filter((c) => c.token.startsWith(typed)), ...fromSkills, ...fromVersions].filter(
     (o) => o.token !== typed,
   );

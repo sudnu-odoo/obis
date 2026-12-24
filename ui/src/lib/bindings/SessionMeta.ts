@@ -1,4 +1,5 @@
 import type { Access } from "./Access";
+import type { ContextUse } from "./ContextUse";
 import type { Hosting } from "./Hosting";
 import type { Provider } from "./Provider";
 
@@ -32,4 +33,4 @@ version: string | null, pinned?: boolean,
 /**
  * What the AI may do on the session's Odoo database.
  */
-access: Access, };
+access: Access, context?: ContextUse, };

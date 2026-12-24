@@ -197,7 +197,14 @@ class OdooAccess:
             raise ToolError('Which Odoo version? Give `version`, e.g. "19.0".')
 
         def load() -> Any:
-            path = graph.ensure(runtime.source_dir(wanted), runtime.source_dirs_for(wanted))
+            roots = runtime.source_dirs_for(wanted)
+            if not roots and not graph.path_for(runtime.source_dir(wanted)).exists():
+                here = ", ".join(runtime.ready_versions()) or "none"
+                raise ToolError(
+                    f"The source of Odoo {wanted} is not on this computer. Versions here: "
+                    f"{here}. The person can add others in Settings, Odoo versions."
+                )
+            path = graph.ensure(runtime.source_dir(wanted), roots)
             return self.graphs.get(path)
 
         return await asyncio.to_thread(load)

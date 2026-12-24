@@ -1,3 +1,4 @@
+import type { ContextUse } from "../lib/bindings/ContextUse";
 import type { ChatEvent, TranscriptEntry } from "../lib/types";
 import { chatReducer, emptyChat, type ChatAction, type ChatState, type PlanUsage } from "./chatState";
 
@@ -12,10 +13,16 @@ export interface SessionChats {
 
 export type SessionChatsAction =
   /** A session was opened: its saved transcript, and whether the backend is running it. */
-  | { type: "opened"; sessionId: string; transcript: TranscriptEntry[]; running: boolean }
+  | {
+      type: "opened";
+      sessionId: string;
+      transcript: TranscriptEntry[];
+      running: boolean;
+      context?: ContextUse;
+    }
   /** Something the user did in a session (sent, sendFailed). */
   | { type: "chat"; sessionId: string; action: ChatAction }
-  | { type: "event"; sessionId: string; event: ChatEvent };
+  | { type: "event"; sessionId: string; event: ChatEvent; at: number };
 
 export const emptySessionChats: SessionChats = { chats: {} };
 
@@ -25,7 +32,11 @@ export function sessionChatsReducer(state: SessionChats, action: SessionChatsAct
       const live = state.chats[action.sessionId];
       // The transcript on disk only gets the reply when the turn ends: keep the live one.
       if (live?.running && action.running) return state;
-      const loaded = chatReducer(emptyChat, { type: "loaded", transcript: action.transcript });
+      const loaded = chatReducer(emptyChat, {
+        type: "loaded",
+        transcript: action.transcript,
+        context: action.context,
+      });
       return withChat(state, action.sessionId, { ...loaded, running: action.running });
     }
     case "chat": {
@@ -39,7 +50,10 @@ export function sessionChatsReducer(state: SessionChats, action: SessionChatsAct
       const chat = state.chats[action.sessionId];
       // A session never opened here has no history to add to; it is loaded when opened.
       if (!chat) return plan === state.plan ? state : { ...state, plan };
-      return { ...withChat(state, action.sessionId, chatReducer(chat, { type: "event", event })), plan };
+      return {
+        ...withChat(state, action.sessionId, chatReducer(chat, { type: "event", event, at: action.at })),
+        plan,
+      };
     }
   }
 }

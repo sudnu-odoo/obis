@@ -16,10 +16,10 @@ from typing import Any
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
 
 from obis.app.events import EventBus
 from obis.app.registry import CommandError, dispatch
+from obis.core.errors import plain
 
 TOKEN_HEADER = "x-app-token"
 log = logging.getLogger(__name__)
@@ -41,11 +41,11 @@ def create_server(ctx: Any, bus: EventBus, ui_dir: Path | None, token: str) -> F
         args = await request.json() if body else {}
         try:
             return JSONResponse(await dispatch(name, args or {}, ctx))
-        except (CommandError, ValidationError, ValueError, OSError) as error:
+        except CommandError as error:
             return JSONResponse(str(error), status_code=400)
         except Exception as error:
             log.exception("Command %s failed", name)
-            return JSONResponse(f"Something went wrong: {error}", status_code=500)
+            return JSONResponse(plain(error), status_code=500)
 
     @server.websocket("/api/events")
     async def events(socket: WebSocket) -> None:

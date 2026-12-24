@@ -174,7 +174,7 @@ export default function SetupScreen({ setup, versions, providers, onLogin, onDon
         <div className="setup-actions">
           {setup.complete ? (
             <button className="btn btn-primary setup-main" onClick={onDone}>
-              Start writing specs
+              Start using Obis
             </button>
           ) : (
             <button

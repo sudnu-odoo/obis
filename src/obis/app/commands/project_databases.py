@@ -60,7 +60,7 @@ def client_modules_version(ctx: AppContext, project: str) -> VersionGuess:
 def set_session_database(ctx: AppContext, session_id: str, database: str | None = None) -> None:
     busy = "Wait until the assistant has finished to change the database."
     with reserve_session(ctx, session_id, busy):
-        ctx.workspace.set_database(session_id, database)
+        project_databases.use_database(ctx.workspace, session_id, database, ctx.runtime)
 
 
 @command()

@@ -271,6 +271,9 @@ class DockerEngine:
             f"--db_user={DB_USER}",
             f"--db_password={DB_PASSWORD}",
             f"--http-port={ODOO_PORT}",
+            # Odoo 20.0 answers only inside the container by default; the port is
+            # published on this computer's own address only.
+            "--http-interface=0.0.0.0",
         ]
 
     def _odoo_options(self, job: OdooJob) -> dict[str, Any]:

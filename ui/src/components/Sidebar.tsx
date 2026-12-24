@@ -1,7 +1,7 @@
 import type { ProviderUsage } from "../lib/bindings/ProviderUsage";
 import UsageStatus from "./UsageStatus";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { useClosedProjects } from "../app/useClosedProjects";
+import { useRememberedNames } from "../app/useRememberedNames";
 import type { ProjectInfo, SessionMeta, SessionRef } from "../lib/types";
 import { Icon, type IconName } from "./Icon";
 import RowMenu from "./RowMenu";
@@ -14,10 +14,12 @@ export interface SidebarProps {
   onReorderSession?: (source: string, target: string, after: boolean) => void;
   selected: SessionRef | null;
   onSelect: (ref: SessionRef) => void;
-  /** Start a session without a project (Ctrl+N). */
+  /** Go to the start screen (Ctrl+N). */
   onNewSession: () => void;
   onSearch: () => void;
   onNewProject: () => void;
+  /** The projects could not be listed: an empty list does not mean there are none. */
+  incomplete?: boolean;
   onCreateSession: (project: string) => void;
   onDeleteSession: (ref: SessionRef) => void;
   onDeleteProject: (project: string) => void;
@@ -45,9 +47,9 @@ export interface SidebarProps {
   reveal?: { project: string; at: number } | null;
 }
 
-const PINNED = "\u0000pinned";
-const PROJECTS = "\u0000projects";
-const SESSIONS = "\u0000sessions";
+const PINNED = "pinned";
+const PROJECTS = "projects";
+const SESSIONS = "sessions";
 
 export const SHOWN = 5;
 
@@ -61,6 +63,7 @@ export default function Sidebar({
   onNewSession,
   onSearch,
   onNewProject,
+  incomplete = false,
   onCreateSession,
   onDeleteSession,
   onDeleteProject,
@@ -82,9 +85,9 @@ export default function Sidebar({
   onPinSession,
   onPinProject,
 }: SidebarProps) {
-  const closed = useClosedProjects();
-  // Folded sections share that memory, under names no project can have.
-  const fold = closed;
+  // Projects start closed, so the list stays short.
+  const opened = useRememberedNames("sidebar.openClients");
+  const fold = useRememberedNames("sidebar.closedSections");
   const tree = useRef<HTMLElement>(null);
   // Projects ("" = the sessions without one) whose every session is listed.
   const [showAll, setShowAll] = useState<Set<string>>(new Set());
@@ -95,14 +98,13 @@ export default function Sidebar({
       else next.add(key);
       return next;
     });
-  const { open: openProject } = closed;
 
   // The open session is always in view: its project unfolds and the list scrolls to it.
   const openId = selected?.sessionId;
   const openProjectName = selected?.project;
   useEffect(() => {
     if (!openId) return;
-    if (openProjectName) openProject(openProjectName);
+    if (openProjectName) opened.add(openProjectName);
     requestAnimationFrame(() =>
       tree.current?.querySelector(".tree-session.active")?.scrollIntoView?.({ block: "nearest" }),
     );
@@ -110,8 +112,8 @@ export default function Sidebar({
   }, [openId, openProjectName]);
   useEffect(() => {
     if (!reveal) return;
-    openProject(PROJECTS);
-    openProject(reveal.project);
+    fold.remove(PROJECTS);
+    opened.add(reveal.project);
     requestAnimationFrame(() =>
       tree.current
         ?.querySelector(`[data-project="${CSS.escape(reveal.project)}"]`)
@@ -143,7 +145,7 @@ export default function Sidebar({
     const bounds = event.currentTarget.getBoundingClientRect();
     return event.clientY > bounds.top + bounds.height / 2;
   };
-  // Pinned sessions are listed only in Pinned.
+  // Those in Pinned are not repeated.
   const loose = (projects.find((p) => p.name === "")?.sessions ?? []).filter((s) => !s.pinned);
   const named = projects.filter((p) => p.name !== "" && !p.pinned);
   const pinnedProjects = projects.filter((p) => p.name !== "" && p.pinned);
@@ -185,7 +187,7 @@ export default function Sidebar({
       if (draggingProject !== null && insertion?.key === `project:${project}`) {
         onReorderProject?.(draggingProject, project, insertion.after);
       } else if (dragging && dragging.project !== project) {
-        if (project) closed.open(project);
+        if (project) opened.add(project);
         onMoveSession(dragging, project);
       }
       clearDrag();
@@ -199,7 +201,6 @@ export default function Sidebar({
       <SessionRow
         key={s.id}
         title={s.title}
-        meta={sessionMeta(s)}
         when={place ?? ago(s.updated_at)}
         nested={nested}
         pinned={!!s.pinned}
@@ -241,7 +242,7 @@ export default function Sidebar({
   const project = (p: ProjectInfo) => {
     // Pinned sessions are listed only in Pinned.
     const own = p.sessions.filter((s) => !s.pinned);
-    const open = !closed.has(p.name);
+    const open = opened.has(p.name);
     return (
       <div key={p.name} className="tree-project" data-project={p.name} {...dropInto(p.name)}>
         <div
@@ -264,7 +265,7 @@ export default function Sidebar({
             aria-expanded={open}
             aria-label={open ? `Hide sessions of ${p.name}` : `Show sessions of ${p.name}`}
             title={open ? "Hide sessions" : "Show sessions"}
-            onClick={() => closed.toggle(p.name)}
+            onClick={() => opened.toggle(p.name)}
           >
             <Icon name={open ? "folder-open" : "folder"} />
           </button>
@@ -274,17 +275,18 @@ export default function Sidebar({
             aria-expanded={open}
             title={projectOpen === p.name ? (open ? "Hide sessions" : "Show sessions") : "Open the project"}
             onClick={() => {
-              // Like Claude Desktop: the first click opens the project, the next ones
+              // The first click opens the project's page, the next ones
               // fold and unfold its sessions.
-              if (projectOpen === p.name) closed.toggle(p.name);
+              if (projectOpen === p.name) opened.toggle(p.name);
               else {
-                closed.open(p.name);
+                opened.add(p.name);
                 onOpenProject(p.name);
               }
             }}
           >
             <span className="side-row-label">{p.name}</span>
           </button>
+          {!open && own.length > 0 && <small className="side-row-hint">{own.length}</small>}
           <RowMenu
             className="side-row-action"
             label={p.name}
@@ -297,10 +299,7 @@ export default function Sidebar({
               {
                 text: "New session",
                 icon: "plus",
-                run: () => {
-                  closed.open(p.name);
-                  onCreateSession(p.name);
-                },
+                run: () => onCreateSession(p.name),
               },
               { text: "Project context", icon: "pencil", run: () => onOpenProjectContext(p.name) },
               { text: "Delete project", icon: "trash", danger: true, run: () => onDeleteProject(p.name) },
@@ -337,7 +336,7 @@ export default function Sidebar({
         )}
         {onOpenSkills && <NavRow icon="wand" label="Skills" active={skillsOpen} onClick={onOpenSkills} />}
       </div>
-      <nav className="tree" aria-label="Projects" ref={tree}>
+      <nav className="tree" aria-label="Sessions" ref={tree}>
         {(pinnedProjects.length > 0 || pinnedSessions.length > 0) && (
           <div className="tree-pinned" role="group" aria-label="Pinned">
             <SectionTitle title="Pinned" folded={fold.has(PINNED)} onToggle={() => fold.toggle(PINNED)} />
@@ -359,26 +358,29 @@ export default function Sidebar({
           </button>
         </SectionTitle>
         {!fold.has(PROJECTS) && (
-          <>
-            {named.length === 0 && <p className="tree-empty">Group a client's sessions in a project.</p>}
+          <div role="group" aria-label="Projects">
+            {named.length === 0 && !incomplete && (
+              <p className="tree-empty">Add a project to keep its sessions, files and databases together.</p>
+            )}
             {named.map(project)}
-          </>
+          </div>
         )}
-        <div className="tree-loose" {...dropInto("")}>
-          <SectionTitle title="Sessions" folded={fold.has(SESSIONS)} onToggle={() => fold.toggle(SESSIONS)} />
-          {!fold.has(SESSIONS) && (
-            <>
-              {listed(loose, "").map((s) => row(s, "", false))}
-              {more(loose, "", false)}
-              {loose.length === 0 &&
-                (dragging?.project ? (
-                  <p className="tree-empty">Drop here to take it out of its project.</p>
-                ) : named.length === 0 ? (
-                  <p className="tree-empty">Start with New session, then describe what the client needs.</p>
-                ) : null)}
-            </>
-          )}
-        </div>
+        {(loose.length > 0 || dragging?.project) && (
+          <div className="tree-loose" {...dropInto("")}>
+            <SectionTitle
+              title="Sessions"
+              folded={fold.has(SESSIONS)}
+              onToggle={() => fold.toggle(SESSIONS)}
+            />
+            {!fold.has(SESSIONS) && (
+              <>
+                {listed(loose, "").map((s) => row(s, "", false))}
+                {more(loose, "", false)}
+                {dragging?.project && <p className="tree-empty">Drop here to take it out of its project.</p>}
+              </>
+            )}
+          </div>
+        )}
       </nav>
       {download && (
         <button className="sidebar-download" onClick={onOpenSetup} title="Open the setup">
@@ -455,8 +457,6 @@ function SectionTitle({
 
 interface SessionRowProps {
   title: string;
-  /** "Online · 19.2 · 2h": the client's hosting and version, and when last used. */
-  meta: string;
   /** How long ago it was used: "2h". */
   when: string | null;
   /** Inside a project: indented under its name. */
@@ -476,7 +476,7 @@ interface SessionRowProps {
 }
 
 function SessionRow(p: SessionRowProps) {
-  const { title, meta, when, nested, working, active, onSelect, onRename, onDelete } = p;
+  const { title, when, nested, working, active, onSelect, onRename, onDelete } = p;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   // Enter closes the field, which may also fire blur: finish each edit only once.
@@ -540,7 +540,7 @@ function SessionRow(p: SessionRowProps) {
         className="side-row-main"
         aria-label={title}
         aria-current={active ? "true" : undefined}
-        title={meta ? `${title}\n${meta}` : title}
+        title={title}
         onClick={onSelect}
         onDoubleClick={startEditing}
       >
@@ -563,12 +563,6 @@ function SessionRow(p: SessionRowProps) {
       />
     </div>
   );
-}
-
-/** "Online · 19.2 · 2h": hosting and version when chosen, and how long ago it was used. */
-function sessionMeta(s: SessionMeta): string {
-  const hosting = s.hosting === "online" ? "Online" : s.hosting === "sh" ? "Odoo.sh" : null;
-  return [hosting, s.version ? s.version : null, ago(s.updated_at)].filter(Boolean).join(" · ");
 }
 
 /** "now", "5m", "2h", "3d" since a time in ms; nothing when unknown. */

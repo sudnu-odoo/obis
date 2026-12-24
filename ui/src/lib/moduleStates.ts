@@ -25,7 +25,7 @@ export function stateTone(state: ModuleState): Tone {
 export function reasonText(reason: CantInstallReason): string {
   switch (reason.kind) {
     case "missingDependency":
-      return `Needs “${reason.module}”, which isn't in the client's modules or in this Odoo.`;
+      return `Needs “${reason.module}”, which isn't in the custom modules or in this Odoo.`;
     case "otherVersion":
       return `Built for Odoo ${reason.version}.`;
     case "odooError":
@@ -37,7 +37,7 @@ export function reasonText(reason: CantInstallReason): string {
 const SEVERITY: ModuleState["kind"][] = ["cantInstall", "notInstalled", "updateReady", "removedFromFolder"];
 
 /**
- * A database's client modules in one cell of the list: "5 of 5 up to date",
+ * A database's custom modules in one cell of the list: "5 of 5 up to date",
  * "3 of 5 · 1 can't install", or nothing when it has none.
  */
 export function summarize(modules: ModuleStatus[]): { text: string; tone: Tone } | null {

@@ -59,7 +59,7 @@ class FileContent(CamelModel):
 
 def overview(ws: Workspace, project: str) -> ProjectOverview:
     found = next((p for p in ws.list() if p.name == project), None)
-    sessions = found.sessions if found else []
+    results = [session_results(ws, session.id) for session in (found.sessions if found else [])]
     own_folder = files_dir(ws, project)
     files = [
         ProjectFile(
@@ -72,25 +72,29 @@ def overview(ws: Workspace, project: str) -> ProjectOverview:
         )
         for f in read(ws, project).files
     ]
-    drawings: list[Drawing] = []
-    for session in sessions:
-        try:
-            folder = ws.session_dir(session.id)
-        except ValueError:
-            continue
-        elements = _drawn_elements(ws, session.id)
-        if elements > 0:
-            drawings.append(
-                Drawing(
-                    session_id=session.id,
-                    title=session.title,
-                    updated_at=session.updated_at,
-                    elements=elements,
-                )
-            )
-        files.extend(_session_files(folder / attachments.FOLDER, session, output=False))
-        files.extend(_session_files(folder / OUTPUTS, session, output=True))
-    return ProjectOverview(drawings=drawings, files=files)
+    return ProjectOverview(
+        drawings=[d for r in results for d in r.drawings],
+        files=files + [f for r in results for f in r.files],
+    )
+
+
+def session_results(ws: Workspace, id: str) -> ProjectOverview:
+    """One session's drawing and files, in a project or not; nothing for a session that
+    is gone."""
+    try:
+        folder = ws.session_dir(id)
+        session = ws.session(id)
+    except (OSError, ValueError):
+        return ProjectOverview(drawings=[], files=[])
+    elements = _drawn_elements(ws, id)
+    drawing = Drawing(
+        session_id=id, title=session.title, updated_at=session.updated_at, elements=elements
+    )
+    return ProjectOverview(
+        drawings=[drawing] if elements else [],
+        files=_session_files(folder / attachments.FOLDER, session, output=False)
+        + _session_files(folder / OUTPUTS, session, output=True),
+    )
 
 
 def _drawn_elements(ws: Workspace, id: str) -> int:

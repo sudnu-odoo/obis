@@ -7,7 +7,8 @@ import { Icon, type IconName } from "./Icon";
 import Markdown from "./Markdown";
 
 export interface ArtifactSource {
-  overview: (project: string) => Promise<ProjectOverview>;
+  /** What the session and its project hold; only the session's own without a project. */
+  overview: (project: string, sessionId: string) => Promise<ProjectOverview>;
   openFile: (
     project: string,
     sessionId: string | null,
@@ -63,7 +64,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * The session's artifacts, like Orca's side panel: its spec drawing and files,
+ * The session's artifacts, like Orca's side panel: its drawing and files,
  * the project's files, and the drawings of the project's other sessions.
  */
 export function ArtifactList({
@@ -83,22 +84,36 @@ export function ArtifactList({
   onShow: (item: PanelItem) => void;
 }) {
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
-    // Sessions outside a project have only their drawing.
-    (project ? source.overview(project) : Promise.reject())
+    setError(null);
+    source
+      .overview(project, sessionId)
       .then((o) => current && setOverview(o))
-      .catch(() => current && setOverview({ drawings: [], files: [] }));
+      .catch((e) => current && setError(String(e)));
     return () => {
       current = false;
     };
-  }, [project, sessionId, refreshKey, source]);
+  }, [project, sessionId, refreshKey, source, attempt]);
 
+  if (error)
+    return (
+      <div className="artifact-panel-home">
+        <div role="alert" className="artifact-placeholder">
+          <p>The artifacts could not be read. {error}</p>
+          <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
   if (!overview)
     return (
       <div className="artifact-panel-home">
         <div className="sheet-loading" role="status">
-          <span className="spinner" aria-hidden="true" /> Loading artifacts…
+          <span className="spinner" aria-hidden="true" /> Looking for artifacts…
         </div>
       </div>
     );
@@ -128,29 +143,32 @@ export function ArtifactList({
           <Row
             icon="shapes"
             tone="pink"
-            label="Spec drawing"
-            meta={own ? `${own.elements} elements` : "Empty"}
+            label="Drawing"
+            meta={own ? undefined : "Empty"}
             onOpen={() => onShow({ kind: "drawing", sessionId, title })}
           />
-          {attached.map(file)}
+          {outputs.map(file)}
         </Section>
-        {outputs.length > 0 && <Section title="Outputs">{outputs.map(file)}</Section>}
+        {attached.length > 0 && <Section title="Attached to this session">{attached.map(file)}</Section>}
         {projectFiles.length > 0 && <Section title="Project files">{projectFiles.map(file)}</Section>}
         {others.length > 0 && (
-          <Section title="Other drawings in this project">
+          <Section title="Other drawings for this project">
             {others.map((d) => (
               <Row
                 key={d.sessionId}
                 icon="shapes"
                 tone="orange"
                 label={d.title}
-                meta={`${d.elements} elements`}
                 onOpen={() => onShow({ kind: "drawing", sessionId: d.sessionId, title: d.title })}
               />
             ))}
           </Section>
         )}
-        <p className="artifact-panel-hint">Open a drawing or file to see it here.</p>
+        {!own && !outputs.length && (
+          <p className="artifact-panel-hint">
+            Ask Obis to draw a process or a solution, and it appears here. You can also draw yourself.
+          </p>
+        )}
       </div>
     </div>
   );

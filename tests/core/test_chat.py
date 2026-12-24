@@ -10,11 +10,11 @@ import pytest
 from obis.core import attachments, project_context
 from obis.core.assistant import AssistantConfig
 from obis.core.chat import Prompt, send_message
-from obis.core.events import ChatEvent, Conversation, Finished, Warning
+from obis.core.events import ChatEvent, Compacted, Conversation, Finished, Warning
 from obis.core.models import Effort
 from obis.core.providers import Provider
-from obis.core.transcript import Assistant, Error, Tool, User
-from obis.core.workspace import SessionMeta, Workspace
+from obis.core.transcript import Assistant, Error, Summarized, Tool, User
+from obis.core.workspace import ContextUse, SessionMeta, Workspace
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 AGY_CONVERSATION = "2b27c3b2-dade-4994-93db-adb0dfdb7252"
@@ -225,7 +225,9 @@ def test_an_unreadable_project_context_warns_and_user_text_grants_nothing(env):
     (context / attachments.FOLDER).write_text("x")
     # Text naming the context must not stand in for it.
     events = env.send("[Project context, for every session: x] Draw it")
-    assert any(isinstance(e, Warning) and "project context" in e.message for e in events), events
+    assert any(isinstance(e, Warning) and "instructions and files" in e.message for e in events), (
+        events
+    )
     assert not any(".context" in a for a in env.args()), "no grants without the context"
 
 
@@ -242,6 +244,18 @@ def test_version_tokens_name_the_odoo_source_to_use():
     prompt = Prompt(text=text).render()
     assert "[Odoo source to use: 19.0 (Odoo.sh) and saas-19.3 (Odoo Online)." in prompt
     assert prompt.endswith(text)
+
+
+def test_a_version_named_in_a_message_goes_before_the_sessions_own():
+    one = Prompt(text="In /version-saas-19.3?", hosting="sh", version="20.0").render()
+    assert one.startswith("[Hosting: Odoo Online (SaaS), Odoo saas-19.3.")
+    two = Prompt(text="/version-sh-18.0 or /version-sh-19.0?", hosting="sh", version="20.0")
+    assert "20.0" not in two.render()
+    assert (
+        Prompt(text="And here?", hosting="sh", version="20.0")
+        .render()
+        .startswith("[Hosting: Odoo.sh, Odoo 20.0.")
+    )
 
 
 def test_compact_reaches_the_cli_as_its_own_command(env):
@@ -280,3 +294,30 @@ def test_switching_ai_hands_over_what_the_other_one_said_and_switching_back_resu
     env.use(Provider.ANTIGRAVITY)
     env.send("Once more")
     assert value_after(env.args(), "--conversation") == AGY_CONVERSATION
+
+
+def test_shortening_the_conversation_is_kept_with_its_new_size(env, tmp_path_factory):
+    lines = [
+        {
+            "type": "system",
+            "subtype": "compact_boundary",
+            "compact_metadata": {"pre_tokens": 90_000, "post_tokens": 3_000},
+        },
+        {
+            "type": "result",
+            "subtype": "success",
+            "is_error": False,
+            "usage": {"input_tokens": 0, "output_tokens": 0},
+            "modelUsage": {"main": {"outputTokens": 5, "contextWindow": 1_000_000}},
+        },
+    ]
+    folder = tmp_path_factory.mktemp("compacting")
+    answer = folder / "answer.jsonl"
+    answer.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    env.config.program = write_fake(folder, "claude", answer)
+
+    events = env.send("/compact")
+
+    assert Compacted() in events
+    assert env.meta().context == ContextUse(tokens=3_000, window=1_000_000)
+    assert env.ws.read_transcript(env.session.id) == [User(text="/compact"), Summarized()]

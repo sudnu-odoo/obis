@@ -7,8 +7,8 @@ const opened = (s: SessionChats, sessionId: string, running = false) =>
 describe("sessionChatsReducer", () => {
   it("routes each event to its own session, open or not", () => {
     let s = opened(opened(emptySessionChats, "a"), "b");
-    s = reduce(s, { type: "chat", sessionId: "a", action: { type: "sent", text: "go" } });
-    s = reduce(s, { type: "event", sessionId: "a", event: { kind: "text_delta", text: "working" } });
+    s = reduce(s, { type: "chat", sessionId: "a", action: { type: "sent", text: "go", at: 0 } });
+    s = reduce(s, { type: "event", at: 0, sessionId: "a", event: { kind: "text_delta", text: "working" } });
     expect(s.chats.a.items.at(-1)).toEqual({ role: "assistant", text: "working" });
     expect(s.chats.a.running).toBe(true);
     expect(s.chats.b.items).toEqual([{ role: "user", text: "hi b" }]);
@@ -16,8 +16,8 @@ describe("sessionChatsReducer", () => {
 
   it("keeps the live chat of a running session when it is opened again", () => {
     let s = opened(emptySessionChats, "a");
-    s = reduce(s, { type: "chat", sessionId: "a", action: { type: "sent", text: "go" } });
-    s = reduce(s, { type: "event", sessionId: "a", event: { kind: "text_delta", text: "so far" } });
+    s = reduce(s, { type: "chat", sessionId: "a", action: { type: "sent", text: "go", at: 0 } });
+    s = reduce(s, { type: "event", at: 0, sessionId: "a", event: { kind: "text_delta", text: "so far" } });
     s = opened(s, "a", true);
     expect(s.chats.a.items.at(-1)).toEqual({ role: "assistant", text: "so far" });
     expect(s.chats.a.running).toBe(true);
@@ -25,9 +25,10 @@ describe("sessionChatsReducer", () => {
 
   it("reloads a finished session from its saved transcript", () => {
     let s = opened(emptySessionChats, "a");
-    s = reduce(s, { type: "chat", sessionId: "a", action: { type: "sent", text: "go" } });
+    s = reduce(s, { type: "chat", sessionId: "a", action: { type: "sent", text: "go", at: 0 } });
     s = reduce(s, {
       type: "event",
+      at: 0,
       sessionId: "a",
       event: { kind: "finished", is_error: false, message: null },
     });
@@ -44,6 +45,7 @@ describe("sessionChatsReducer", () => {
     const plan = { five_hour: { utilization: 0.4, resets_at: 1 }, seven_day: null };
     const s = reduce(emptySessionChats, {
       type: "event",
+      at: 0,
       sessionId: "unknown",
       event: { kind: "plan_usage", ...plan },
     });
@@ -53,6 +55,7 @@ describe("sessionChatsReducer", () => {
   it("ignores events of sessions it never opened (no partial history)", () => {
     const s = reduce(emptySessionChats, {
       type: "event",
+      at: 0,
       sessionId: "x",
       event: { kind: "text_delta", text: "t" },
     });

@@ -1,10 +1,11 @@
-import type { TokenUsage } from "../chat/chatState";
+import type { ContextUse } from "../lib/bindings/ContextUse";
 
-/** Claude's context window, in tokens. */
-export const CONTEXT_WINDOW = 200_000;
+/** What fits in a conversation when the assistant has not said it yet. */
+const DEFAULT_WINDOW = 200_000;
 
 export interface ContextCircleProps {
-  usage: TokenUsage;
+  /** Not known for a session answered before the app kept it. */
+  context?: ContextUse;
   disabled?: boolean;
   onCompact: () => void;
 }
@@ -13,9 +14,10 @@ export interface ContextCircleProps {
  * How full the conversation is, as a small ring. Clicking it shortens the
  * conversation to a summary, so long sessions keep working.
  */
-export default function ContextCircle({ usage, disabled, onCompact }: ContextCircleProps) {
-  const used = Math.min(1, usage.inputTokens / CONTEXT_WINDOW);
+export default function ContextCircle({ context, disabled, onCompact }: ContextCircleProps) {
+  const used = context ? Math.min(1, context.tokens / (context.window ?? DEFAULT_WINDOW)) : 0;
   const percent = Math.round(used * 100);
+  const full = context ? `Conversation ${percent}% full. ` : "";
   const r = 6;
   const length = 2 * Math.PI * r;
   return (
@@ -23,8 +25,8 @@ export default function ContextCircle({ usage, disabled, onCompact }: ContextCir
       type="button"
       className="icon-btn context-circle"
       data-level={percent >= 80 ? "hot" : percent >= 60 ? "warm" : undefined}
-      aria-label={`Context ${percent}% full. Compact the conversation`}
-      title={`Context ${percent}% full · click to compact the conversation`}
+      aria-label={`${full}Shorten the conversation`}
+      title={`${full}Click to shorten it to a summary: the assistant answers faster, and you can still read everything.`}
       disabled={disabled}
       onClick={onCompact}
     >

@@ -1,16 +1,17 @@
 import { appsText } from "../lib/odooApps";
 import type { DatabaseInfo } from "../lib/types";
 import { useState } from "react";
+import type { Access } from "../lib/bindings/Access";
 import { usePopover } from "../app/usePopover";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
-export interface DatabaseMenuProps {
+export interface OdooMenuProps {
   databases: DatabaseInfo[];
   /** The session's database; null = Auto. */
   selected: string | null;
   disabled?: boolean;
   onChange: (name: string | null) => void;
-  /** Manage the client modules and Studio export of the chosen database. */
+  /** Manage the custom modules and Studio export of the chosen database. */
   onCustomize?: () => void;
   onCreate?: () => void;
   creating?: boolean;
@@ -22,9 +23,33 @@ export interface DatabaseMenuProps {
   onDelete?: () => void;
   /** Other sessions using the chosen database: it cannot be deleted from here. */
   usedElsewhere?: number;
+  /** What the AI may do on the database; its Odoo tools enforce it. */
+  access?: Access;
+  onAccessChange?: (access: Access) => void;
 }
 
 const SHOWN = 5;
+
+const ACCESS: { value: Access; title: string; detail: string; icon: IconName }[] = [
+  {
+    value: "readOnly",
+    title: "Read only",
+    detail: "Looks at screens and never changes the database.",
+    icon: "eye",
+  },
+  {
+    value: "askFirst",
+    title: "Ask first",
+    detail: "Installs the apps it needs, and asks before it makes or changes records.",
+    icon: "hand",
+  },
+  {
+    value: "auto",
+    title: "Auto",
+    detail: "May make sample records for its screens, and asks before it deletes anything.",
+    icon: "shieldCheck",
+  },
+];
 
 const DbIcon = () => (
   <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
@@ -38,7 +63,7 @@ const DbIcon = () => (
   </svg>
 );
 
-export default function DatabaseMenu({
+export default function OdooMenu({
   databases,
   selected,
   disabled,
@@ -51,8 +76,11 @@ export default function DatabaseMenu({
   onStop,
   onDelete,
   usedElsewhere = 0,
-}: DatabaseMenuProps) {
+  access = "auto",
+  onAccessChange,
+}: OdooMenuProps) {
   const { open, setOpen, root } = usePopover();
+  const allowed = ACCESS.find((m) => m.value === access) ?? ACCESS[0];
 
   const current = databases.find((d) => d.name === selected);
   const label = creating
@@ -84,8 +112,8 @@ export default function DatabaseMenu({
       <button
         type="button"
         className="model-chip"
-        aria-label={`Database: ${label}`}
-        title="Odoo database for this session's screenshots"
+        aria-label={`Odoo: ${label}`}
+        title={`The Odoo this session works on · ${allowed.title}`}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled || creating}
@@ -98,25 +126,23 @@ export default function DatabaseMenu({
         }}
       >
         {creating ? <span className="spinner spinner-small" aria-hidden="true" /> : <DbIcon />}
-        {label}
+        <span className="chip-label">{label}</span>
         {current && !creating && (
           <span className="db-chip-state" data-running={current.running || undefined}>
             <span className="database-dot" data-running={current.running ? "true" : undefined} />
             {opening ? "starting" : current.running ? "running" : "stopped"}
           </span>
         )}
-        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+        <Icon name="chevron" size={12} />
       </button>
       {open && (
-        <div className="menu menu-up db-menu" role="menu" aria-label="Database">
+        <div className="menu menu-up db-menu" role="menu" aria-label="Odoo">
           <div role="group" className="menu-group">
             <Choice
               checked={!selected}
               onPick={() => pick(null)}
               title="No database"
-              detail="Made when the AI needs Odoo"
+              detail="Obis makes one when it needs Odoo screens"
             />
           </div>
           {current && (onOpen || onStop || onDelete) && (
@@ -217,10 +243,32 @@ export default function DatabaseMenu({
                   onCustomize();
                 }}
               >
-                Client modules and Studio…
+                Custom modules and Studio…
               </button>
             )}
           </div>
+          {onAccessChange && (
+            <div role="group" aria-label="What Obis may do" className="menu-group">
+              <div className="menu-head" aria-hidden="true">
+                What Obis may do
+              </div>
+              <div className="menu-segments">
+                {ACCESS.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={m.value === access}
+                    className="menu-segment"
+                    onClick={() => m.value !== access && onAccessChange(m.value)}
+                  >
+                    <Icon name={m.icon} size={14} /> {m.title}
+                  </button>
+                ))}
+              </div>
+              <p className="menu-explain">{allowed.detail}</p>
+            </div>
+          )}
         </div>
       )}
     </div>

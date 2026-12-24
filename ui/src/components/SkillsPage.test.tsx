@@ -111,7 +111,7 @@ describe("SkillsPage", () => {
       { id: "pricing", name: "Pricing", description: "Price lists.", builtIn: false, updatedAt: 1 },
     ];
     render(<SkillsPage actions={a} />);
-    expect(await screen.findByRole("checkbox", { name: "Select Impact check" })).toBeDisabled();
+    await screen.findByRole("row", { name: "Impact check" });
     await userEvent.click(screen.getByRole("button", { name: "More actions for Impact check" }));
     expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
     await userEvent.click(screen.getByRole("menuitem", { name: "Export" }));
@@ -128,6 +128,33 @@ describe("SkillsPage", () => {
     await userEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
     expect(a.remove).toHaveBeenCalledWith("pricing");
     await waitFor(() => expect(screen.queryByRole("row", { name: "Pricing" })).toBeNull());
+  });
+
+  it("selects any skill: all can be duplicated together, built-in ones not deleted", async () => {
+    const a = actions();
+    await a.save(null, { name: "Pricing", description: "Price lists.", body: "Check." });
+    render(<SkillsPage actions={a} />);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Select Impact check" }));
+    const toolbar = screen.getByRole("toolbar", { name: "Selected skills" });
+    expect(within(toolbar).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(toolbar).toHaveTextContent("Built-in skills cannot be deleted.");
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select all skills" }));
+    const count = a.skills.length;
+    expect(toolbar).toHaveTextContent(`${count} selected`);
+    await userEvent.click(within(toolbar).getByRole("button", { name: "Duplicate" }));
+    expect(await screen.findByText(`Duplicated ${count} skills`)).toBeInTheDocument();
+    expect(a.skills).toHaveLength(count * 2);
+    expect(screen.queryByRole("toolbar", { name: "Selected skills" })).not.toBeInTheDocument();
+  });
+
+  it("leaves nothing selected after duplicating one skill", async () => {
+    render(<SkillsPage actions={actions()} />);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Select Impact check" }));
+    await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    await screen.findByRole("textbox", { name: "Name" });
+    await userEvent.click(screen.getByRole("button", { name: "Skills" }));
+    expect(await screen.findByRole("checkbox", { name: "Select Impact check" })).not.toBeChecked();
   });
 
   it("finds skills by source like Odoo's search", async () => {

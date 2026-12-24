@@ -7,6 +7,8 @@ from typing import Any
 from obis.core.assistant import finished
 from obis.core.events import (
     ChatEvent,
+    Compacted,
+    ContextSize,
     PlanUsage,
     PlanWindow,
     TextDelta,
@@ -82,23 +84,48 @@ def _plan_usage(v: dict[str, Any]) -> list[ChatEvent]:
     return [PlanUsage(five_hour=five_hour, seven_day=seven_day)]
 
 
+def _input_tokens(usage: dict[str, Any]) -> int:
+    """Everything the model read, cached or not."""
+    keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    return sum(_int(usage.get(key)) or 0 for key in keys)
+
+
 def _usage(v: dict[str, Any]) -> list[ChatEvent]:
-    """Input counts include cache tokens."""
     u = v.get("usage")
     if not isinstance(u, dict):
         return []
-
-    def n(key: str) -> int:
-        return _int(u.get(key)) or 0
-
     return [
         Usage(
-            input_tokens=n("input_tokens")
-            + n("cache_read_input_tokens")
-            + n("cache_creation_input_tokens"),
-            output_tokens=n("output_tokens"),
+            input_tokens=_input_tokens(u),
+            output_tokens=_int(u.get("output_tokens")) or 0,
+            context_window=_context_window(v),
         )
     ]
+
+
+def _context_window(v: dict[str, Any]) -> int | None:
+    """Of the model that answered: small helper models are listed with it, so take the
+    one that wrote the most."""
+    models = [_obj(m) for m in _obj(v.get("modelUsage")).values()]
+    if not models:
+        return None
+    main = max(models, key=lambda m: _int(m.get("outputTokens")) or 0)
+    return _int(main.get("contextWindow"))
+
+
+def _assistant(v: dict[str, Any]) -> list[ChatEvent]:
+    events: list[ChatEvent] = [_tool_started(b) for b in _blocks(v) if b.get("type") == "tool_use"]
+    usage = _obj(_obj(v.get("message")).get("usage"))
+    if tokens := _input_tokens(usage):
+        events.append(ContextSize(tokens=tokens + (_int(usage.get("output_tokens")) or 0)))
+    return events
+
+
+def _system(v: dict[str, Any]) -> list[ChatEvent]:
+    if v.get("subtype") != "compact_boundary":
+        return []
+    left = _int(_obj(v.get("compact_metadata")).get("post_tokens"))
+    return [Compacted(), *([ContextSize(tokens=left)] if left is not None else [])]
 
 
 def _finished(v: dict[str, Any]) -> ChatEvent:
@@ -112,7 +139,8 @@ def _finished(v: dict[str, Any]) -> ChatEvent:
 
 _HANDLERS: dict[str, Callable[[dict[str, Any]], list[ChatEvent]]] = {
     "stream_event": lambda v: _text_delta(_obj(v.get("event"))),
-    "assistant": lambda v: [_tool_started(b) for b in _blocks(v) if b.get("type") == "tool_use"],
+    "assistant": _assistant,
+    "system": _system,
     "user": lambda v: [_tool_finished(b) for b in _blocks(v) if b.get("type") == "tool_result"],
     "rate_limit_event": _plan_usage,
     "result": lambda v: [*_usage(v), _finished(v)],

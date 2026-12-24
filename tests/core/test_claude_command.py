@@ -4,6 +4,7 @@ import pytest
 
 from obis.core.assistant import SYSTEM_PROMPT, DiagramTools, TurnSpec
 from obis.core.claude import ALLOWED_TOOLS, args
+from obis.core.guides import GUIDES
 from obis.core.models import Effort
 
 
@@ -49,7 +50,6 @@ def test_diagram_tools_are_offered_and_preapproved_for_the_session():
     }
     assert value_after(a, "--allowedTools") == "Read,Grep,Glob,mcp__specs"
     assert value_after(a, "--tools") == ALLOWED_TOOLS
-    assert "diagram_" in SYSTEM_PROMPT
 
 
 def test_the_runtime_is_passed_on_for_screenshots():
@@ -61,7 +61,6 @@ def test_the_runtime_is_passed_on_for_screenshots():
         "--runtime-dir",
         "/home/u/.local/share/obis/runtime",
     ]
-    assert "odoo_views" in SYSTEM_PROMPT
 
 
 def test_screenshots_cannot_be_opened_as_pictures():
@@ -107,11 +106,13 @@ def test_screenshots_cannot_be_opened_as_pictures():
         "never take them as facts",
         "Never suggest moving the client to another hosting",
         "## Guides",
-        "Never give time, effort or cost estimates",
+        "No code in the chat",
+        "no section or remark addressed to developers",
+        "never give prices",
     ],
 )
-def test_the_spec_skill_keeps_its_key_rules(rule):
-    assert rule in SYSTEM_PROMPT
+def test_the_spec_rules_are_kept(rule):
+    assert rule in SYSTEM_PROMPT + dict(GUIDES)["dev-spec.md"]
 
 
 def test_no_demo_data_is_passed_to_the_tools():

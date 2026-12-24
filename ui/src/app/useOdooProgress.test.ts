@@ -15,7 +15,7 @@ describe("useOdooProgress", () => {
   it("shows what the Odoo action waits for while the reply runs, then clears", async () => {
     vi.useFakeTimers();
     odooProgress.mockResolvedValueOnce("Creating database…");
-    odooProgress.mockResolvedValue("Installing client modules… 2 of 5");
+    odooProgress.mockResolvedValue("Installing custom modules… 2 of 5");
     const { result, rerender } = renderHook(({ running }) => useOdooProgress("s1", running), {
       initialProps: { running: true },
     });
@@ -23,7 +23,7 @@ describe("useOdooProgress", () => {
     expect(result.current).toBe("Creating database…");
 
     await act(async () => void vi.advanceTimersByTime(1000));
-    expect(result.current).toBe("Installing client modules… 2 of 5");
+    expect(result.current).toBe("Installing custom modules… 2 of 5");
 
     rerender({ running: false });
     expect(result.current).toBeNull();

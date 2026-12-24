@@ -75,7 +75,7 @@ export default function ProjectDatabaseDetails({
       <header className="database-form-title">
         <h3>{d.label}</h3>
         {d.isDefault && (
-          <span className="tag" title="New sessions in this project use it">
+          <span className="tag" title="New sessions of this project use it">
             Default
           </span>
         )}

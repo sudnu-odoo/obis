@@ -24,23 +24,36 @@ INDEX = "INDEX.md"
 """The list of people's skills the AI reads, inside `SESSION_DIR`."""
 
 BUILT_IN: tuple[tuple[str, str, str], ...] = (
-    ("analysis", "Analysis", "Analyse any request, grounded in the Odoo source."),
+    ("odoo-howto", "Odoo how-to", "How to do or set up something in Odoo, step by step."),
+    (
+        "version-comparison",
+        "Version comparison",
+        "What differs between two Odoo versions, in general or for one app.",
+    ),
+    (
+        "gap-analysis",
+        "Gap analysis and RFP",
+        "Score a list of requirements: standard, configuration or development.",
+    ),
+    ("process-map", "Process map", "Draw a business process or a solution on the whiteboard."),
+    ("dev-spec", "Development spec", "A visual spec the technical team can build from."),
+    ("analysis", "Request analysis", "Analyse one request in depth, grounded in the Odoo source."),
     (
         "impact-check",
         "Impact check",
         "Before changing existing behaviour (stock, valuation, accounting, dates, flows): "
         "find what else it touches and design it safely.",
     ),
+    ("upgrade-impact", "Upgrade impact", "What an upgrade means for existing customizations."),
     ("odoo-online", "Odoo Online", "What Odoo Online allows and what not."),
     ("odoo-sh", "Odoo.sh", "What Odoo.sh allows, and what is risky."),
-    ("moving-to-sh", "Moving to Odoo.sh", "A client moving from Odoo Online to Odoo.sh."),
-    ("upgrade-impact", "Upgrade impact", "A client upgrading to a newer Odoo version."),
+    ("moving-to-sh", "Moving to Odoo.sh", "Moving from Odoo Online to Odoo.sh."),
     (
         "spec-patterns",
         "Spec patterns",
-        "A setting, access rights, a printed document (PDF), a report, or attached reports.",
+        "In a spec: a setting, access rights, a printed document (PDF) or a report.",
     ),
-    ("lessons", "Lessons", "Lessons from earlier specs, read before designing one."),
+    ("lessons", "Spec lessons", "Lessons from earlier specs, read before designing one."),
 )
 """The built-in skills: the guides shipped with the app, as (id, name, description)."""
 
@@ -186,8 +199,8 @@ def install(ws: Workspace, session_dir: Path) -> None:
 def writing_prompt(request: str) -> str:
     """What the AI is asked when someone describes a skill they want written."""
     return (
-        "Write a skill for an AI assistant that helps Odoo functional consultants write "
-        "specs. A skill is instructions the assistant follows for one kind of work.\n\n"
+        "Write a skill for an AI assistant that helps Odoo business teams with anything about "
+        "Odoo. A skill is instructions the assistant follows for one kind of work.\n\n"
         f"What the skill should do, as the consultant described it:\n{request}\n\n"
         "Answer with the skill file only, nothing before or after it, in this exact form:\n"
         "---\nname: <a short name in sentence case>\n"

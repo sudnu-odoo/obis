@@ -49,10 +49,11 @@ describe("SessionArtifacts", () => {
     const onShow = vi.fn();
     render(<ArtifactList project="Acme" sessionId="s1" title="Delivery" source={source()} onShow={onShow} />);
     const own = await screen.findByRole("region", { name: "This session" });
-    expect(own).toHaveTextContent("12 elements");
+    expect(within(own).getByRole("button", { name: "Drawing" })).toBeInTheDocument();
     // Another session's attachment is not this session's.
     expect(screen.queryByText("other.md")).toBeNull();
-    await userEvent.click(within(own).getByRole("button", { name: /notes\.md/ }));
+    const attached = screen.getByRole("region", { name: "Attached to this session" });
+    await userEvent.click(within(attached).getByRole("button", { name: /notes\.md/ }));
     expect(onShow).toHaveBeenCalledWith({
       kind: "file",
       name: "notes.md",
@@ -68,8 +69,7 @@ describe("SessionArtifacts", () => {
       sessionId: null,
       output: false,
     });
-    const made = screen.getByRole("region", { name: "Outputs" });
-    await userEvent.click(within(made).getByRole("button", { name: /Stock check\.xlsx/ }));
+    await userEvent.click(within(own).getByRole("button", { name: /Stock check\.xlsx/ }));
     expect(onShow).toHaveBeenLastCalledWith({
       kind: "file",
       name: "Stock check.xlsx",
@@ -77,9 +77,18 @@ describe("SessionArtifacts", () => {
       sessionId: "s1",
       output: true,
     });
-    const others = screen.getByRole("region", { name: "Other drawings in this project" });
+    const others = screen.getByRole("region", { name: "Other drawings for this project" });
     await userEvent.click(within(others).getByRole("button", { name: /Invoicing/ }));
     expect(onShow).toHaveBeenLastCalledWith({ kind: "drawing", sessionId: "s2", title: "Invoicing" });
+  });
+
+  it("says why the results could not be read, and tries again", async () => {
+    const s = source();
+    vi.mocked(s.overview).mockRejectedValueOnce("The disk is not reachable.");
+    render(<ArtifactList project="Acme" sessionId="s1" title="Delivery" source={s} onShow={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The disk is not reachable.");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("region", { name: "This session" })).toBeInTheDocument();
   });
 
   it("shows a text file in place, and offers the file's own app when it cannot", async () => {

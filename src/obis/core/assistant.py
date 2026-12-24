@@ -1,5 +1,5 @@
 """What every assistant gets, whichever CLI answers: the app's configuration, one turn's
-inputs, the spec-writing instructions and the diagram tools server. Each provider
+inputs, the assistant's core instructions and the diagram tools server. Each provider
 module turns these into a command line, following the `ProviderAdapter` contract."""
 
 import json
@@ -13,8 +13,9 @@ from obis.core.events import ChatEvent, Finished
 from obis.core.models import Effort, Model
 from obis.core.providers import Provider
 
-SYSTEM_PROMPT: str = (resources.files("obis.core") / "spec_skill.md").read_text("utf-8")
-"""How the assistant writes specs, given to every provider."""
+SYSTEM_PROMPT: str = (resources.files("obis.core") / "assistant_core.md").read_text("utf-8")
+"""Who the assistant is and how it works, given to every provider. How to do each kind of
+work is in the guides (see `guides.py`), read only when a request needs one."""
 
 MCP_SERVER_NAME = "specs"
 """Our MCP server's name; its tools appear to Claude as `mcp__specs__<tool>`."""

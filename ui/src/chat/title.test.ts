@@ -17,3 +17,11 @@ describe("titleFromMessage", () => {
     expect(titleFromMessage(" \n ")).toBeNull();
   });
 });
+
+it("leaves out the skill a message starts with, and shows a version by its number", () => {
+  expect(titleFromMessage("/process-map Draw how returns work")).toBe("Draw how returns work");
+  expect(titleFromMessage("/version-comparison What changed in 20.0?")).toBe("What changed in 20.0?");
+  expect(titleFromMessage("/version-saas-19.3 taxes")).toBe("19.3 taxes");
+  expect(titleFromMessage("/odoo-howto For /version-sh-20.0: deposits")).toBe("For 20.0: deposits");
+  expect(titleFromMessage("/version-19.0 taxes")).toBe("19.0 taxes");
+});

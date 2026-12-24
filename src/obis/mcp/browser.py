@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import json
+import shutil
 from collections.abc import Awaitable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Any
 from urllib.parse import quote
 
 from playwright.async_api import Browser, Dialog, Page, async_playwright
+from playwright.async_api import Error as PlaywrightError
 
 from . import scenario
 from .errors import ToolError
@@ -38,6 +40,9 @@ UNDO_TIMEOUT = 30.0
 SETTLE = 0.6
 # How long one navigation may take, like chromiumoxide's request timeout.
 NAVIGATION_TIMEOUT_MS = 30_000
+# Browsers people have, by the name Playwright finds them under on every system.
+BROWSER_CHANNELS = ("chrome", "msedge")
+CHROMIUM_PROGRAMS = ("chromium", "chromium-browser")
 
 
 async def screenshot(base_url: str, page: str, viewport: Viewport, out: Path) -> None:
@@ -87,15 +92,25 @@ def _ensure_local_path(page: str, prepared: bool) -> None:
 
 
 async def _launch(pw: Any, viewport: Viewport) -> Browser:
-    try:
-        return await pw.chromium.launch(
-            headless=True,
-            args=["--hide-scrollbars", f"--window-size={viewport.width},{viewport.height}"],
-        )
-    except Exception as error:
-        raise ToolError(
-            "Could not start Chrome. Is Google Chrome or Chromium installed?"
-        ) from error
+    """The first browser that starts: Playwright's own when it was downloaded, else the
+    Chrome, Edge or Chromium already on this computer."""
+    installed = [path for name in CHROMIUM_PROGRAMS if (path := shutil.which(name))]
+    choices: list[dict[str, str]] = [
+        {},
+        *({"channel": channel} for channel in BROWSER_CHANNELS),
+        *({"executable_path": path} for path in installed),
+    ]
+    for choice in choices:
+        with contextlib.suppress(PlaywrightError):
+            return await pw.chromium.launch(
+                headless=True,
+                args=["--hide-scrollbars", f"--window-size={viewport.width},{viewport.height}"],
+                **choice,
+            )
+    raise ToolError(
+        "Could not start Chrome to take the screenshots. Tell the user to install Google "
+        "Chrome on this computer, then ask again."
+    )
 
 
 async def _capture_all(

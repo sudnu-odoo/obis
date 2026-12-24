@@ -12,6 +12,8 @@ from typing import Any
 
 from .errors import ToolError
 
+Graph = dict[str, Any]
+"""One version's parsed graph; its shape is described in `graph_build.py`."""
 BUILD = (Path(__file__).parent / "graph_build.py").read_text(encoding="utf-8")
 FULL_MODULES = 6
 """Modules whose fields are listed by name in a model's summary."""

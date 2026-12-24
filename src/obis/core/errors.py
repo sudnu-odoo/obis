@@ -1,6 +1,32 @@
-"""The assistants' failures, said plainly: what happened and what to do."""
+"""Failures said plainly: what happened and what to do."""
 
+import errno
 import re
+from pathlib import Path
+
+UNEXPECTED = "Something went wrong. Try again; if it keeps happening, restart Obis."
+_CODE = re.compile(r"[a-z]+(_[a-z]+)+")
+"""An internal name such as `error_during_execution`, which tells the person nothing."""
+
+
+def plain(error: Exception) -> str:
+    """The message for a failure of the computer (a file, the disk, the network) rather
+    than of a feature, whose errors already speak to the person."""
+    if not isinstance(error, OSError):
+        return UNEXPECTED
+    name = f" ({Path(str(error.filename)).name})" if error.filename else ""
+    if isinstance(error, FileNotFoundError):
+        return f"A file that Obis needs is no longer there{name}."
+    if isinstance(error, PermissionError):
+        return f"Obis is not allowed to use a file or folder{name}. Check its permissions."
+    if error.errno in (errno.ENOSPC, errno.EDQUOT):
+        return "The disk is full. Free some space, then try again."
+    if isinstance(error, ConnectionError | TimeoutError) or error.errno in _NETWORK:
+        return "Obis could not connect. Check your internet connection, then try again."
+    return UNEXPECTED
+
+
+_NETWORK = (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN)
 
 
 def friendly(message: str) -> str:
@@ -28,6 +54,8 @@ def friendly(message: str) -> str:
             "The assistant is logged out. Log in again from the model menu, then resend "
             "your message."
         )
+    if _CODE.fullmatch(message.strip()):
+        return "The assistant stopped before it finished. Try again."
     return message
 
 

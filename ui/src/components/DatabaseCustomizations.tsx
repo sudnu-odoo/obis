@@ -8,7 +8,7 @@ import type { ProjectDatabase } from "../lib/bindings/ProjectDatabase";
 export interface DatabaseCustomizationsActions
   extends ProjectContextActions,
     Pick<ProjectDatabaseActions, "projectDatabases" | "installCustomization" | "openDatabase"> {
-  /** The owner name under which this database keeps its client modules and Studio export. */
+  /** The owner name under which this database keeps its custom modules and Studio export. */
   ownCustomizations: (database: string) => Promise<string>;
 }
 
@@ -19,7 +19,7 @@ export interface DatabaseCustomizationsProps {
 }
 
 /**
- * Client modules and Studio customizations for a database outside projects:
+ * Custom modules and Studio customizations for a database outside projects:
  * the same upload and import flow, module states and actions as a project database.
  */
 export default function DatabaseCustomizations({ database, actions, onClose }: DatabaseCustomizationsProps) {
@@ -57,7 +57,7 @@ export default function DatabaseCustomizations({ database, actions, onClose }: D
   };
 
   return (
-    <Sheet size="fit" title="Client modules and Studio" className="database-customizations" onClose={onClose}>
+    <Sheet size="fit" title="Custom modules and Studio" className="database-customizations" onClose={onClose}>
       {owner && (
         <ProjectContextDialog
           project={owner}

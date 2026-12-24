@@ -5,6 +5,8 @@ import pytest
 
 from obis.core.claude import parse_line
 from obis.core.events import (
+    Compacted,
+    ContextSize,
     Finished,
     PlanUsage,
     PlanWindow,
@@ -172,3 +174,40 @@ def test_recorded_run_with_one_tool_call():
         TextDelta(text="done"),
         Finished(is_error=False, message=None),
     ]
+
+
+def test_each_step_tells_how_long_the_conversation_is():
+    usage = {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 3557,
+        "cache_read_input_tokens": 1701,
+        "output_tokens": 4,
+    }
+    line = json.dumps({"type": "assistant", "message": {"content": [], "usage": usage}})
+    assert parse_line(line) == [ContextSize(tokens=5264)]
+
+
+def test_the_result_tells_what_fits_in_the_model_that_answered():
+    line = json.dumps(
+        {
+            "type": "result",
+            "subtype": "success",
+            "usage": {"input_tokens": 1, "output_tokens": 2},
+            "modelUsage": {
+                "helper": {"outputTokens": 20, "contextWindow": 200_000},
+                "main": {"outputTokens": 900, "contextWindow": 1_000_000},
+            },
+        }
+    )
+    assert parse_line(line)[0] == Usage(input_tokens=1, output_tokens=2, context_window=1_000_000)
+
+
+def test_shortening_the_conversation_is_told_with_what_is_left():
+    line = json.dumps(
+        {
+            "type": "system",
+            "subtype": "compact_boundary",
+            "compact_metadata": {"pre_tokens": 90416, "post_tokens": 3246},
+        }
+    )
+    assert parse_line(line) == [Compacted(), ContextSize(tokens=3246)]

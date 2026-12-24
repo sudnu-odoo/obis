@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from obis.core.events import (
     ChatEvent,
+    Compacted,
+    ContextSize,
     Conversation,
     Finished,
     PlanUsage,
@@ -38,7 +40,15 @@ class Error(BaseModel):
     message: str
 
 
-TranscriptEntry = Annotated[User | Assistant | Tool | Error, Field(discriminator="role")]
+class Summarized(BaseModel):
+    """From here on, the assistant knows what came before only as a summary."""
+
+    role: Literal["summarized"] = "summarized"
+
+
+TranscriptEntry = Annotated[
+    User | Assistant | Tool | Error | Summarized, Field(discriminator="role")
+]
 
 TRANSCRIPT_ENTRY: TypeAdapter[TranscriptEntry] = TypeAdapter(TranscriptEntry)
 
@@ -68,7 +78,9 @@ class TurnRecorder:
                 self._entries.append(Error(message=message or "Unknown error"))
             case Warning(message=message):
                 self._entries.append(Error(message=message))
-            case Finished() | Usage() | PlanUsage() | Conversation():
+            case Compacted():
+                self._entries.append(Summarized())
+            case Finished() | Usage() | ContextSize() | PlanUsage() | Conversation():
                 pass
 
     def finish(self) -> list[TranscriptEntry]:

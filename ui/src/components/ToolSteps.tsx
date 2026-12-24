@@ -1,34 +1,11 @@
 import { useState } from "react";
-import type { ChatItem } from "../chat/chatState";
+import { isFinishedDrawing, type ChatItem } from "../chat/chatState";
+import { isSourceLookup, toolLabel } from "../chat/steps";
 
 type Tool = Extract<ChatItem, { role: "tool" }>;
 
-/** What the assistant is doing, in plain words. */
-const LABELS: Record<string, string> = {
-  Read: "Reading the Odoo source",
-  Grep: "Searching the Odoo source",
-  Glob: "Looking for files",
-  odoo_screenshots: "Taking screenshots of Odoo",
-  spec_build: "Drawing the spec",
-  diagram_summary: "Checking the layout",
-  diagram_add_text: "Adding text",
-  diagram_add_image: "Placing a screenshot",
-  diagram_add_arrow: "Drawing an arrow",
-  diagram_add_pointer: "Pointing at a field",
-  diagram_add_highlight: "Outlining a part of the screen",
-  diagram_add_box: "Adding a box",
-  diagram_add_frame: "Adding a frame",
-  diagram_set_text: "Editing text",
-  diagram_move: "Moving something",
-  diagram_delete: "Removing something",
-};
-
-export function toolLabel(name: string): string {
-  const short = name.replace(/^mcp__[^_]+(?:_[^_]+)*?__/, "");
-  if (LABELS[short]) return LABELS[short];
-  const words = short.replace(/_/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+/** While the assistant works, this many of its latest finished steps stay in view. */
+const LIVE_STEPS = 3;
 
 const ICON = { running: "", ok: "✓", error: "✗" } as const;
 
@@ -42,50 +19,81 @@ function StepIcon({ status }: { status: Tool["status"] }) {
   );
 }
 
+function StepList({ steps }: { steps: Tool[] }) {
+  return (
+    <ul className="tool-list" aria-label="Steps">
+      {steps.map((s, i) => (
+        <li key={s.id ?? i} className="msg-tool" data-status={s.status}>
+          <StepIcon status={s.status} />
+          <span>{labelOf(s)}</span>
+          {s.detail && <span className="tool-detail">{s.detail}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function labelOf(step: Tool): string {
+  return step.label ?? toolLabel(step.name);
+}
+
+/** Several finished steps that only looked things up say so, instead of naming the last one. */
+function checkedSource(steps: Tool[]): boolean {
+  return steps.length > 1 && steps.some((s) => isSourceLookup(s.name)) && !steps.some(isFinishedDrawing);
+}
+
+function countText(steps: number): string {
+  return `${steps} ${steps === 1 ? "step" : "steps"}`;
+}
+
 /**
- * A run of the assistant's steps as one line: the latest step slides in over the
- * previous one, with a count; a click lists them all. Failed steps stay visible.
+ * A run of the assistant's steps as one line: the latest step, with a count and how many
+ * failed; a click lists them all.
  */
 export default function ToolSteps({ steps }: { steps: Tool[] }) {
   const [open, setOpen] = useState(false);
   const last = steps[steps.length - 1];
-  const failed = steps.filter((s, i) => s.status === "error" && i !== steps.length - 1);
-  const label = toolLabel(last.name);
+  const failed = steps.filter((s) => s.status === "error").length;
+  const label = last.status !== "running" && checkedSource(steps) ? "Checked the Odoo source" : labelOf(last);
   return (
     <div className="tool-steps">
-      {failed.map((s, i) => (
-        <div key={i} className="msg-tool" data-status="error">
-          <StepIcon status="error" />
-          <span>{toolLabel(s.name)}</span>
-        </div>
-      ))}
       <button
         type="button"
         className="msg-tool tool-line"
         data-status={last.status}
         aria-expanded={open}
-        aria-label={`${label}, ${steps.length} ${steps.length === 1 ? "step" : "steps"}`}
+        aria-label={`${label}, ${countText(steps.length)}${failed ? `, ${failed} failed` : ""}`}
         onClick={() => setOpen((o) => !o)}
       >
         <StepIcon status={last.status} />
-        <span className="tool-ticker">
-          {/* A new key per step replays the slide-up. */}
-          <span key={steps.length} className="tool-ticker-text">
-            {label}
-          </span>
-        </span>
-        {steps.length > 1 && <span className="tool-count">· {steps.length} steps</span>}
+        <span>{label}</span>
+        {steps.length > 1 && <span className="tool-count">· {countText(steps.length)}</span>}
+        {failed > 0 && steps.length > 1 && <span className="tool-failed">· {failed} failed</span>}
       </button>
-      {open && (
-        <ul className="tool-list" aria-label="Steps">
-          {steps.map((s, i) => (
-            <li key={i} className="msg-tool" data-status={s.status}>
-              <StepIcon status={s.status} />
-              <span>{toolLabel(s.name)}</span>
-            </li>
-          ))}
-        </ul>
+      {open && <StepList steps={steps} />}
+    </div>
+  );
+}
+
+/** The steps while they happen: the latest finished ones in full, the earlier ones on a click. */
+export function LiveSteps({ steps }: { steps: Tool[] }) {
+  const [all, setAll] = useState(false);
+  const finished = steps.filter((s) => s.status !== "running");
+  const earlier = finished.length - LIVE_STEPS;
+  if (finished.length === 0) return null;
+  return (
+    <div className="tool-steps tool-steps-live">
+      {earlier > 0 && (
+        <button
+          type="button"
+          className="msg-tool tool-line"
+          aria-expanded={all}
+          onClick={() => setAll((a) => !a)}
+        >
+          {all ? "Show only the latest steps" : `${earlier} earlier ${earlier === 1 ? "step" : "steps"}`}
+        </button>
       )}
+      <StepList steps={all ? finished : finished.slice(-LIVE_STEPS)} />
     </div>
   );
 }

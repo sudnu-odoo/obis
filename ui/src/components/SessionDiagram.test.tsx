@@ -13,7 +13,7 @@ vi.mock("./ExcalidrawPanel", () => ({
     return (
       <div data-testid="canvas">
         {props.name}:{props.scene}
-        {props.actions}
+        {props.leading}
       </div>
     );
   },
@@ -38,8 +38,8 @@ describe("SessionDiagram", () => {
   it("loads the session's diagram before showing the canvas", async () => {
     let resolve!: (scene: string) => void;
     mocked.loadScene.mockReturnValue(new Promise((r) => (resolve = r)));
-    render(<SessionDiagram sessionRef={ref("s1")} title="Spec" actions={<button>Extra</button>} />);
-    expect(screen.getByText(/loading diagram/i)).toBeInTheDocument();
+    render(<SessionDiagram sessionRef={ref("s1")} title="Spec" leading={<button>Extra</button>} />);
+    expect(screen.getByText(/opening the drawing/i)).toBeInTheDocument();
     expect(screen.queryByTestId("canvas")).not.toBeInTheDocument();
 
     await act(async () => resolve("scene-1"));

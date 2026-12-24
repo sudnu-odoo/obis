@@ -27,7 +27,7 @@ export function Dialog({
 
 /** What a project gives a new database to install; absent outside projects. */
 export interface IncludeChoices {
-  /** How many client modules the project has (0: none to offer). */
+  /** How many custom modules the project has (0: none to offer). */
   clientModules: number;
   hasStudio: boolean;
   /** The project's name, for the suggested label. */
@@ -39,9 +39,9 @@ export interface Included {
   studio: boolean;
 }
 
-/** "Acme client setup" when it gets the client's customizations, else "Acme standard". */
+/** "Acme custom setup" when it gets the project's customizations, else "Acme standard". */
 function projectLabel(project: string, included: Included): string {
-  return `${project} ${included.clientModules || included.studio ? "client setup" : "standard"}`;
+  return `${project} ${included.clientModules || included.studio ? "custom setup" : "standard"}`;
 }
 
 /** The "New database" form: suggested name, version, edition, apps, demo data. */
@@ -57,7 +57,7 @@ export default function NewDatabaseDialog({
   /** The versions on this computer; the list falls back to the usual ones when empty. */
   versions?: string[];
   formFor: (version: string) => Promise<DatabaseForm>;
-  /** In a project: offer to install its client modules and Studio customizations. */
+  /** In a project: offer to install its custom modules and Studio customizations. */
   include?: IncludeChoices;
   onCancel: () => void;
   onCreate: (db: NewDatabase, included: Included) => void;
@@ -71,7 +71,7 @@ export default function NewDatabaseDialog({
   const [demoData, setDemoData] = useState(true);
   const [form, setForm] = useState<DatabaseForm | null>(null);
   const [enterprise, setEnterprise] = useState(false);
-  // The client's setup is the usual reason to make a database in a project.
+  // The project's setup is the usual reason to make a database in a project.
   const [included, setIncluded] = useState<Included>({
     clientModules: (include?.clientModules ?? 0) > 0,
     studio: include?.hasStudio ?? false,
@@ -166,7 +166,7 @@ export default function NewDatabaseDialog({
                   checked={included.clientModules}
                   onChange={(e) => choose({ ...included, clientModules: e.target.checked })}
                 />
-                Client modules <span className="dialog-hint">{include.clientModules}</span>
+                Custom modules <span className="dialog-hint">{include.clientModules}</span>
               </label>
             )}
             {include.hasStudio && (

@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { chatReducer, emptyChat, type ChatState } from "./chatState";
+import { chatReducer, emptyChat, lastTurnDrew, type ChatState } from "./chatState";
 import type { ChatEvent } from "../lib/types";
 
-const event = (state: ChatState, e: ChatEvent) => chatReducer(state, { type: "event", event: e });
+const event = (state: ChatState, e: ChatEvent) => chatReducer(state, { type: "event", event: e, at: 5_000 });
 const running: ChatState = {
   items: [{ role: "user", text: "hi" }],
   running: true,
-  usage: { inputTokens: 0, outputTokens: 0 },
 };
 
 describe("chatReducer", () => {
@@ -22,7 +21,6 @@ describe("chatReducer", () => {
     });
     expect(state).toEqual({
       running: false,
-      usage: { inputTokens: 0, outputTokens: 0 },
       items: [
         { role: "user", text: "hi" },
         { role: "tool", name: "Read", status: "error" },
@@ -33,7 +31,7 @@ describe("chatReducer", () => {
   });
 
   it("marks the chat as running when the user sends", () => {
-    expect(chatReducer(emptyChat, { type: "sent", text: "hi" })).toEqual(running);
+    expect(chatReducer(emptyChat, { type: "sent", text: "hi", at: 0 })).toMatchObject(running);
   });
 
   it("joins text deltas into one reply", () => {
@@ -49,7 +47,7 @@ describe("chatReducer", () => {
     let s = event(running, { kind: "tool_started", id: "a", name: "Read", input: {} });
     s = event(s, { kind: "tool_started", id: "b", name: "Grep", input: {} });
     s = event(s, { kind: "tool_finished", id: "a", is_error: false });
-    expect(s.items.slice(1)).toEqual([
+    expect(s.items.slice(1)).toMatchObject([
       { role: "tool", id: "a", name: "Read", status: "ok" },
       { role: "tool", id: "b", name: "Grep", status: "running" },
     ]);
@@ -57,11 +55,24 @@ describe("chatReducer", () => {
     expect(s.items.at(-1)).toEqual({ role: "assistant", text: "after" });
   });
 
-  it("accumulates token usage across turns", () => {
-    let s = event(running, { kind: "usage", input_tokens: 100, output_tokens: 20 });
-    expect(s.usage).toEqual({ inputTokens: 100, outputTokens: 20 });
-    s = event(s, { kind: "usage", input_tokens: 50, output_tokens: 10 });
-    expect(s.usage).toEqual({ inputTokens: 150, outputTokens: 30 });
+  it("knows how full the conversation is now, not all that was ever read", () => {
+    let s = event(running, { kind: "context_size", tokens: 40_000 });
+    s = event(s, { kind: "context_size", tokens: 52_000 });
+    s = event(s, { kind: "usage", input_tokens: 92_000, output_tokens: 10, context_window: 1_000_000 });
+    expect(s.context).toEqual({ tokens: 52_000, window: 1_000_000 });
+  });
+
+  it("marks where the conversation was shortened, and starts from its new size", () => {
+    const full = { ...running, context: { tokens: 90_000, window: 1_000_000 } };
+    const s = event(event(full, { kind: "compacted" }), { kind: "context_size", tokens: 3_000 });
+    expect(s.items.at(-1)).toEqual({ role: "summarized" });
+    expect(s.context).toEqual({ tokens: 3_000, window: 1_000_000 });
+  });
+
+  it("times an answer from the question to its end", () => {
+    const asked = chatReducer(emptyChat, { type: "sent", text: "hi", at: 1_000 });
+    expect(asked.startedAt).toBe(1_000);
+    expect(event(asked, { kind: "finished", is_error: false, message: null }).tookMs).toBe(4_000);
   });
 
   it("records plan limits and keeps them when a transcript loads", () => {
@@ -84,10 +95,9 @@ describe("chatReducer", () => {
     expect(s).toEqual(running);
   });
 
-  it("keeps the usage total when a new transcript loads", () => {
-    const withUsage = { ...running, usage: { inputTokens: 500, outputTokens: 80 } };
-    const loaded = chatReducer(withUsage, { type: "loaded", transcript: [] });
-    expect(loaded.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
+  it("takes over how full the conversation was when a session is opened", () => {
+    const context = { tokens: 500, window: null };
+    expect(chatReducer(running, { type: "loaded", transcript: [], context }).context).toEqual(context);
   });
 
   it("stops running on success", () => {
@@ -105,8 +115,13 @@ describe("chatReducer", () => {
     const s = chatReducer(running, { type: "sendFailed", message: "Claude Code is not installed." });
     expect(s).toEqual({
       running: false,
-      usage: { inputTokens: 0, outputTokens: 0 },
-      items: [...running.items, { role: "error", message: "Claude Code is not installed." }],
+      items: [
+        {
+          role: "error",
+          message: "Your message was not sent. Claude Code is not installed.",
+          unsent: true,
+        },
+      ],
     });
   });
 
@@ -114,5 +129,21 @@ describe("chatReducer", () => {
     const before = structuredClone(running);
     event(running, { kind: "text_delta", text: "x" });
     expect(running).toEqual(before);
+  });
+});
+
+describe("lastTurnDrew", () => {
+  const step = (name: string, status: "ok" | "error" = "ok") =>
+    ({ role: "tool", name: `mcp__specs__${name}`, status }) as const;
+  const asked = { role: "user", text: "Draw it" } as const;
+
+  it.each(["spec_build", "diagram_add_box", "diagram_set_text", "diagram_move", "diagram_delete"])(
+    "counts %s as drawing",
+    (name) => expect(lastTurnDrew([asked, step(name)])).toBe(true),
+  );
+
+  it("does not count looking, failed steps or an earlier turn", () => {
+    expect(lastTurnDrew([asked, step("diagram_summary"), step("diagram_add_box", "error")])).toBe(false);
+    expect(lastTurnDrew([asked, step("diagram_add_box"), { role: "user", text: "Thanks" }])).toBe(false);
   });
 });

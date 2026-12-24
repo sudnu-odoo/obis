@@ -79,20 +79,12 @@ export default function VersionsPage({ sourceDownloads }: { sourceDownloads: Odo
   const canEnterprise = !!github?.enterprise;
   const here = new Set(versions.downloaded.map((v) => v.version));
   const pending = Object.keys(downloads).filter((v) => !here.has(v));
-  const folder = versions.downloadsFolder;
 
   return (
     <>
       <h2>Odoo versions</h2>
       <p className="settings-lead">
         Downloaded when a session needs them and updated every week by themselves.
-        {folder && (
-          <>
-            {" "}
-            Downloads go to <code>{folder}/&lt;version&gt;/odoo</code> (Community) and{" "}
-            <code>/enterprise</code> (Enterprise).
-          </>
-        )}
       </p>
       {error && (
         <div role="alert" className="banner-error">
@@ -112,11 +104,10 @@ export default function VersionsPage({ sourceDownloads }: { sourceDownloads: Odo
               aria-busy={inProgress(v.version) || !!busy[v.version] || undefined}
             >
               <div className="settings-row-text">
-                <span>Odoo {v.version}</span>
+                <span title={whereText(v)}>Odoo {v.version}</span>
                 <small>
                   {busy[v.version] ?? `${edition(v)} · ${sizeText(v.sizeBytes)} · ${updatedText(v.updated)}`}
                 </small>
-                <small className="settings-path">{whereText(v)}</small>
                 {d && <small>{downloadText(d)}</small>}
               </div>
               {(inProgress(v.version) || busy[v.version]) && <span className="spinner" aria-hidden="true" />}
@@ -174,7 +165,6 @@ export default function VersionsPage({ sourceDownloads }: { sourceDownloads: Odo
                   aria-label={`Odoo ${version} download`}
                 />
               )}
-              {folder && <small className="settings-path">{`${folder}/${version}`}</small>}
             </div>
             {inProgress(version) && downloadPercent(downloads[version]) === null && (
               <span className="spinner" aria-hidden="true" />

@@ -9,14 +9,17 @@ import pytest
 from mcp import Client
 from mcp.types import CallToolResult
 
+from obis.core.assistant import SYSTEM_PROMPT
+from obis.core.guides import GUIDES
 from obis.mcp.server import SCENE_FILE, DiagramServer, mcp_server
+from obis.runtime.runtime import Runtime
 
 EMPTY = (
     '{"type":"excalidraw","version":2,"source":"x","elements":[],'
     '"appState":{"viewBackgroundColor":"#ffffff"},"files":{}}'
 )
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "specs_mcp_tools.json"
-SKILL = Path(__file__).parents[2] / "src" / "obis" / "core" / "spec_skill.md"
+INSTRUCTIONS = SYSTEM_PROMPT + "".join(text for _, text in GUIDES)
 
 
 def png(width: int, height: int) -> bytes:
@@ -56,7 +59,7 @@ def element(session: Path, element_id: str) -> dict[str, Any]:
     return next(e for e in scene(session)["elements"] if e["id"] == element_id)
 
 
-async def test_offers_the_diagram_tools_exactly_as_the_rust_app_did(session: Path) -> None:
+async def test_offers_exactly_the_recorded_tools(session: Path) -> None:
     async with connect(session) as client:
         expected = json.loads(FIXTURE.read_text())
         listed = await client.list_tools()
@@ -192,6 +195,22 @@ async def test_the_graph_needs_the_runtime(session: Path) -> None:
         assert "runtime" in text(result)
 
 
+async def test_a_version_that_is_not_here_names_those_that_are(
+    session: Path, tmp_path: Path
+) -> None:
+    runtime = Runtime(tmp_path / "runtime")
+    source = runtime.source_dir("19.0")
+    (source / "odoo").mkdir(parents=True)
+    (source / "odoo-bin").write_text("")
+    (source / "odoo" / "release.py").write_text("")
+    async with Client(mcp_server(DiagramServer(session, runtime))) as client:
+        args = {"from_version": "16.0", "to_version": "19.0", "module": "sale"}
+        result = await call(client, "odoo_compare", args)
+        assert result.is_error
+        assert "Odoo 16.0 is not on this computer" in text(result)
+        assert "19.0" in text(result)
+
+
 async def test_box_answers_tell_the_real_size(session: Path) -> None:
     async with connect(session) as client:
         answer = text(
@@ -259,11 +278,11 @@ async def test_every_tool_the_spec_skill_names_exists(session: Path) -> None:
         offered = {t.name for t in (await client.list_tools()).tools}
         named = {
             w
-            for w in re.split(r"[^A-Za-z0-9_]", SKILL.read_text())
+            for w in re.split(r"[^A-Za-z0-9_]", INSTRUCTIONS)
             if w.startswith(("diagram_", "odoo_", "spec_build"))
         }
-        assert len(named) >= 5, f"the skill should name the tools: {named}"
-        assert named <= offered, f"the skill names unknown tools {named - offered}"
+        assert len(named) >= 5, f"the instructions should name the tools: {named}"
+        assert named <= offered, f"the instructions name unknown tools {named - offered}"
 
 
 async def test_text_can_be_placed_on_a_screenshot_in_its_own_pixels(session: Path) -> None:

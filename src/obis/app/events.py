@@ -20,7 +20,7 @@ class EventBus:
         self._loop = loop
 
     def emit(self, event: str, payload: Any = None) -> None:
-        if self._loop is None:
+        if self._loop is None or self._loop.is_closed():
             return
         message = {"event": event, "payload": to_json(payload)}
         self._loop.call_soon_threadsafe(self._deliver, message)

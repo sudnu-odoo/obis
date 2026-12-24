@@ -54,7 +54,7 @@ export default function DownloadVersionForm({
           <div className="settings-row">
             <div className="settings-row-text">
               <span>Odoo version</span>
-              <small>Choose the version your client uses.</small>
+              <small>Choose the version you need.</small>
             </div>
             <VersionPicker versions={available} value={version} onChange={setSelected} />
           </div>

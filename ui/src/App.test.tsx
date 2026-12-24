@@ -21,6 +21,8 @@ vi.mock("./lib/api", () => ({
     createSession: vi.fn(),
     renameSession: vi.fn(),
     deleteSession: vi.fn(),
+    restoreSession: vi.fn(),
+    sessionResults: vi.fn(async () => ({ drawings: [], files: [] })),
     deleteProject: vi.fn(),
     moveSession: vi.fn(),
     pinSession: vi.fn(),
@@ -69,6 +71,7 @@ vi.mock("./lib/api", () => ({
     setSessionHosting: vi.fn(),
     setSessionVersion: vi.fn(),
     createDatabase: vi.fn(),
+    deleteDatabase: vi.fn(),
   },
 }));
 // Settings panel has its own test; here we only check it opens.
@@ -90,10 +93,23 @@ vi.mock("react-resizable-panels", () => ({
 }));
 // The real canvas needs a browser; its own behaviour is covered elsewhere.
 vi.mock("./components/ExcalidrawPanel", () => ({
-  default: ({ name, actions }: { name: string; actions?: React.ReactNode }) => (
+  default: ({
+    name,
+    leading,
+    menu = [],
+  }: {
+    name: string;
+    leading?: React.ReactNode;
+    menu?: { text: string; run: () => void }[];
+  }) => (
     <div>
+      {leading}
       <div data-testid="diagram">{name}</div>
-      {actions}
+      {menu.map((m) => (
+        <button key={m.text} onClick={m.run}>
+          {m.text}
+        </button>
+      ))}
     </div>
   ),
 }));
@@ -119,7 +135,7 @@ const meta = (id: string, title: string) => ({
   hosting: null,
   version: null,
   updated_at: 0,
-  started: false,
+  started: true,
 });
 let projects: ProjectInfo[];
 // Like the real event bus: every subscriber (the app and the diagram) gets each event.
@@ -130,6 +146,8 @@ const emitEvent = (sessionId: string, event: ChatEvent) => act(() => emit({ sess
 
 beforeEach(() => {
   localStorage.clear();
+  // Its sessions are in view, as someone working in the project has them.
+  localStorage.setItem("sidebar.openClients", JSON.stringify(["Acme"]));
   vi.clearAllMocks();
   projects = [{ name: "Acme", sessions: [meta("s1", "Delivery window"), meta("s2", "New spec")] }];
   mocked.listProjects.mockImplementation(async () => projects);
@@ -207,7 +225,7 @@ const message = () => screen.getByRole("textbox", { name: "Message" });
 /** The spec panel starts hidden: open it like a person would. */
 async function showSpec() {
   await userEvent.click(await screen.findByRole("button", { name: /^Artifacts/ }));
-  await userEvent.click(await screen.findByRole("button", { name: /Spec drawing/ }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Drawing/ }));
 }
 
 /** Pick an action from a row's ⋯ menu. */
@@ -226,7 +244,7 @@ describe("App", () => {
     expect(panel).toHaveAttribute("aria-pressed", "true");
     const list = await screen.findByRole("region", { name: "This session" });
     expect(screen.queryByTestId("diagram")).not.toBeInTheDocument();
-    await userEvent.click(within(list).getByRole("button", { name: /Spec drawing/ }));
+    await userEvent.click(within(list).getByRole("button", { name: /^Drawing/ }));
     expect(screen.getByTestId("diagram")).toBeInTheDocument();
     await userEvent.keyboard("{Control>}b{/Control}");
     expect(screen.queryByTestId("diagram")).not.toBeInTheDocument();
@@ -413,18 +431,127 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
   });
 
-  it("creates a session and opens it", async () => {
-    mocked.createSession.mockImplementation(async () => {
-      projects = [{ name: "Acme", sessions: [meta("s3", "New spec"), ...projects[0].sessions] }];
-      return meta("s3", "New spec");
+  /** Creating a session adds it to the project, as the backend does. */
+  const createsSession = (id: string) =>
+    mocked.createSession.mockImplementation(async (project, title) => {
+      projects = [
+        ...projects.filter((p) => p.name !== project),
+        {
+          name: project,
+          sessions: [meta(id, title), ...(projects.find((p) => p.name === project)?.sessions ?? [])],
+        },
+      ];
+      return meta(id, title);
     });
+
+  it("makes a new session for a project only with its first message", async () => {
+    createsSession("s3");
     render(<App />);
     await screen.findByRole("button", { name: "Acme" });
     await rowAction("Acme", "New session");
-    expect(mocked.createSession).toHaveBeenCalledWith("Acme", "New spec");
-    await waitFor(() =>
-      expect(mocked.loadSession).toHaveBeenCalledWith({ project: "Acme", sessionId: "s3" }),
+    expect(await screen.findByRole("button", { name: "Project: Acme" })).toBeInTheDocument();
+    expect(mocked.createSession).not.toHaveBeenCalled();
+    await userEvent.type(message(), "Compare 18 and 19{Enter}");
+    expect(mocked.createSession).toHaveBeenCalledWith("Acme", "Compare 18 and 19");
+    expect(mocked.sendMessage).toHaveBeenCalledWith(
+      { project: "Acme", sessionId: "s3" },
+      "Compare 18 and 19",
+      "sonnet",
+      null,
     );
+    expect(await screen.findByRole("heading", { name: "Acme / Compare 18 and 19" })).toBeInTheDocument();
+  });
+
+  it("keeps what was typed when a new session cannot be made", async () => {
+    mocked.createSession.mockRejectedValue("The disk is full.");
+    render(<App />);
+    await screen.findByRole("button", { name: "Acme" });
+    await userEvent.type(message(), "Compare 18 and 19{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full.");
+    expect(message()).toHaveValue("Compare 18 and 19");
+  });
+
+  it("does not pass for an empty workspace when the sessions cannot be listed", async () => {
+    mocked.listProjects.mockRejectedValueOnce("Obis stopped responding.");
+    render(<App />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your sessions could not be listed. Obis stopped responding.",
+    );
+    expect(screen.queryByText(/Add a project to keep/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Delivery window" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("starts a message from one of the suggestions", async () => {
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: /Draw a process/ }));
+    expect(message()).toHaveValue("/process-map Draw how ");
+  });
+
+  it("keeps each session's unsent text to itself", async () => {
+    await openSession("Delivery window");
+    await screen.findByText("Earlier question");
+    await userEvent.type(message(), "only for delivery");
+    await userEvent.click(screen.getByRole("button", { name: "New spec" }));
+    await waitFor(() => expect(message()).toHaveValue(""));
+    await userEvent.click(screen.getByRole("button", { name: "Delivery window" }));
+    await waitFor(() => expect(message()).toHaveValue("only for delivery"));
+  });
+
+  it("gives the text back when a message could not be sent", async () => {
+    mocked.sendMessage.mockRejectedValueOnce("Obis is not reachable.");
+    await openSession("Delivery window");
+    await screen.findByText("Earlier question");
+    await userEvent.type(message(), "Add a field{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your message was not sent.");
+    expect(message()).toHaveValue("Add a field");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(mocked.sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the last question again after a failed answer", async () => {
+    await openSession("Delivery window");
+    await screen.findByText("Earlier question");
+    emitEvent("s1", { kind: "finished", is_error: true, message: "The assistant stopped." });
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(mocked.sendMessage).toHaveBeenCalledWith(
+      { project: "Acme", sessionId: "s1" },
+      "Earlier question",
+      "sonnet",
+      null,
+    );
+  });
+
+  it("opens a session again after it could not be read", async () => {
+    mocked.loadSession.mockRejectedValueOnce("The file is damaged.");
+    await openSession("Delivery window");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The file is damaged.");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Earlier question")).toBeInTheDocument();
+  });
+
+  it("opens the drawing by itself when the answer drew it", async () => {
+    await openSession("Delivery window");
+    await screen.findByText("Earlier question");
+    await userEvent.type(message(), "Draw it{Enter}");
+    emitEvent("s1", { kind: "tool_started", id: "t", name: "mcp__specs__spec_build" } as ChatEvent);
+    emitEvent("s1", { kind: "tool_finished", id: "t", is_error: false });
+    emitEvent("s1", { kind: "finished", is_error: false, message: null });
+    expect(await screen.findByTestId("diagram")).toBeInTheDocument();
+  });
+
+  it("keeps the session's database when deleting it fails", async () => {
+    mocked.listProjects.mockImplementation(async () => [
+      { name: "Acme", sessions: [{ ...meta("s1", "Delivery window"), database: "specs_db_sales" }] },
+    ]);
+    mocked.deleteDatabase.mockRejectedValue("The database is in use.");
+    await openSession("Delivery window");
+    await userEvent.click(await screen.findByRole("button", { name: /^Odoo: Sales demo/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /Delete database/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The database is in use.");
+    expect(mocked.setSessionDatabase).not.toHaveBeenCalled();
   });
 
   it("renames the open session and its diagram", async () => {
@@ -453,7 +580,12 @@ describe("App", () => {
     await rowAction("Delivery window", "Delete");
     await waitFor(() => expect(screen.queryByText("Earlier question")).not.toBeInTheDocument());
     expect(mocked.deleteSession).toHaveBeenCalledWith({ project: "Acme", sessionId: "s1" });
-    expect(message()).toBeDisabled();
+    // Back on the start screen, with a way to change one's mind.
+    expect(screen.getByRole("heading", { name: "What do you need?" })).toBeInTheDocument();
+    projects = [{ name: "Acme", sessions: [meta("s1", "Delivery window"), meta("s2", "New spec")] }];
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(mocked.restoreSession).toHaveBeenCalledWith({ project: "Acme", sessionId: "s1" });
+    expect(await screen.findByText("Earlier question")).toBeInTheDocument();
   });
 
   it("closes the open session when its project is deleted", async () => {
@@ -463,6 +595,7 @@ describe("App", () => {
     await openSession("Delivery window");
     await screen.findByText("Earlier question");
     await rowAction("Acme", "Delete project");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("Earlier question")).not.toBeInTheDocument());
     expect(mocked.deleteProject).toHaveBeenCalledWith("Acme");
   });
@@ -470,7 +603,7 @@ describe("App", () => {
   it("moves the diagram to its own window and back", async () => {
     await openSession("Delivery window");
     await showSpec();
-    await userEvent.click(await screen.findByRole("button", { name: "Open in new window" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open in its own window" }));
     expect(mocked.openDiagramWindow).toHaveBeenCalledWith(
       { project: "Acme", sessionId: "s1" },
       "Delivery window",
@@ -478,7 +611,7 @@ describe("App", () => {
     expect(screen.queryByTestId("diagram")).not.toBeInTheDocument();
     expect(message()).toBeEnabled();
 
-    await userEvent.click(screen.getByRole("button", { name: "Bring diagram back" }));
+    await userEvent.click(screen.getByRole("button", { name: "Bring it back here" }));
     expect(mocked.dockDiagramWindow).toHaveBeenCalled();
     act(() => docked());
     expect(await screen.findByTestId("diagram")).toHaveTextContent("Delivery window");
@@ -487,7 +620,7 @@ describe("App", () => {
   it("shows the diagram again when its window is closed directly", async () => {
     await openSession("Delivery window");
     await showSpec();
-    await userEvent.click(await screen.findByRole("button", { name: "Open in new window" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open in its own window" }));
     act(() => docked());
     expect(await screen.findByTestId("diagram")).toBeInTheDocument();
   });
@@ -495,7 +628,7 @@ describe("App", () => {
   it("keeps the separate diagram window on the selected session", async () => {
     await openSession("Delivery window");
     await showSpec();
-    await userEvent.click(await screen.findByRole("button", { name: "Open in new window" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open in its own window" }));
     await userEvent.click(screen.getByRole("button", { name: "New spec" }));
     await waitFor(() =>
       expect(mocked.openDiagramWindow).toHaveBeenLastCalledWith(
@@ -545,14 +678,14 @@ describe("App", () => {
 
   it("each session shows and changes the database its screenshots use", async () => {
     await openSession("Delivery window");
-    const chip = await screen.findByRole("button", { name: "Database: No database" });
+    const chip = await screen.findByRole("button", { name: "Odoo: No database" });
     await userEvent.click(chip);
     await userEvent.click(screen.getByRole("menuitemradio", { name: "Sales demo" }));
     expect(mocked.setSessionDatabase).toHaveBeenCalledWith(
       { project: "Acme", sessionId: "s1" },
       "specs_db_sales",
     );
-    expect(await screen.findByRole("button", { name: /^Database: Sales demo · / })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Odoo: Sales demo · / })).toBeInTheDocument();
   });
 
   it("a fresh computer opens the setup, which installs the tools and uses the Odoo it finds", async () => {
@@ -611,7 +744,7 @@ describe("App", () => {
       running: false,
     });
     await openSession("Delivery window");
-    await userEvent.click(await screen.findByRole("button", { name: "Database: No database" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Odoo: No database" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "New database…" }));
     const dialog = await screen.findByRole("dialog", { name: "New database" });
     await within(dialog).findByDisplayValue("db-19-4");
@@ -628,7 +761,7 @@ describe("App", () => {
     let finish: (db: unknown) => void = () => {};
     mocked.createDatabase.mockImplementation(() => new Promise((resolve) => (finish = resolve)) as never);
     await openSession("Delivery window");
-    await userEvent.click(await screen.findByRole("button", { name: "Database: No database" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Odoo: No database" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "New database…" }));
     const dialog = await screen.findByRole("dialog", { name: "New database" });
     await within(dialog).findByDisplayValue("db-19-4");
@@ -743,16 +876,15 @@ describe("App", () => {
     expect(localStorage.getItem("textSize")).toBe("1");
   });
 
-  it("Ctrl+N starts a session without a project", async () => {
-    mocked.createSession.mockImplementation(async () => {
-      projects = [{ name: "", sessions: [meta("s9", "New spec")] }, ...projects];
-      return meta("s9", "New spec");
-    });
-    render(<App />);
-    await screen.findByRole("button", { name: "Delivery window" });
+  it("Ctrl+N shows the start screen, for no project", async () => {
+    createsSession("s9");
+    await openSession("Delivery window");
+    await screen.findByText("Earlier question");
     await userEvent.keyboard("{Control>}n{/Control}");
-    await waitFor(() => expect(mocked.createSession).toHaveBeenCalledWith("", "New spec"));
-    expect(mocked.loadSession).toHaveBeenCalledWith({ project: "", sessionId: "s9" });
+    expect(await screen.findByRole("heading", { name: "What do you need?" })).toBeInTheDocument();
+    expect(mocked.createSession).not.toHaveBeenCalled();
+    await userEvent.type(message(), "How do I?{Enter}");
+    expect(mocked.createSession).toHaveBeenCalledWith("", "How do I?");
   });
 
   it("creates a project from the sidebar", async () => {
@@ -767,9 +899,23 @@ describe("App", () => {
     expect(screen.getByRole("textbox", { name: "New session" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Umbrella" })).toHaveAttribute("aria-current", "page");
     const projectRows = screen
-      .getByRole("navigation", { name: "Projects" })
+      .getByRole("navigation", { name: "Sessions" })
       .querySelectorAll(".tree-project");
     expect(projectRows[0]).toHaveAttribute("data-project", "Umbrella");
+  });
+
+  it("a project added from the start screen is the one the message is for", async () => {
+    mocked.createProject.mockImplementation(async (name) => {
+      projects = [...projects, { name, sessions: [] }];
+    });
+    render(<App />);
+    await screen.findByRole("button", { name: "Acme" });
+    await userEvent.type(message(), "How do I ");
+    await userEvent.click(screen.getByRole("button", { name: "Project: No project" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "New project…" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Project name" }), "Umbrella{Enter}");
+    expect(await screen.findByRole("button", { name: "Project: Umbrella" })).toBeInTheDocument();
+    expect(message()).toHaveValue("How do I ");
   });
 
   it("keeps project and session positions when they are opened", async () => {
@@ -777,7 +923,7 @@ describe("App", () => {
     render(<App />);
     await screen.findByRole("button", { name: "Delivery window" });
     const projectNames = () =>
-      [...screen.getByRole("navigation", { name: "Projects" }).querySelectorAll(".tree-project")].map((row) =>
+      [...screen.getByRole("navigation", { name: "Sessions" }).querySelectorAll(".tree-project")].map((row) =>
         row.getAttribute("data-project"),
       );
     const sessionNames = () =>

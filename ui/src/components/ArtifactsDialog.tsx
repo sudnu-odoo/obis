@@ -23,10 +23,7 @@ export default function ArtifactsDialog({ drawings, loadScene, onOpen, onClose }
       tools={drawings.length > 0 && <ViewToggle layout={layout} onChange={setLayout} />}
     >
       {drawings.length === 0 ? (
-        <SheetEmpty
-          title="No artifacts"
-          hint="Drawings and files the AI makes in this project's sessions appear here."
-        />
+        <SheetEmpty title="No artifacts yet" hint="Drawings made in this project's sessions appear here." />
       ) : layout === "list" ? (
         <ul className="artifact-list layout-swap-list" aria-label="Artifacts">
           {drawings.map((d) => (
@@ -34,7 +31,7 @@ export default function ArtifactsDialog({ drawings, loadScene, onOpen, onClose }
               <button type="button" className="artifact-row" onClick={() => onOpen(d)}>
                 <Icon name="shapes" />
                 <span className="artifact-row-title">{d.title}</span>
-                <span className="context-hint">Drawing · {d.elements} elements</span>
+                <span className="context-hint">Drawing</span>
                 <span className="context-hint artifact-row-date">{date(d.updatedAt)}</span>
               </button>
             </li>
@@ -46,9 +43,7 @@ export default function ArtifactsDialog({ drawings, loadScene, onOpen, onClose }
             <button key={d.sessionId} type="button" className="drawing-card" onClick={() => onOpen(d)}>
               <DrawingThumb title={d.title} load={() => loadScene(d.sessionId)} />
               <span className="drawing-title">{d.title}</span>
-              <span className="context-hint">
-                Drawing · {d.elements} elements · {date(d.updatedAt)}
-              </span>
+              <span className="context-hint">Drawing · {date(d.updatedAt)}</span>
             </button>
           ))}
         </div>

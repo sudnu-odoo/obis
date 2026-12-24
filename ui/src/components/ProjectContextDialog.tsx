@@ -19,12 +19,12 @@ export interface ProjectContextActions {
   launchFile?: (project: string, name: string) => Promise<void>;
   /** A thumbnail (data URL) for pictures and PDFs; null otherwise. */
   filePreview?: (project: string, name: string) => Promise<string | null>;
-  /** The client's Studio export; replaces the previous one. */
+  /** The project's Studio export; replaces the previous one. */
   importStudio: (project: string, path: string) => Promise<ContextModule[]>;
   /** Modules in a zip (Odoo Online), copied. */
   importModules: (project: string, path: string) => Promise<ContextModule[]>;
   removeModule: (project: string, name: string) => Promise<void>;
-  /** A folder of the client's modules (Odoo.sh), linked where it is. */
+  /** A folder of the custom modules (Odoo.sh), linked where it is. */
   addModuleFolder: (project: string, path: string) => Promise<ModuleFolder>;
   removeModuleFolder: (project: string, path: string) => Promise<void>;
   leaveOutModule: (project: string, path: string, module: string) => Promise<void>;
@@ -135,7 +135,7 @@ export default function ProjectContextDialog({
   }
 
   const addFile = async () => {
-    const path = await actions.pickFile("Add a file to the project", FILE_KINDS);
+    const path = await actions.pickFile("Add a file for this project", FILE_KINDS);
     if (path) await run("files", async () => void (await actions.addFile(project, path)));
   };
   const importStudio = async () => {
@@ -143,7 +143,7 @@ export default function ProjectContextDialog({
     if (path) await changeModules("studio", async () => void (await actions.importStudio(project, path)));
   };
   const addFolder = async () => {
-    const path = await actions.pickFolder("Folder of the client's modules");
+    const path = await actions.pickFolder("Folder of the custom modules");
     if (path) await changeModules("modules", async () => void (await actions.addModuleFolder(project, path)));
   };
 
@@ -288,7 +288,7 @@ export default function ProjectContextDialog({
     instructions: () =>
       popup({
         title: "Set project instructions",
-        lead: "What every session of this project should know about the client: their business, how they work, the words they use.",
+        lead: "What every session of this project should know: the business, how they work, the words they use.",
         body: (
           <textarea
             className="sheet-text"
@@ -327,7 +327,7 @@ export default function ProjectContextDialog({
           <ul className="sheet-list" aria-label="Memory">
             {memory.length === 0 && (
               <li>
-                <SheetEmpty title="No memory" hint="The assistant adds what it learns about the client." />
+                <SheetEmpty title="No memory" hint="The assistant adds what it learns about the project." />
               </li>
             )}
             {memory.map((line) => {
@@ -414,10 +414,7 @@ export default function ProjectContextDialog({
         body: (
           <>
             {studio.length === 0 && (
-              <SheetEmpty
-                title="No Studio export"
-                hint="Import the client's Odoo Studio export for this project."
-              />
+              <SheetEmpty title="No Studio export" hint="Import the Odoo Studio export." />
             )}
             <ul className="sheet-list">
               {studio.map((m) =>
@@ -442,7 +439,7 @@ export default function ProjectContextDialog({
             {moduleCount === 0 && folders.length === 0 && (
               <SheetEmpty
                 title="No custom modules"
-                hint="Add a local folder containing the client's Odoo modules."
+                hint="Add a local folder containing the project's Odoo modules."
               />
             )}
             {folders.map((f) => (

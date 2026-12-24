@@ -215,7 +215,7 @@ describe("SetupScreen", () => {
   it("ends with one button into the app", async () => {
     const { onDone } = setup({}, undefined, true);
     expect(screen.getByText("Everything is ready.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Start writing specs" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start using Obis" }));
     expect(onDone).toHaveBeenCalled();
   });
 

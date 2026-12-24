@@ -6,6 +6,7 @@ import secrets
 import socket
 import sys
 import threading
+import time
 
 import uvicorn
 
@@ -56,6 +57,7 @@ def main() -> None:
     ctx = build_context(bus, desktop)
     ctx.setup.start_upkeep()
     _give_shared_databases_one_project(ctx.workspace)
+    ctx.workspace.purge_deleted()
     server = uvicorn.Server(
         uvicorn.Config(
             create_server(ctx, bus, paths.ui_dir(), token),
@@ -68,10 +70,21 @@ def main() -> None:
         if args.server_only:
             server.run()
             return
-        threading.Thread(target=server.run, daemon=True).start()
+        _serve_in_background(server)
         desktop.run(on_closed=lambda: setattr(server, "should_exit", True))
     finally:
         ctx.runtime.stop_all()
+
+
+def _serve_in_background(server: uvicorn.Server) -> None:
+    """Start serving and return once pages can be loaded: a window opened earlier would
+    show the web view's own error page for good."""
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        if not thread.is_alive():
+            raise RuntimeError("The app's server did not start.")
+        time.sleep(0.02)
 
 
 def _give_shared_databases_one_project(workspace: Workspace) -> None:

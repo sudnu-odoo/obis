@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConfirmDialog from "./components/ConfirmDialog";
-import type { Attachment } from "./lib/bindings/Attachment";
+import type { Draft } from "./chat/drafts";
+import { lastQuestion, lastTurnDrew } from "./chat/chatState";
+import { COMPACT } from "./components/WorkingStatus";
 import { useAppTheme } from "./lib/canvasTheme";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { useDatabases } from "./app/useDatabases";
@@ -21,7 +23,13 @@ import { Icon } from "./components/Icon";
 
 const sameSession = (a: SessionRef | null, b: SessionRef | null) =>
   !!a && !!b && a.project === b.project && a.sessionId === b.sessionId;
-import DatabaseMenu from "./components/DatabaseMenu";
+import ProjectMenu from "./components/ProjectMenu";
+import OdooMenu from "./components/OdooMenu";
+import Starters from "./components/Starters";
+import UndoToast from "./components/UndoToast";
+import { useConnection } from "./app/useConnection";
+import { useWideWindow } from "./app/useWideWindow";
+import { saveAnswer } from "./lib/saveAnswer";
 import DatabasesPage from "./components/DatabasesPage";
 import ChatPanel from "./components/ChatPanel";
 import SessionDiagram from "./components/SessionDiagram";
@@ -83,18 +91,11 @@ import { useShortcut } from "./app/useShortcut";
 import { getTextSize, setTextSize, stepTextSize, useAppTextSize } from "./lib/textSize";
 
 /**
- * The databases a chat may pick: its project's own (a database belongs to one
- * project), or, outside projects, those of no project in the chat's version
- * (only they can serve its screenshots).
+ * The databases a chat may pick, in any Odoo version: its project's own (a database
+ * belongs to one project), or, outside projects, those of no project.
  */
-function chatDatabases(
-  all: DatabaseInfo[],
-  owners: Record<string, string>,
-  project: string,
-  version: string | null,
-): DatabaseInfo[] {
-  if (project) return all.filter((d) => owners[d.name] === project);
-  return all.filter((d) => !owners[d.name] && (!version || d.version === version));
+function chatDatabases(all: DatabaseInfo[], owners: Record<string, string>, project: string): DatabaseInfo[] {
+  return all.filter((d) => (owners[d.name] ?? "") === project);
 }
 
 const SKILLS: SkillActions = {
@@ -109,10 +110,15 @@ const SKILLS: SkillActions = {
 };
 
 const ARTIFACTS: ArtifactSource = {
-  overview: api.projectOverview,
+  overview: (project, sessionId) => (project ? api.projectOverview(project) : api.sessionResults(sessionId)),
   openFile: api.openProjectFile,
   launchFile: api.launchProjectFile,
 };
+
+function deletedWith(project: string, sessions: number): string {
+  const count = sessions === 1 ? "its session" : `its ${sessions} sessions`;
+  return `${project} is deleted with ${sessions ? `${count}, ` : ""}its drawings, files and databases. This cannot be undone.`;
+}
 
 export default function App() {
   useAppTheme();
@@ -126,12 +132,18 @@ export default function App() {
   const shownSession = app.selected?.sessionId;
   const backToList = spec.back;
   useEffect(() => backToList(), [shownSession, backToList]);
-  const [dialog, setDialog] = useState<"search" | "project" | null>(null);
+  const [dialog, setDialog] = useState<"search" | "project" | "startIn" | null>(null);
   const [contextProject, setContextProject] = useState<string | null>(null);
   useShortcut("k", () => setDialog("search"));
-  useShortcut("n", () => {
+  const startNew = (project = "") => {
     setView("session");
-    app.newSession();
+    app.newSession(project);
+  };
+  useShortcut("n", () => startNew());
+  const wide = useWideWindow();
+  const connected = useConnection(() => {
+    void app.refresh();
+    if (app.selected) void app.open(app.selected);
   });
   const dbs = useDatabases();
   const versions = useOdooVersions();
@@ -139,6 +151,7 @@ export default function App() {
   const localVersions = newestFirst(versions.downloaded.map((v) => v.version));
   const startVersion = preferredVersion(localVersions) ?? "19.0";
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [deletingProject, setDeletingProject] = useState<string | null>(null);
   const [deletingSessionDb, setDeletingSessionDb] = useState<DatabaseInfo | null>(null);
   const [view, setView] = useState<"session" | "databases" | "skills" | "project">("session");
   // Skills for the chat's "/" menu; read again after the Skills page is left.
@@ -162,20 +175,25 @@ export default function App() {
   // "New database…" from a session's chip: the form, then the session it is for.
   const [newDatabaseFor, setNewDatabaseFor] = useState<SessionRef | null>(null);
   const [creatingFor, setCreatingFor] = useState<SessionRef | null>(null);
+  const projects = app.projects.map((p) => p.name).filter(Boolean);
+  // The project picked before may be renamed or deleted since.
+  const startIn = projects.includes(app.startProject) ? app.startProject : "";
   // A database being made for a session: a message sent there waits for it, so the
   // assistant does not pick or make another one meanwhile.
   const creations = useRef(new Map<string, Promise<void>>());
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
-  const send = async (text: string, attachments?: Attachment[]) => {
+  const send = async (message: Draft) => {
     const id = app.selected?.sessionId;
-    const pending = id ? creations.current.get(id) : undefined;
+    if (!id) return app.startSession(startIn, message);
+    const pending = creations.current.get(id);
     if (pending) {
-      setWaitingFor(id!);
+      setWaitingFor(id);
       await pending.catch(() => {});
       setWaitingFor(null);
     }
-    await app.send(text, attachments);
+    await app.send(message);
   };
+  const say = (text: string) => send({ text, attachments: [] });
 
   // Which database each session uses, from the session list (refreshed after each
   // answer, when the assistant may have picked one).
@@ -191,7 +209,6 @@ export default function App() {
   const openSession = sessions.find(
     (s) => s.project === app.selected?.project && s.id === app.selected?.sessionId,
   );
-  const sessionVersion = openSession?.version ?? null;
   const projectActions = useMemo(
     () => ({ ...contextActions, renameProject: app.renameProject }),
     [app.renameProject],
@@ -204,13 +221,13 @@ export default function App() {
     if (await databaseQuestion.create(version)) {
       await refreshApp();
       reloadDatabases();
-      await send(`The Odoo ${version} database is ready. Continue.`);
+      await say(`The Odoo ${version} database is ready. Continue.`);
     }
   };
   const chatProject = app.selected?.project ?? "";
   const pickable = useMemo(
-    () => chatDatabases(dbs.databases, dbs.owners, chatProject, sessionVersion),
-    [dbs.databases, dbs.owners, chatProject, sessionVersion],
+    () => chatDatabases(dbs.databases, dbs.owners, chatProject),
+    [dbs.databases, dbs.owners, chatProject],
   );
   const sessionDatabase = openSession?.database ?? null;
   const reloadDatabases = dbs.reload;
@@ -233,12 +250,40 @@ export default function App() {
       }
     : null;
 
+  // A drawing made while its session is open shows by itself, when there is room beside
+  // the chat; its card in the chat opens it otherwise.
+  const { show } = spec;
+  const answering = useRef<string | null>(null);
+  useEffect(() => {
+    const id = app.selected?.sessionId ?? null;
+    if (app.chat.running) {
+      answering.current = id;
+      return;
+    }
+    const finished = answering.current === id && id !== null;
+    answering.current = null;
+    if (finished && wide && !app.diagramDetached && lastTurnDrew(app.chat.items))
+      show({ kind: "drawing", sessionId: id, title: app.session?.meta.title ?? "" });
+  }, [app.chat.running, app.chat.items, app.selected, app.session, app.diagramDetached, wide, show]);
+
+  const question = lastQuestion(app.chat.items);
+  // Shortening is Claude's own command, on a conversation that already exists.
+  const canCompact = !!app.selected && !!openSession?.started && openSession.provider === "claude";
+  const problem = app.error ?? (view === "session" ? dbs.error : null);
   const chat = (
     <ChatPanel
+      key={app.selected?.sessionId ?? "start"}
       items={app.chat.items}
       running={app.chat.running}
-      hasSession={!!app.session}
-      onSend={send}
+      draft={app.draft}
+      onDraftChange={app.setDraft}
+      onSend={(message) => void send(message)}
+      onAskAgain={question ? () => void say(question) : undefined}
+      onSaveAnswer={(html) => saveAnswer(app.session?.meta.title ?? "Answer", html)}
+      loading={!!app.selected && !app.session && !app.loadError}
+      loadError={app.loadError}
+      onReload={() => app.selected && void app.open(app.selected)}
+      welcome={(begin) => <Starters versions={localVersions} onBegin={begin} />}
       notice={
         waitingFor && waitingFor === app.selected?.sessionId
           ? "Your message will be sent as soon as the new database is ready."
@@ -262,16 +307,10 @@ export default function App() {
       effort={app.effort}
       onEffortChange={app.setEffort}
       onLogin={app.login}
-      usage={app.chat.usage}
-      plan={app.chat.plan}
-      // Claude's limits mean nothing for Antigravity, which publishes no usage.
-      showUsage={
-        (app.sessionProvider ?? app.models.find((m) => m.id === app.selectedModel)?.provider) !==
-        "Antigravity"
-      }
-      access={openSession?.access ?? "auto"}
-      onAccessChange={(access) => void app.setSessionAccess(access)}
-      onCompact={() => void send("/compact")}
+      startedAt={app.chat.startedAt}
+      tookMs={app.chat.tookMs}
+      context={app.chat.context}
+      onCompact={canCompact ? () => void say(COMPACT) : undefined}
       versions={localVersions}
       skills={chatSkills}
       question={
@@ -286,8 +325,17 @@ export default function App() {
         ) : undefined
       }
       composerExtras={
-        <>
-          <DatabaseMenu
+        !app.selected ? (
+          <ProjectMenu
+            projects={projects}
+            selected={startIn}
+            onChange={app.setStartProject}
+            onCreate={() => setDialog("startIn")}
+          />
+        ) : (
+          <OdooMenu
+            access={openSession?.access ?? "auto"}
+            onAccessChange={(access) => void app.setSessionAccess(access)}
             databases={pickable}
             selected={sessionDatabase}
             disabled={app.chat.running}
@@ -310,7 +358,7 @@ export default function App() {
             }}
             usedElsewhere={sessionDatabase ? Math.max(0, (usage[sessionDatabase] ?? 0) - 1) : 0}
           />
-        </>
+        )
       }
     />
   );
@@ -319,7 +367,7 @@ export default function App() {
   const artifactPane = (ref: SessionRef, title: string) => {
     const item = spec.item;
     const backButton = (
-      <button type="button" className="btn artifact-back" onClick={spec.back}>
+      <button type="button" className="btn btn-small artifact-back" onClick={spec.back}>
         <Icon name="chevron" size={14} /> Artifacts
       </button>
     );
@@ -330,20 +378,8 @@ export default function App() {
           key={item.sessionId}
           sessionRef={{ project: ref.project, sessionId: item.sessionId }}
           title={own ? title : item.title}
-          actions={
-            <>
-              {backButton}
-              {own && (
-                <button
-                  className="btn"
-                  title="Edit the diagram in a separate window"
-                  onClick={app.detachDiagram}
-                >
-                  Open in new window
-                </button>
-              )}
-            </>
-          }
+          leading={backButton}
+          menu={own ? [{ text: "Open in its own window", icon: "external", run: app.detachDiagram }] : []}
         />
       );
     }
@@ -358,7 +394,7 @@ export default function App() {
               </span>
               <button
                 type="button"
-                className="btn"
+                className="btn btn-small"
                 onClick={() => void ARTIFACTS.launchFile(ref.project, item.name, item.sessionId, item.output)}
               >
                 <Icon name="external" size={14} /> Open in its app
@@ -367,6 +403,9 @@ export default function App() {
           ) : (
             <span className="artifact-pane-title">Artifacts</span>
           )}
+          <button type="button" className="icon-btn" aria-label="Close artifacts" onClick={spec.toggle}>
+            <Icon name="close" />
+          </button>
         </div>
         {item.kind === "file" ? (
           <ArtifactFile project={ref.project} item={item} source={ARTIFACTS} />
@@ -405,21 +444,16 @@ export default function App() {
         download={download}
         onOpenSetup={() => setSetupOpen(true)}
         onOpenDatabases={() => setView("databases")}
-        onNewSession={() => {
-          setView("session");
-          app.newSession();
-        }}
+        onNewSession={() => startNew()}
+        incomplete={!!app.listError}
         onNewProject={() => setDialog("project")}
         onMoveSession={app.moveSession}
         onPinSession={app.pinSession}
         onPinProject={app.pinProject}
         onSearch={() => setDialog("search")}
-        onCreateSession={(project) => {
-          setView("session");
-          app.createSession(project);
-        }}
+        onCreateSession={startNew}
         onDeleteSession={app.deleteSession}
-        onDeleteProject={app.deleteProject}
+        onDeleteProject={setDeletingProject}
         onOpenProjectContext={setContextProject}
         projectOpen={view === "project" ? pageProject : null}
         onOpenProject={(name) => {
@@ -431,11 +465,30 @@ export default function App() {
       />
       <div className="main" ref={main}>
         <UpdateBanner />
-        {app.error && (
+        {!connected && (
+          <div role="status" className="banner-warning">
+            Obis is reconnecting. What you typed is kept.
+          </div>
+        )}
+        {problem && (
           <div role="alert" className="banner-error">
-            {app.error}
-            <button className="icon-btn" aria-label="Dismiss" onClick={app.dismissError}>
+            <Icon name="alert" />
+            <span className="banner-text">{problem}</span>
+            <button
+              className="icon-btn"
+              aria-label="Dismiss"
+              onClick={app.error ? app.dismissError : dbs.dismissError}
+            >
               ×
+            </button>
+          </div>
+        )}
+        {app.listError && (
+          <div role="alert" className="banner-error">
+            <Icon name="alert" />
+            <span className="banner-text">Your sessions could not be listed. {app.listError}</span>
+            <button className="btn btn-small" onClick={() => void app.refresh()}>
+              Try again
             </button>
           </div>
         )}
@@ -459,7 +512,7 @@ export default function App() {
             onAddCustomization={async (names, kind) => {
               const path =
                 kind === "clientModules"
-                  ? await pickFolder("Folder of the client's modules")
+                  ? await pickFolder("Folder of the custom modules")
                   : await pickFile("Studio export", [{ name: "Zip", extensions: ["zip"] }]);
               if (path) await dbs.addCustomization(names, kind, path);
             }}
@@ -476,9 +529,9 @@ export default function App() {
             actions={projectActions}
             onStartSession={(project, text) => {
               setView("session");
-              void app.startSession(project, text);
+              void app.startSession(project, { text, attachments: [] });
             }}
-            onDeleteProject={(project) => void app.deleteProject(project)}
+            onDeleteProject={setDeletingProject}
             onRenamed={setPageProject}
           />
         ) : (
@@ -499,21 +552,23 @@ export default function App() {
             {app.diagramDetached ? (
               <div className="main-panels detached">
                 <div className="detached-bar">
-                  The diagram is open in its own window.
+                  The drawing is open in its own window.
                   <button className="btn btn-small" onClick={app.dockDiagram}>
-                    Bring diagram back
+                    Bring it back here
                   </button>
                 </div>
                 {chat}
               </div>
+            ) : spec.open && app.selected && app.session && !wide ? (
+              <div className="main-panels">{artifactPane(app.selected, app.session.meta.title)}</div>
             ) : spec.open && app.selected && app.session ? (
               // autoSaveId keeps the chat/spec split the user dragged to.
               <PanelGroup direction="horizontal" autoSaveId="main-split" className="main-panels">
-                <Panel defaultSize={42} minSize={25}>
+                <Panel defaultSize={45} minSize={42}>
                   {chat}
                 </Panel>
                 <PanelResizeHandle className="resize-handle" />
-                <Panel defaultSize={58} minSize={30}>
+                <Panel defaultSize={55} minSize={30}>
                   {artifactPane(app.selected, app.session.meta.title)}
                 </Panel>
               </PanelGroup>
@@ -550,18 +605,50 @@ export default function App() {
           onClose={() => setContextProject(null)}
         />
       )}
-      {dialog === "project" && (
+      {(dialog === "project" || dialog === "startIn") && (
         <NewProjectDialog
           existing={app.projects.map((p) => p.name)}
           onCancel={() => setDialog(null)}
           onCreate={async (name) => {
             await app.createProject(name);
+            if (dialog === "startIn") {
+              // Made from the start screen: the message being typed is for this project.
+              app.setStartProject(name);
+              setDialog(null);
+              return;
+            }
             focusCreatedProject.current = true;
             app.close();
             setPageProject(name);
             setView("project");
             setReveal({ project: name, at: Date.now() });
             setDialog(null);
+          }}
+        />
+      )}
+      {app.deleted && (
+        <div className="toast-region">
+          <UndoToast
+            key={app.deleted.ref.sessionId}
+            title={app.deleted.title}
+            onUndo={() => void app.undoDelete()}
+            onClose={app.forgetDeleted}
+          />
+        </div>
+      )}
+      {deletingProject && (
+        <ConfirmDialog
+          title="Delete project?"
+          message={deletedWith(
+            deletingProject,
+            app.projects.find((p) => p.name === deletingProject)?.sessions.length ?? 0,
+          )}
+          action="Delete"
+          danger
+          onCancel={() => setDeletingProject(null)}
+          onConfirm={() => {
+            setDeletingProject(null);
+            void app.deleteProject(deletingProject);
           }}
         />
       )}
@@ -575,7 +662,9 @@ export default function App() {
           onConfirm={() => {
             const db = deletingSessionDb;
             setDeletingSessionDb(null);
-            void dbs.remove(db).then(() => app.setSessionDatabase(null));
+            const session = app.selected;
+            // Still there after a failure: the session keeps using it.
+            void dbs.remove(db).then((gone) => (gone ? app.setSessionDatabase(null, session) : undefined));
           }}
         />
       )}

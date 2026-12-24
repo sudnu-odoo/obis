@@ -21,12 +21,15 @@ export default function RowMenu({
   disabled = false,
   items,
   className = "",
+  button: shown,
 }: {
   /** What the row is, for "More actions for …". */
   label: string;
   disabled?: boolean;
   items: RowMenuItem[];
   className?: string;
+  /** A button with words instead of the "⋯". */
+  button?: { text: string; icon: IconName };
 }) {
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -82,14 +85,20 @@ export default function RowMenu({
     <div className={"row-menu " + className} data-open={open || undefined}>
       <button
         ref={button}
-        className="icon-btn"
-        aria-label={`More actions for ${label}`}
+        className={shown ? "btn btn-small" : "icon-btn"}
+        aria-label={shown ? `${shown.text} ${label}` : `More actions for ${label}`}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}
         onClick={() => (open ? setAt(null) : place())}
       >
-        <Icon name="more" />
+        {shown ? (
+          <>
+            <Icon name={shown.icon} size={14} /> {shown.text}
+          </>
+        ) : (
+          <Icon name="more" />
+        )}
       </button>
       {open &&
         createPortal(

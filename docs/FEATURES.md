@@ -45,18 +45,18 @@ Backend events the UI listens to: `chat-event` (kinds `text_delta`,
 
 ## 2. Sidebar, projects and navigation
 
-- [ ] The sidebar lists projects with their sessions and marks the one that is open. Sessions outside any project are listed under **Sessions**. <sub>`list_projects`</sub>
+- [ ] The sidebar lists the projects with their sessions, then under **Sessions** those that belong to no project, and marks the open one. <sub>`list_projects`</sub>
 - [ ] **+** next to Projects creates a project. The new project opens straight away at the top of the list. A name that is already used is refused, and errors are shown. Escape cancels. <sub>`create_project`</sub>
-- [ ] A project can be folded or unfolded, and shown or hidden. Folded projects and sections are remembered. <sub>localStorage `sidebar.closedProjects`</sub>
+- [ ] Projects start folded, with their number of sessions beside them. Which projects are unfolded and which sections are folded is remembered. <sub>localStorage `sidebar.openClients`, `sidebar.closedSections`</sub>
 - [ ] Each project shows five sessions, with **Show more** for the rest. The open session is always shown. <sub>—</sub>
 - [ ] Projects and sessions can be pinned. Pinned items appear in a **Pinned** section at the top, where they can also be unpinned. <sub>`pin_project`, `pin_session`</sub>
 - [ ] Projects and sessions can be reordered by drag and drop. The order survives updates and restarts, and opening an item keeps its place. <sub>`list_projects`</sub>
 - [ ] A session can be dragged into a project or out of its project. The session's files stay where they are. This is refused while the AI is answering in that session. <sub>`move_session`</sub>
 - [ ] A project can be renamed, keeping its sessions, files and databases. This is refused while one of its sessions is running, or when the name is invalid or already taken. <sub>`rename_project`</sub>
 - [ ] Deleting a project (after a confirmation) also deletes its sessions and its databases. Sessions moved in from elsewhere are kept. This is refused while a session is running. <sub>`delete_project`</sub>
-- [ ] If the open session or its project is deleted, the open session closes. <sub>`delete_session`, `delete_project`</sub>
+- [ ] If the open session or its project is deleted, the start screen shows. <sub>`delete_session`, `delete_project`</sub>
 - [ ] **Ctrl+K** opens a search over projects, session titles and what was said in sessions. Each kind has its own section, with up to two matching passages per session. With no text typed, it shows recent sessions. Arrow keys move through the results, Enter opens one, and Escape closes the search. It says when nothing matches. Picking a session in a folded project unfolds the project. <sub>`search_sessions`</sub>
-- [ ] **Ctrl+N** starts a session without a project. <sub>`create_session`</sub>
+- [ ] **Ctrl+N** goes to the start screen. <sub>—</sub>
 - [ ] **Ctrl +**, **Ctrl −** and **Ctrl 0** make the whole app's text bigger, smaller, or back to 100%. The size is remembered. <sub>localStorage `textSize`</sub>
 - [ ] When a project has no sessions yet, the app guides the person to make one. <sub>—</sub>
 - [ ] A **Databases** link in the sidebar opens the Databases page. Picking a session goes back to the chat. <sub>—</sub>
@@ -66,56 +66,57 @@ Backend events the UI listens to: `chat-event` (kinds `text_delta`,
 - [ ] The project page shows the project's description and its sessions, newest first. Typing a first message and pressing Enter starts a new session. <sub>`project_overview`, `create_session`, `send_message`</sub>
 - [ ] The project's name and description can be edited and saved. <sub>`rename_project`, `set_project_description`</sub>
 - [ ] **Artifacts** lists each session's drawing and every file: those added to the project, those attached in sessions, and those the AI made. A drawing can be opened in its own window. <sub>`project_overview`, `open_diagram_window`</sub>
+- [ ] A project has no version or hosting of its own: its databases can run different Odoo versions, and a session follows the version of the database it uses. <sub>`set_session_database`</sub>
 - [ ] If the project page fails to load, it shows why and offers to retry. <sub>`project_overview`</sub>
 - [ ] Instructions for the project are written in a window. They are sent to the AI with every message in the project. <sub>`project_context`, `set_project_instructions`</sub>
 - [ ] Files can be added to the project, kept exactly as uploaded, and removed later. <sub>`add_project_file`, `remove_project_file`</sub>
 - [ ] Project files show a thumbnail when they are pictures or PDFs (first page). Very large pictures get no thumbnail. <sub>`project_file_preview`</sub>
 - [ ] A file opens in the app's viewer (text shown in place, pictures shown, spreadsheets as tables) or in the computer's default app. This works for project files, session attachments and files the AI made. <sub>`open_project_file`, `launch_project_file`</sub>
-- [ ] **Project memory** shows, read-only, what the AI learned about the client across sessions. Each line can be forgotten on its own. <sub>`project_context`, `forget_project_memory`</sub>
+- [ ] **Memory** shows, read-only, what the AI learned about the project across sessions. Each line can be forgotten on its own. <sub>`project_context`, `forget_project_memory`</sub>
 - [ ] The AI may write to the project memory file and to nothing else. (With Antigravity it cannot write memory.) <sub>`send_message`</sub>
 - [ ] A **Studio export** (a .zip or a folder) can be imported. Importing a new one replaces the previous one. <sub>`import_project_studio`</sub>
-- [ ] Client custom modules can be imported from a folder (one module or a repository of them). They are copied as they are, and each remembers where it came from. They can be removed one by one. <sub>`import_project_modules`, `remove_project_module`</sub>
+- [ ] Custom modules can be imported from a folder (one module or a repository of them). They are copied as they are, and each remembers where it came from. They can be removed one by one. <sub>`import_project_modules`, `remove_project_module`</sub>
 - [ ] A folder of modules (for example an Odoo.sh repository) can be linked instead of copied. It is read where it is, so the project follows the repository. Its path is shown above its modules, each module can be left out, and the folder can be unlinked. <sub>`add_project_module_folder`, `leave_out_project_module`, `remove_project_module_folder`</sub>
 - [ ] After modules or a Studio export are added, the app offers to install them on the project's databases. It asks even when the project has no database yet; in that case nothing is installed until the first database is made. <sub>`install_project_modules`</sub>
-- [ ] Every message in a project sends the AI the project context: description, instructions, file names, and the client's customizations. A change reaches the AI with the next message. <sub>`send_message`</sub>
+- [ ] Every message in a project sends the AI the project context: description, instructions, file names, and the project's customizations. A change reaches the AI with the next message. <sub>`send_message`</sub>
 
 ## 4. Project databases (each belongs to one project)
 
-- [ ] A project lists its databases. Each one shows what its client modules need: Up to date, Update ready, Not installed, Can't install (with the reason: a missing dependency, a different Odoo version, or what Odoo said), or Removed from folder. <sub>`project_databases`</sub>
+- [ ] A project lists its databases. Each one shows what its custom modules need: Up to date, Update ready, Not installed, Can't install (with the reason: a missing dependency, a different Odoo version, or what Odoo said), or Removed from folder. <sub>`project_databases`</sub>
 - [ ] Each project database shows its sessions, its version, the size of its customizations (lines of code) and its Studio state. <sub>`project_databases`</sub>
-- [ ] A database can be made inside the project, with chosen apps, client modules and Studio customizations. The version suggested is the one the client modules' manifests are written for. If the manifests disagree, the person chooses. <sub>`create_project_database`, `client_modules_version`</sub>
+- [ ] A database can be made inside the project, with chosen apps, custom modules and Studio customizations. The version suggested is the one the custom modules' manifests are written for. If the manifests disagree, the person chooses. <sub>`create_project_database`, `client_modules_version`</sub>
 - [ ] One database is tagged as the default for new sessions, and another can be made the default. <sub>`set_default_project_database`</sub>
-- [ ] Client modules or Studio customizations can be installed on selected databases in one go, or on all of them from the header. They are never uninstalled. A module that cannot work is skipped so the others still install, and each database that failed is named. <sub>`install_project_customization`</sub>
+- [ ] Custom modules or Studio customizations can be installed on selected databases in one go, or on all of them from the header. They are never uninstalled. A module that cannot work is skipped so the others still install, and each database that failed is named. <sub>`install_project_customization`</sub>
 - [ ] A changed module is updated only when the person clicks **Update now**, never as a side effect. <sub>`install_project_customization`</sub>
 - [ ] A project database can be started or stopped from its row menu, and deleted (several at once) after a confirmation. <sub>`start_database`, `stop_database`, `delete_project_database`</sub>
 - [ ] A database belongs to only one project. Chats pick only from their own project's databases. A database used by a project shows that project's name. <sub>`database_projects`</sub>
-- [ ] A database outside any project can get its own client modules, a Studio export or a linked module folder, and they are installed on it. <sub>`own_database_customizations` + the project commands</sub>
+- [ ] A database outside any project can get its own custom modules, a Studio export or a linked module folder, and they are installed on it. <sub>`own_database_customizations` + the project commands</sub>
 - [ ] At start, a database that older app versions linked to several projects is kept in the first project only. <sub>startup</sub>
 
 ## 5. Sessions and chat
 
-- [ ] **New session** creates a session and opens it. The session is named after its first message before that message is sent. <sub>`create_session`</sub>
+- [ ] The start screen offers ways to begin (ask, compare versions, score requirements, draw a process, write a spec), a message box and the choice of a project. The session is made by its first message, or by the first file attached, and is named after that message. <sub>`create_session`</sub>
 - [ ] A session can be renamed (from its rename button, by double-clicking, or from the breadcrumb). Blank or unchanged titles are ignored and Escape cancels. Renaming is refused while the AI is answering. <sub>`rename_session`</sub>
-- [ ] A session can be deleted. This is refused while the AI is answering. <sub>`delete_session`</sub>
+- [ ] A session is deleted at once, with **Undo** for ten seconds. Its files are removed for good when another session is deleted or the app starts again. This is refused while the AI is answering. <sub>`delete_session`, `restore_session`</sub>
 - [ ] Opening a session shows its whole history. A history line that cannot be read is skipped, so the rest still shows. <sub>`load_session`</sub>
-- [ ] Enter sends the message and Shift+Enter adds a new line. Blank messages are not sent. <sub>`send_message`</sub>
-- [ ] The reply streams in as it is written. A "Thinking…" indicator shows until the answer starts. <sub>event `chat-event` (`text_delta`)</sub>
-- [ ] Each tool the AI uses shows as a step: one line with the latest step and the number of steps, a spinner on the running step, failed steps in red, and the full list on click. <sub>event `chat-event` (`tool_started`, `tool_finished`)</sub>
-- [ ] Replies are shown as Markdown. Raw HTML is never rendered, and links open outside the app. <sub>—</sub>
+- [ ] Enter sends the message and Shift+Enter adds a new line. Blank messages are not sent. Each session keeps its own unsent text and files, and a message that could not be sent goes back to its box. <sub>`send_message`</sub>
+- [ ] The reply streams in as it is written. While the AI works, a line under the chat says what it is doing (for example which source file it reads) and for how long. A finished answer shows how long it took. <sub>event `chat-event` (`text_delta`)</sub>
+- [ ] Each tool the AI uses shows as a step. While it works, the three latest finished steps stay in view with the file, model or words they are about. Afterwards they become one line with the number of steps, failed steps in red, and the full list on click. <sub>event `chat-event` (`tool_started`, `tool_finished`)</sub>
+- [ ] Replies are shown as Markdown. Raw HTML is never rendered, and links open outside the app. A finished reply can be copied with its formatting or saved as a page, and the last question can be asked again. <sub>`write_file`</sub>
 - [ ] **Stop** replaces **Send** while the AI answers and cancels the answer. A new message cannot start until the old one has really stopped. <sub>`cancel_turn`</sub>
 - [ ] Sending while the AI is still answering in that session is refused with "The assistant is still answering in this session." <sub>`send_message`</sub>
 - [ ] Several sessions can run at once. A running session stays live while the person works in another one. After a reload, the app still offers Stop for sessions that are running. <sub>`running_sessions`, event `chat-event`</sub>
 - [ ] Every answer ends with a "finished" event, also when the AI crashes, is missing, or is cancelled, so a session never stays stuck. <sub>event `chat-event` (`finished`)</sub>
-- [ ] Failures are explained in plain words, with what to do next: quota used up (with when it comes back, for example "4 days and 19 hours"), servers busy, plan limit reached, logged out. <sub>event `chat-event` (`finished.message`)</sub>
+- [ ] Failures are explained in plain words, with what to do next and a **Try again** button: quota used up (with when it comes back, for example "4 days and 19 hours"), servers busy, plan limit reached, logged out. System errors and codes go to the log only. If the app itself stops answering, it says that it is reconnecting. <sub>event `chat-event` (`finished.message`)</sub>
 - [ ] Warnings (for example when the project context had to be left out) show in the chat while the AI still answers. <sub>event `chat-event` (`warning`)</sub>
 - [ ] Under the message box, token usage shows for the session until the plan limits are known. Nothing shows before any tokens are used. <sub>event `chat-event` (`usage`)</sub>
-- [ ] The **context circle** can compact the conversation, which shortens it and keeps a summary (`/compact`). <sub>`send_message`</sub>
-- [ ] Typing `/` offers commands and skills and completes them. `/version-sh-19.0` or `/version-saas-19.3` asks the AI to compare that version's source code without needing a database. It completes from the versions on this computer. <sub>`send_message`, `list_skills`, `odoo_versions`</sub>
-- [ ] When the spec is drawn, the chat shows a card with a link to open it. No card shows while it is being drawn or when drawing failed. <sub>—</sub>
-- [ ] While the AI's Odoo tool works, the chat shows what it is waiting for, for example "Creating database 19.0 named db-19-1…" or "Installing client modules… 3 of 5". It clears afterwards. <sub>`odoo_progress`</sub>
+- [ ] The **context circle** can compact the conversation, which shortens it and keeps a summary (`/compact`), also after the session is opened again. It shows how full the conversation really is, and the chat says where it was shortened. Only for Claude sessions. <sub>`send_message`</sub>
+- [ ] Typing `/` offers commands and skills and completes them. `/version-sh-19.0` or `/version-saas-19.3` asks the AI to compare that version's source code without needing a database. It completes from the versions on this computer. Skills, commands and versions stay marked in the sent message. <sub>`send_message`, `list_skills`, `odoo_versions`</sub>
+- [ ] When a drawing is finished, it opens beside the chat (in a wide window) and the chat shows a card with a link to it. No card shows while it is being drawn or when drawing failed. <sub>—</sub>
+- [ ] While the AI's Odoo tool works, the chat shows what it is waiting for, for example "Creating database 19.0 named db-19-1…" or "Installing custom modules… 3 of 5". It clears afterwards. <sub>`odoo_progress`</sub>
 - [ ] When the AI needs Odoo and the session has no database, the chat asks which version to use, makes the database, then continues. <sub>`session_waits_for_database`, `create_session_database`</sub>
-- [ ] Every message tells the AI the client's hosting and Odoo version. <sub>`send_message`</sub>
-- [ ] The AI reads only the source of the session's Odoo version when it is on this computer, otherwise every downloaded version. It never sees the person's own Claude settings or hooks. <sub>`send_message`</sub>
+- [ ] Every message tells the AI the hosting and Odoo version the session is about, when known. <sub>`send_message`</sub>
+- [ ] The AI reads the source of the session's Odoo version when it is on this computer, and of the versions named in the message; otherwise every downloaded version. It never sees the person's own Claude settings or hooks. <sub>`send_message`</sub>
 
 ### Attachments
 
@@ -128,7 +129,7 @@ Backend events the UI listens to: `chat-event` (kinds `text_delta`,
 
 ## 6. Hosting, version and database of a session
 
-- [ ] The **Hosting** chip sets where the client's Odoo runs: Odoo Online (the latest version is picked) or Odoo.sh with its version. New sessions in the project start with the choice of the most recently changed session. <sub>`set_session_hosting`, `set_session_version`, `odoo_published_versions`</sub>
+- [ ] A `/version-sh-19.0` or `/version-saas-19.3` token in a message says where Odoo runs for that session. It counts for that message, so one session can ask about several versions. New sessions do not take it over. <sub>`send_message`</sub>
 - [ ] The **Database** chip shows "No database", or the chosen database's name, version and state. It lists every database in one list, five recent ones first with **Show all** and search, plus **New database…**. "Automatic" goes back to no choice. <sub>`set_session_database`, `list_databases`</sub>
 - [ ] Automatic picks the most recently used database of the version and installs the apps it lacks, or makes a new numbered one (db-19-1). In a project it uses the session's database, else the project default. <sub>MCP `odoo_screenshots`</sub>
 - [ ] A new database can be made for the session from the chip, which then becomes its database. <sub>`create_session_database`, `database_form`, `create_database`</sub>
@@ -152,7 +153,7 @@ Backend events the UI listens to: `chat-event` (kinds `text_delta`,
 
 ## 8. Specification drawing (Excalidraw)
 
-- [ ] **Spec** (or **Ctrl+B**) shows or hides the drawing beside the chat. It is hidden at first and the choice is remembered. <sub>`load_scene`</sub>
+- [ ] **Artifacts** (or **Ctrl+B**) shows or hides the session's artifacts beside the chat: its drawing, its files and the project's files. In a narrow window they take the place of the chat. It is hidden at first and the choice is remembered. <sub>`session_results`, `load_scene`</sub>
 - [ ] Edits made by hand are saved by themselves, once, after a short pause. Content already on disk is not saved again. <sub>`save_scene`</sub>
 - [ ] While the AI draws, the person's saves wait. The AI's changes and the person's edits made since are then merged, and nothing is lost. <sub>`save_scene`, `load_scene`, event `chat-event`</sub>
 - [ ] The drawing reloads when the AI changes it. A failed save or load is reported. <sub>`load_scene`</sub>
@@ -212,8 +213,9 @@ AI, and mistakes come back as readable tool errors.
 
 ## 11. Instructions and guides the AI gets
 
-- [ ] Every session gets the spec-writing instructions (`spec_skill.md`): the data rule, checking what is possible first (the Odoo way first, what each hosting allows), guides, files to make, what never to do, what a good spec looks like, the order of sections, and how to draw.
-- [ ] Built-in guides are written into each session's `guides/` folder and refreshed when the app is updated: analysis, impact-check, lessons, moving-to-sh, odoo-online, odoo-sh, spec-patterns, upgrade-impact. The AI reads them only when they are needed.
+- [ ] Every session gets the general instructions (`assistant_core.md`): who Obis helps, how to answer, the data rule, checking what is possible first, which guide to read for which request, rough effort only when asked, never prices.
+- [ ] Built-in guides are written into each session's `guides/` folder and refreshed when the app is updated: odoo-howto, version-comparison, gap-analysis, process-map, dev-spec, analysis, impact-check, lessons, moving-to-sh, odoo-online, odoo-sh, spec-patterns, upgrade-impact. The AI reads them only when they are needed.
+- [ ] `odoo_compare` tells the AI what changed between two versions on this computer: apps, models, fields and their properties. A value that cannot be read is never reported as a change. <sub>tool `odoo_compare`</sub>
 - [ ] Files the AI makes go into the session's `outputs/` folder and appear in Artifacts.
 
 ## 12. Skills
@@ -221,7 +223,7 @@ AI, and mistakes come back as readable tool errors.
 - [ ] The Skills page lists built-in skills (the guides, read-only) first, then the person's own skills by name. They can be searched, for example by source "like Odoo", and sorted newest first. <sub>`list_skills`, `read_skill`</sub>
 - [ ] A new skill is written in a form (name, description, instructions) and saved. Its id comes from its name ("Stock valuation check" becomes `stock-valuation-check`). A name that is empty or already taken is refused. <sub>`save_skill`</sub>
 - [ ] **Write with AI** asks Claude Code to draft a skill from a description. The draft opens in the form and is saved only when the person saves it. Claude Code must be installed and logged in. <sub>`write_skill_with_ai`</sub>
-- [ ] Any skill can be duplicated (from ⋯) into an editable copy, and exported as a `.md` file. Own skills can be deleted, but built-in skills never can. <sub>`duplicate_skill`, `export_skill`, `delete_skill`</sub>
+- [ ] Any skill can be duplicated (from ⋯, or several at once with their checkboxes) into an editable copy, and exported as a `.md` file. Own skills can be deleted, but built-in skills never can. <sub>`duplicate_skill`, `export_skill`, `delete_skill`</sub>
 - [ ] `/skill-id` in a message makes the AI follow that skill. Own skills are copied into each session with an index the AI reads. <sub>`send_message`</sub>
 
 ## 13. Databases page
@@ -231,7 +233,7 @@ AI, and mistakes come back as readable tool errors.
 - [ ] **New database** suggests the next numbered name (db-19-3) and lets the person choose the version (only versions on this computer), Enterprise (only where it is set up), apps and demo data. A name the person typed is kept when the version changes. The page says that creating takes a while and shows what a busy database is doing. <sub>`database_form`, `create_database`</sub>
 - [ ] The row menu (⋯) has Open, Start and Stop, Rename, Duplicate (a copy with its files), Reset to fresh (same name and apps, everything else lost), and Delete. Reset and Delete tell how many sessions use the database and ask for confirmation. <sub>`start_database`, `stop_database`, `rename_database`, `duplicate_database`, `reset_database`, `delete_database`</sub>
 - [ ] Deleting a database that other sessions use is refused. <sub>`delete_database`</sub>
-- [ ] Actions apply to the selected databases. Client modules or a Studio export can be added only to databases outside projects. <sub>`own_database_customizations`, `install_project_customization`</sub>
+- [ ] Actions apply to the selected databases. Custom modules or a Studio export can be added only to databases outside projects. <sub>`own_database_customizations`, `install_project_customization`</sub>
 - [ ] With no databases, the page invites the person to create the first one. If projects cannot be read, the databases are still listed. <sub>—</sub>
 - [ ] The app only lists or deletes databases whose name starts with `specs_`. It never restores a client backup. <sub>`list_databases`</sub>
 - [ ] Odoo servers keep running between chat turns and stop when the app closes. A server that does not stop when asked is killed after a timeout. <sub>app exit</sub>
@@ -268,7 +270,7 @@ AI, and mistakes come back as readable tool errors.
 | `~/.local/share/odoo-dev-specs/runtime/` | `sources/repos/{odoo,enterprise}`, `sources/<version>/{odoo,enterprise}` (worktree or link), `venvs/<version>`, `ssh/` (app key), `data/filestore`, `state/servers.json` and logs, `databases.json` (catalog), `graph.json` per source |
 | `~/odoo-versions/` | Visible download folder, one folder per version |
 | PostgreSQL | Databases named `specs_db_<19>_<n>` / `specs_db_saas_18_2_<n>`, shown as `db-19-1` |
-| UI localStorage | `textSize`, `canvasTheme`, `effort`, `sidebar.closedProjects`, order, and spec panel state |
+| UI localStorage | `textSize`, `canvasTheme`, `effort`, `sidebar.openClients`, `sidebar.closedSections`, order, and spec panel state |
 | Read only | `~/.claude/.credentials.json` (or `$CLAUDE_CONFIG_DIR`) for plan usage |
 
 ## 17. Not carried over

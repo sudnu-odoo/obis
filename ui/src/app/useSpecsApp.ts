@@ -1,14 +1,17 @@
 import type { Access } from "../lib/bindings/Access";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { emptyChat } from "../chat/chatState";
+import { EMPTY_DRAFT, changeDraft, draftOf, giveBack, type Draft, type Drafts } from "../chat/drafts";
 import { emptySessionChats, sessionChatsReducer } from "../chat/sessionChats";
-import { DEFAULT_TITLE, titleFromMessage } from "../chat/title";
+import { DEFAULT_TITLE, isUnnamed, titleFromMessage } from "../chat/title";
 import { api } from "../lib/api";
-import { confirmAction } from "../lib/confirm";
-import type { Model, ProjectInfo, Provider, SessionData, SessionRef } from "../lib/types";
+import type { Model, ProjectInfo, Provider, SessionData, SessionMeta, SessionRef } from "../lib/types";
 import type { Attachment } from "../lib/bindings/Attachment";
 import { useWorkspaceOrder } from "./useWorkspaceOrder";
 import { pickFile } from "../lib/pickFile";
+
+/** The draft of the start screen, before its session exists. */
+const START = "";
 
 const sameRef = (a: SessionRef | null, b: SessionRef | null) =>
   !!a && !!b && a.project === b.project && a.sessionId === b.sessionId;
@@ -28,6 +31,15 @@ export function useSpecsApp() {
     plan: chats.plan,
   };
   const [error, setError] = useState<string | null>(null);
+  /** Why the open session could not be read. */
+  /** Why the projects and sessions could not be listed; it goes away once they can. */
+  const [listError, setListError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Drafts>({});
+  /** The project a session started from the start screen goes to ("" = none). */
+  const [startProject, setStartProject] = useState("");
+  /** The session deleted last, while it can be brought back. */
+  const [deleted, setDeleted] = useState<{ ref: SessionRef; title: string; wasOpen: boolean } | null>(null);
   const [diagramDetached, setDiagramDetached] = useState(false);
   const [models, setModels] = useState<Model[]>([]);
   const [selectedModel, setSelectedModel] = useState("");
@@ -78,8 +90,9 @@ export function useSpecsApp() {
   const refresh = useCallback(async () => {
     try {
       setProjects(await api.listProjects());
+      setListError(null);
     } catch (e) {
-      setError(String(e));
+      setListError(String(e));
     }
   }, []);
 
@@ -87,7 +100,7 @@ export function useSpecsApp() {
     refresh();
     reloadModels();
     const unlisten = api.onChatEvent(({ sessionId, event }) => {
-      dispatch({ type: "event", sessionId, event });
+      dispatch({ type: "event", sessionId, event, at: Date.now() });
       if (event.kind === "finished") refresh();
     });
     const unlistenDocked = api.onDiagramDocked(() => setDiagramDetached(false));
@@ -107,8 +120,16 @@ export function useSpecsApp() {
     }
   }, [diagramDetached, selected, openTitle]);
 
+  const draftKey = selected?.sessionId ?? START;
+  const setDraft = useCallback(
+    (change: (draft: Draft) => Draft) => setDrafts((all) => changeDraft(all, draftKey, change)),
+    [draftKey],
+  );
+
   const open = useCallback(async (ref: SessionRef) => {
     setSelected(ref);
+    selectedRef.current = ref;
+    setLoadError(null);
     // Never pair the new selection with the previous session's data while loading.
     setSession(null);
     try {
@@ -117,22 +138,36 @@ export function useSpecsApp() {
         // The backend knows which turns are still going, also after a UI reload.
         api.runningSessions().catch(() => [] as string[]),
       ]);
-      setSession(data);
+      // A slower answer for a session left meanwhile must not replace the open one.
+      if (sameRef(ref, selectedRef.current)) setSession(data);
       dispatch({
         type: "opened",
         sessionId: ref.sessionId,
         transcript: data.transcript,
         running: running.includes(ref.sessionId),
+        context: data.meta.context,
       });
     } catch (e) {
-      setError(String(e));
+      if (sameRef(ref, selectedRef.current)) setLoadError(String(e));
     }
   }, []);
 
+  /** Leave the open session for the start screen. */
   const close = useCallback(() => {
     setSelected(null);
+    selectedRef.current = null;
     setSession(null);
+    setLoadError(null);
   }, []);
+
+  /** The start screen, for a project ("" = none). Its session is made by the first message. */
+  const newSession = useCallback(
+    (project = "") => {
+      close();
+      setStartProject(project);
+    },
+    [close],
+  );
 
   const createProject = useCallback(
     async (name: string) => {
@@ -143,37 +178,61 @@ export function useSpecsApp() {
     [refresh, addProject],
   );
 
-  const createSession = useCallback(
-    async (project: string) => {
+  /** Send a message of a session; one that could not leave goes back to its message box. */
+  const deliver = useCallback(
+    async (ref: SessionRef, message: Draft) => {
+      const { text, attachments } = message;
+      const model = selectedModel || null;
+      dispatch({ type: "chat", sessionId: ref.sessionId, action: { type: "sent", text, at: Date.now() } });
       try {
-        const meta = await api.createSession(project, DEFAULT_TITLE);
-        addSession(meta.id);
-        await refresh();
-        await open({ project, sessionId: meta.id });
+        if (attachments.length) await api.sendMessage(ref, text, model, effort || null, attachments);
+        else await api.sendMessage(ref, text, model, effort || null);
       } catch (e) {
-        setError(String(e));
+        dispatch({
+          type: "chat",
+          sessionId: ref.sessionId,
+          action: { type: "sendFailed", message: String(e) },
+        });
+        setDrafts((all) => giveBack(all, ref.sessionId, message));
       }
     },
-    [open, refresh, addSession],
+    [selectedModel, effort],
   );
 
-  /** A new session in a project, opened with its first message already sent. */
+  /** Show a session that was just made: there is nothing to read from the disk yet. */
+  const openNew = useCallback(
+    (ref: SessionRef, meta: SessionMeta) => {
+      addSession(meta.id);
+      dispatch({ type: "opened", sessionId: meta.id, transcript: [], running: false });
+      setSelected(ref);
+      selectedRef.current = ref;
+      setLoadError(null);
+      setSession({ meta, scene: "", transcript: [] });
+    },
+    [addSession],
+  );
+
+  /** A new session in a project ("" = none), opened with its first message already sent. */
   const startSession = useCallback(
-    async (project: string, text: string) => {
+    async (project: string, message: Draft) => {
+      let meta: SessionMeta;
       try {
-        const title = titleFromMessage(text) || DEFAULT_TITLE;
-        const meta = await api.createSession(project, title);
-        const ref = { project, sessionId: meta.id };
-        addSession(meta.id);
-        await refresh();
-        await open(ref);
-        dispatch({ type: "chat", sessionId: meta.id, action: { type: "sent", text } });
-        await api.sendMessage(ref, text, selectedModel || null, effort || null);
+        meta = await api.createSession(project, titleFromMessage(message.text) || DEFAULT_TITLE);
       } catch (e) {
         setError(String(e));
+        setDrafts((all) => giveBack(all, START, message));
+        return;
       }
+      const ref = { project, sessionId: meta.id };
+      const provider = models.find((m) => m.id === selectedModel)?.provider;
+      openNew(
+        ref,
+        provider ? { ...meta, started: true, provider: provider.toLowerCase() as Provider } : meta,
+      );
+      void refresh();
+      await deliver(ref, message);
     },
-    [open, refresh, addSession, selectedModel, effort],
+    [deliver, models, openNew, refresh, selectedModel],
   );
 
   /** Rename a project; an open session of it is closed, since its place changed. */
@@ -185,9 +244,6 @@ export function useSpecsApp() {
     },
     [close, refresh],
   );
-
-  /** A new session without a project (Ctrl+N). */
-  const newSession = useCallback(() => createSession(""), [createSession]);
 
   const pinSession = useCallback(
     async (ref: SessionRef, pinned: boolean) => {
@@ -226,19 +282,17 @@ export function useSpecsApp() {
     [refresh],
   );
 
+  /** Delete a session at once; `undoDelete` brings it back. */
   const deleteSession = useCallback(
     async (ref: SessionRef) => {
-      const title = projects
-        .find((p) => p.name === ref.project)
-        ?.sessions.find((s) => s.id === ref.sessionId)?.title;
-      const ok = await confirmAction(
-        `Delete "${title}" and its diagram? This cannot be undone.`,
-        "Delete session",
-      );
-      if (!ok) return;
+      const title =
+        projects.find((p) => p.name === ref.project)?.sessions.find((s) => s.id === ref.sessionId)?.title ??
+        "";
+      const wasOpen = sameRef(ref, selectedRef.current);
       try {
         await api.deleteSession(ref);
-        if (sameRef(ref, selectedRef.current)) close();
+        if (wasOpen) close();
+        setDeleted({ ref, title, wasOpen });
         await refresh();
       } catch (e) {
         setError(String(e));
@@ -247,15 +301,22 @@ export function useSpecsApp() {
     [close, projects, refresh],
   );
 
-  /** Delete a project with all its sessions, after asking. */
+  const undoDelete = useCallback(async () => {
+    if (!deleted) return;
+    setDeleted(null);
+    try {
+      await api.restoreSession(deleted.ref);
+      await refresh();
+      if (deleted.wasOpen && !selectedRef.current) await open(deleted.ref);
+    } catch (e) {
+      setError(String(e));
+    }
+  }, [deleted, open, refresh]);
+  const forgetDeleted = useCallback(() => setDeleted(null), []);
+
+  /** Delete a project with all its sessions; the page asks first. */
   const deleteProject = useCallback(
     async (project: string) => {
-      const count = projects.find((p) => p.name === project)?.sessions.length ?? 0;
-      const ok = await confirmAction(
-        `Delete the project "${project}" and its ${count} session${count === 1 ? "" : "s"}, with their diagrams? This cannot be undone.`,
-        "Delete project",
-      );
-      if (!ok) return;
       try {
         await api.deleteProject(project);
         if (selectedRef.current?.project === project) close();
@@ -264,7 +325,7 @@ export function useSpecsApp() {
         setError(String(e));
       }
     },
-    [close, projects, refresh],
+    [close, refresh],
   );
 
   const renameSession = useCallback(
@@ -280,42 +341,61 @@ export function useSpecsApp() {
     [refresh],
   );
 
+  /** Send a message in the open session. */
   const send = useCallback(
-    async (text: string, attachments?: Attachment[]) => {
+    async (message: Draft) => {
       if (!selected || !session) return;
-      const sessionId = selected.sessionId;
-      dispatch({ type: "chat", sessionId, action: { type: "sent", text } });
       const provider = models.find((m) => m.id === selectedModel)?.provider;
-      if (!session.meta.started && provider) {
+      const change = (meta: Partial<SessionMeta>) =>
         setSession((s) =>
-          s && sameRef(selected, selectedRef.current)
-            ? { ...s, meta: { ...s.meta, started: true, provider: provider.toLowerCase() as Provider } }
-            : s,
+          s && sameRef(selected, selectedRef.current) ? { ...s, meta: { ...s.meta, ...meta } } : s,
+        );
+      if (!session.meta.started && provider)
+        change({ started: true, provider: provider.toLowerCase() as Provider });
+      const isFirstMessage = !chat.items.some((i) => i.role === "user");
+      const title = titleFromMessage(message.text);
+      if (isFirstMessage && isUnnamed(session.meta.title) && title) {
+        // Rename first: a rename holds the session, so a turn started meanwhile is refused.
+        await api.renameSession(selected, title).then(
+          (meta) => {
+            change({ title: meta.title });
+            void refresh();
+          },
+          () => {}, // Only its name: the message matters more.
         );
       }
-      const isFirstMessage = !chat.items.some((i) => i.role === "user");
-      const title = titleFromMessage(text);
-      try {
-        // Rename first: a rename holds the session, so a turn started meanwhile is refused.
-        if (isFirstMessage && session.meta.title === DEFAULT_TITLE && title) {
-          await api.renameSession(selected, title).then(refresh, () => {});
-        }
-        if (attachments?.length)
-          await api.sendMessage(selected, text, selectedModel || null, effort || null, attachments);
-        else await api.sendMessage(selected, text, selectedModel || null, effort || null);
-      } catch (e) {
-        dispatch({ type: "chat", sessionId, action: { type: "sendFailed", message: String(e) } });
-      }
+      await deliver(selected, message);
     },
-    [chat.items, effort, models, refresh, selected, selectedModel, session],
+    [chat.items, deliver, models, refresh, selected, selectedModel, session],
   );
 
-  /** Attach any file; the app removes the personal data it recognises from its text. */
+  /**
+   * Attach any file; the app removes the personal data it recognises from its text.
+   * On the start screen the file needs a session to live in: it is made here, opened
+   * with what was typed so far, and null is returned.
+   */
   const attach = useCallback(async (): Promise<Attachment | null> => {
-    if (!selected) return null;
     const path = await pickFile("Attach a file", []);
-    return path ? api.attachFile(selected, path) : null;
-  }, [selected]);
+    if (!path) return null;
+    if (selected) return api.attachFile(selected, path);
+    const meta = await api.createSession(startProject, DEFAULT_TITLE);
+    const ref = { project: startProject, sessionId: meta.id };
+    let file: Attachment;
+    try {
+      file = await api.attachFile(ref, path);
+    } catch (e) {
+      await api.deleteSession(ref).catch(() => {});
+      throw e;
+    }
+    setDrafts((all) => ({
+      ...all,
+      [START]: EMPTY_DRAFT,
+      [meta.id]: { ...draftOf(all, START), attachments: [file] },
+    }));
+    openNew(ref, meta);
+    void refresh();
+    return null;
+  }, [openNew, refresh, selected, startProject]);
 
   const setSessionDatabase = useCallback(
     /** `ref`: the session to change, when it may no longer be the open one. */
@@ -372,6 +452,17 @@ export function useSpecsApp() {
       .map(([id]) => id),
     error,
     dismissError: () => setError(null),
+    listError,
+    refresh,
+    loadError,
+    /** What is typed for the open session, or on the start screen. */
+    draft: draftOf(drafts, draftKey),
+    setDraft,
+    startProject,
+    setStartProject,
+    deleted,
+    undoDelete,
+    forgetDeleted,
     open,
     close,
     createProject,
@@ -379,7 +470,6 @@ export function useSpecsApp() {
     moveSession,
     pinSession,
     pinProject,
-    createSession,
     startSession,
     renameProject,
     deleteSession,
@@ -400,7 +490,6 @@ export function useSpecsApp() {
     login,
     setSessionDatabase,
     setSessionAccess,
-    refresh,
     sessionProvider,
   };
 }

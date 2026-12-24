@@ -57,7 +57,7 @@ function actions() {
 }
 
 describe("DatabaseCustomizations", () => {
-  it("adds client modules to a database outside projects and installs them on it", async () => {
+  it("adds custom modules to a database outside projects and installs them on it", async () => {
     const a = actions();
     render(<DatabaseCustomizations database="specs_sales" actions={a} onClose={() => {}} />);
 

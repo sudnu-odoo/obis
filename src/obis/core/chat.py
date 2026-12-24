@@ -10,11 +10,11 @@ from pathlib import Path
 from obis.core import errors, guides, project_context, skills
 from obis.core.adapters import adapter
 from obis.core.assistant import AssistantConfig, DiagramTools, LineParser, TurnSpec
-from obis.core.events import ChatEvent, Conversation, Finished, Warning
+from obis.core.events import ChatEvent, ContextSize, Conversation, Finished, Usage, Warning
 from obis.core.providers import Provider
 from obis.core.runner import CliTurn, run_turn
 from obis.core.transcript import Assistant, Error, TranscriptEntry, TurnRecorder, User
-from obis.core.workspace import Access, Hosting, SessionMeta, Workspace
+from obis.core.workspace import Access, ContextUse, Hosting, SessionMeta, Workspace
 from obis.runtime.version import parse_or_none
 
 COMPACT = "/compact"
@@ -54,12 +54,23 @@ class Prompt:
     access: Access = "auto"
 
     def render(self) -> str:
-        head = [_hosting_line(self.hosting, self.version), _ACCESS_LINES[self.access]]
+        head = [self._hosting(), _ACCESS_LINES[self.access]]
         head += [line for line in (_compare_line(self.text), self.handover, self.skills) if line]
         head_text = "\n".join(head)
         if self.project is not None:
             return f"{head_text}\n{self.project}\n\n{self.text}"
         return f"{head_text}\n\n{self.text}"
+
+    def _hosting(self) -> str:
+        """A version named in the message goes before the one the session is about: one
+        session can hold questions on several."""
+        match mentioned_versions(self.text):
+            case []:
+                return _hosting_line(self.hosting, self.version)
+            case [(version, hosting)]:
+                return _hosting_line(hosting, version)
+            case _:
+                return "[Hosting: this message is about several versions, named below.]"
 
 
 def _hosting_line(hosting: Hosting | None, version: str | None) -> str:
@@ -73,7 +84,7 @@ def _hosting_line(hosting: Hosting | None, version: str | None) -> str:
         return f"[Hosting: Odoo.sh{odoo}. Custom modules with Python are possible.]"
     return (
         f"[Hosting: not chosen yet{odoo}. Ask whether the client is on Odoo Online or Odoo.sh "
-        "before the feasibility check.]"
+        "only if the answer depends on it.]"
     )
 
 
@@ -106,7 +117,7 @@ def _compare_line(text: str) -> str | None:
     named = " and ".join(f"{branch} ({_HOSTING_NAMES[hosting]})" for branch, hosting in versions)
     return (
         f"[Odoo source to use: {named}. Read it by passing each as `version` to odoo_model "
-        "and odoo_where_used. No database is needed for this.]"
+        "and odoo_where_used, or two of them to odoo_compare. No database is needed for this.]"
     )
 
 
@@ -189,7 +200,8 @@ def _prepare_context(
     except Exception as e:
         project_prompt = None
         warnings.append(
-            f"The project context could not be read, so this message goes without it: {e}"
+            "The project's instructions and files could not be read, so this message goes "
+            f"without them: {e}"
         )
     if warnings:
         workspace.append_transcript(session_id, [Error(message=m) for m in warnings])
@@ -278,7 +290,8 @@ def _run_and_record(
     cancel: threading.Event,
 ) -> Finished:
     recorder = TurnRecorder()
-    state = _TurnState()
+    before = meta.context or ContextUse(tokens=0)
+    state = _TurnState(context=before.model_copy())
 
     def handle(event: ChatEvent) -> None:
         if isinstance(event, Finished) and event.is_error and event.message:
@@ -288,6 +301,10 @@ def _run_and_record(
         recorder.push(event)
         if isinstance(event, Conversation):
             state.conversation_id = event.id
+        if isinstance(event, ContextSize):
+            state.context.tokens = event.tokens
+        if isinstance(event, Usage) and event.context_window:
+            state.context.window = event.context_window
         if isinstance(event, Finished):
             state.finished = event
         else:
@@ -297,6 +314,8 @@ def _run_and_record(
     workspace.append_transcript(meta.id, recorder.finish())
     if state.conversation_id is not None:
         workspace.set_conversation_id(meta.id, state.conversation_id)
+    if state.context != before:
+        workspace.set_context(meta.id, state.context)
     if state.conversation_exists and not meta.started:
         workspace.mark_started(meta.id)
     # run_turn guarantees a Finished; the fallback only guards a broken invariant.
@@ -305,6 +324,7 @@ def _run_and_record(
 
 @dataclass
 class _TurnState:
+    context: ContextUse
     conversation_exists: bool = False
     conversation_id: str | None = None
     finished: Finished | None = None

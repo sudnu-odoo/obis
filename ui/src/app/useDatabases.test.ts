@@ -13,6 +13,7 @@ vi.mock("../lib/api", () => ({
     addProjectModuleFolder: vi.fn(async () => ({})),
     importProjectStudio: vi.fn(async () => []),
     installProjectModules: vi.fn(async () => {}),
+    deleteDatabase: vi.fn(async () => {}),
   },
 }));
 const mocked = vi.mocked(api);
@@ -32,5 +33,26 @@ describe("useDatabases", () => {
     expect(mocked.addProjectModuleFolder).toHaveBeenCalledWith(".databases/b", "/home/odoo/acme");
     expect(mocked.installProjectModules).toHaveBeenCalledWith(".databases/b");
     expect(mocked.importProjectStudio).not.toHaveBeenCalled();
+  });
+
+  it("tells whether a database was really deleted", async () => {
+    const db = { name: "specs_sales" } as never;
+    const { result } = renderHook(() => useDatabases());
+    mocked.deleteDatabase.mockRejectedValueOnce("The database is in use.");
+    let gone: boolean | undefined;
+    await act(async () => void (gone = await result.current.remove(db)));
+    expect(gone).toBe(false);
+    expect(result.current.error).toBe("The database is in use.");
+    await act(async () => void (gone = await result.current.remove(db)));
+    expect(gone).toBe(true);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("stops saying the list cannot be read once it can", async () => {
+    mocked.listDatabases.mockRejectedValueOnce("Obis stopped responding.");
+    const { result } = renderHook(() => useDatabases());
+    await waitFor(() => expect(result.current.listError).toBe("Obis stopped responding."));
+    await act(() => result.current.reload());
+    expect(result.current.listError).toBeNull();
   });
 });

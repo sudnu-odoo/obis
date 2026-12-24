@@ -100,9 +100,22 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
   async function duplicate(id: string) {
     const made = await run("duplicate", () => actions.duplicate(id));
     if (!made) return;
+    setSelected([]);
     await reload();
     await open(made.id);
     setToast(`Duplicated as ${made.name}`);
+  }
+  async function duplicateAll(list: SkillInfo[]) {
+    if (list.length === 1) return duplicate(list[0].id);
+    const done = await run("duplicate", async () => {
+      for (const s of list) await actions.duplicate(s.id);
+      return true;
+    });
+    if (done) {
+      setSelected([]);
+      setToast(`Duplicated ${list.length} skills`);
+    }
+    await reload();
   }
   async function exportSkill(skill: SkillInfo) {
     const dest = await actions.pickSavePath(`${skill.id}.md`);
@@ -136,9 +149,8 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   const start = currentPage * PAGE_SIZE;
   const shown = filtered.slice(start, start + PAGE_SIZE);
-  const own = shown.filter((s) => !s.builtIn);
   const chosen = all.filter((s) => selected.includes(s.id));
-  const allOwnChosen = own.length > 0 && own.every((s) => selected.includes(s.id));
+  const allShownChosen = shown.every((s) => selected.includes(s.id));
 
   if (editing)
     return (
@@ -195,73 +207,97 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
           </button>
         </div>
       )}
-      <div className="database-controls">
-        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => startNew()}>
-          New skill
-        </button>
-        <button type="button" className="btn" disabled={busy !== null} onClick={() => setWriting(true)}>
-          <Icon name="wand" size={14} /> Write with AI
-        </button>
-        <FacetSearch
-          label="Search skills"
-          fields={SEARCH_FIELDS}
-          facets={facets}
-          onChange={(next) => {
-            setFacets(next);
-            setPage(0);
-          }}
-        />
-        {filtered.length > 0 && (
-          <nav className="database-pager" aria-label="Skill pages">
-            <span>
-              {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} / {filtered.length}
-            </span>
-            <button
-              type="button"
-              className="pager-btn"
-              aria-label="Previous"
-              disabled={currentPage === 0}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              <Icon name="chevron" size={16} />
-            </button>
-            <button
-              type="button"
-              className="pager-btn"
-              aria-label="Next"
-              disabled={start + PAGE_SIZE >= filtered.length}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              <Icon name="chevron" size={16} />
-            </button>
-          </nav>
-        )}
-      </div>
+      <div className="list-head">
+        <div className="database-controls">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy !== null}
+            onClick={() => startNew()}
+          >
+            New skill
+          </button>
+          <button type="button" className="btn" disabled={busy !== null} onClick={() => setWriting(true)}>
+            <Icon name="wand" size={14} /> Write with AI
+          </button>
+          <FacetSearch
+            label="Search skills"
+            fields={SEARCH_FIELDS}
+            facets={facets}
+            onChange={(next) => {
+              setFacets(next);
+              setPage(0);
+            }}
+          />
+          {filtered.length > 0 && (
+            <nav className="database-pager" aria-label="Skill pages">
+              <span>
+                {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} / {filtered.length}
+              </span>
+              <button
+                type="button"
+                className="pager-btn"
+                aria-label="Previous"
+                disabled={currentPage === 0}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                <Icon name="chevron" size={16} />
+              </button>
+              <button
+                type="button"
+                className="pager-btn"
+                aria-label="Next"
+                disabled={start + PAGE_SIZE >= filtered.length}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                <Icon name="chevron" size={16} />
+              </button>
+            </nav>
+          )}
+        </div>
 
-      <div className="list-control">
-        {chosen.length > 0 ? (
-          <div className="list-selection" role="toolbar" aria-label="Selected skills">
-            <button
-              type="button"
-              className="list-selection-count"
-              aria-label="Clear selection"
-              onClick={() => setSelected([])}
-            >
-              {chosen.length} selected <span aria-hidden="true">✕</span>
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => setDeleting(chosen)}>
-              <Icon name="trash" size={14} /> Delete
-            </button>
-          </div>
-        ) : (
-          <span className="list-count" aria-live="polite">
-            {skills === null
-              ? ""
-              : facets.length
-                ? `${filtered.length} matching`
-                : `${all.length} skills, ${all.filter((s) => !s.builtIn).length} of your own`}
-          </span>
-        )}
+        <div className="list-control">
+          {chosen.length > 0 ? (
+            <div className="list-selection" role="toolbar" aria-label="Selected skills">
+              <button
+                type="button"
+                className="list-selection-count"
+                aria-label="Clear selection"
+                onClick={() => setSelected([])}
+              >
+                {chosen.length} selected <span aria-hidden="true">✕</span>
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy !== null}
+                onClick={() => void duplicateAll(chosen)}
+              >
+                <Icon name="copy" size={14} /> Duplicate
+              </button>
+              {chosen.some((s) => s.builtIn) ? (
+                <span className="context-hint">Built-in skills cannot be deleted.</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={busy !== null}
+                  onClick={() => setDeleting(chosen)}
+                >
+                  <Icon name="trash" size={14} /> Delete
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className="list-count" aria-live="polite">
+              {skills === null
+                ? ""
+                : facets.length
+                  ? `${filtered.length} matching`
+                  : `${all.length} skills, ${all.filter((s) => !s.builtIn).length} of your own`}
+            </span>
+          )}
+        </div>
       </div>
 
       {skills === null ? (
@@ -282,11 +318,10 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
               <th className="odoo-list-check">
                 <input
                   type="checkbox"
-                  aria-label="Select all your skills"
-                  checked={allOwnChosen}
-                  disabled={own.length === 0}
+                  aria-label="Select all skills"
+                  checked={allShownChosen}
                   onChange={() =>
-                    setSelected(allOwnChosen ? [] : [...new Set([...selected, ...own.map((s) => s.id)])])
+                    setSelected(allShownChosen ? [] : [...new Set([...selected, ...shown.map((s) => s.id)])])
                   }
                 />
               </th>
@@ -309,8 +344,6 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
                   <input
                     type="checkbox"
                     aria-label={`Select ${s.name}`}
-                    title={s.builtIn ? "Built-in skills cannot be deleted" : undefined}
-                    disabled={s.builtIn}
                     checked={selected.includes(s.id)}
                     onChange={() =>
                       setSelected((list) =>

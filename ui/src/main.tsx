@@ -3,6 +3,8 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import DiagramWindow from "./DiagramWindow";
 import type { DiagramTarget } from "./lib/types";
+import "@fontsource-variable/geist/wght.css";
+import "@fontsource-variable/geist/wght-italic.css";
 import "./styles.css";
 // Before Excalidraw draws anything: WebKitGTK lacks the canvas filter it needs in dark mode.
 import "./lib/canvasImageFilter";

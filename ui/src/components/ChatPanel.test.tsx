@@ -1,6 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import type { ChatItem } from "../chat/chatState";
+import { EMPTY_DRAFT, type Draft } from "../chat/drafts";
 import ChatPanel, { type ChatPanelProps } from "./ChatPanel";
 
 const MODELS = [
@@ -8,20 +11,26 @@ const MODELS = [
   { id: "opus", label: "Opus 5.5", provider: "Claude", locked: false },
 ];
 
-function setup(overrides: Partial<ChatPanelProps> = {}) {
-  const props: ChatPanelProps = {
+type PanelProps = Omit<ChatPanelProps, "draft" | "onDraftChange"> & { typed?: Draft };
+
+/** The panel with its draft kept beside it, as the app does. */
+function Panel({ typed = EMPTY_DRAFT, ...props }: PanelProps) {
+  const [draft, setDraft] = useState(typed);
+  return <ChatPanel {...props} draft={draft} onDraftChange={setDraft} />;
+}
+
+function setup(overrides: Partial<PanelProps> = {}) {
+  const props: PanelProps = {
     items: [],
     running: false,
-    hasSession: true,
     onSend: vi.fn(),
     onStop: vi.fn(),
     models: MODELS,
     selectedModel: "sonnet",
     onModelChange: vi.fn(),
-    usage: { inputTokens: 0, outputTokens: 0 },
     ...overrides,
   };
-  render(<ChatPanel {...props} />);
+  render(<Panel {...props} />);
   return props;
 }
 
@@ -45,7 +54,7 @@ describe("ChatPanel", () => {
     expect(await screen.findByText("quotation.pdf")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Attached" })).toHaveTextContent("2 pages · 5 items removed");
     await userEvent.type(input(), "Map this report{Enter}");
-    expect(props.onSend).toHaveBeenCalledWith("Map this report", [QUOTE]);
+    expect(props.onSend).toHaveBeenCalledWith({ text: "Map this report", attachments: [QUOTE] });
     expect(screen.queryByText("quotation.pdf")).not.toBeInTheDocument();
   });
 
@@ -56,7 +65,7 @@ describe("ChatPanel", () => {
     expect(await screen.findByRole("group", { name: "Attached" })).toHaveTextContent("scan: layout only");
     await userEvent.click(screen.getByRole("button", { name: "Remove quotation.pdf" }));
     await userEvent.type(input(), "hi{Enter}");
-    expect(props.onSend).toHaveBeenCalledWith("hi");
+    expect(props.onSend).toHaveBeenCalledWith({ text: "hi", attachments: [] });
   });
 
   it("shows why a file could not be attached", async () => {
@@ -68,7 +77,7 @@ describe("ChatPanel", () => {
   it("sends the trimmed message on Enter and clears the box", async () => {
     const props = setup();
     await userEvent.type(input(), "  Add a field  {Enter}");
-    expect(props.onSend).toHaveBeenCalledWith("Add a field");
+    expect(props.onSend).toHaveBeenCalledWith({ text: "Add a field", attachments: [] });
     expect(input()).toHaveValue("");
   });
 
@@ -113,17 +122,89 @@ describe("ChatPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Not logged in");
   });
 
-  it("is disabled until a session is open", () => {
-    setup({ hasSession: false });
+  it("cannot be written in while the session opens", () => {
+    setup({ loading: true });
     expect(input()).toBeDisabled();
-    expect(screen.getByText(/New session \(Ctrl\+N\)/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Opening…");
+  });
+
+  it("says why a session could not be opened, and tries again", async () => {
+    const props = setup({ loadError: "The file is damaged.", onReload: vi.fn() });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This session could not be opened. The file is damaged.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(props.onReload).toHaveBeenCalled();
+  });
+
+  it("shows the ways to begin only until something is said, and puts the chosen one in the box", async () => {
+    setup({
+      welcome: (begin) => (
+        <>
+          <button onClick={() => begin("/process-map Draw ")}>Draw</button>
+          <button onClick={() => begin("/dev-spec ")}>Spec</button>
+        </>
+      ),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Draw" }));
+    expect(input()).toHaveValue("/process-map Draw ");
+    await waitFor(() => expect(input()).toHaveFocus());
+    await userEvent.type(input(), "returns");
+    await userEvent.click(screen.getByRole("button", { name: "Spec" }));
+    expect(input()).toHaveValue("/dev-spec returns");
+  });
+
+  it("shows no ways to begin once the conversation started", () => {
+    setup({ items: [{ role: "user", text: "Hi" }], welcome: () => <p>Begin here</p> });
+    expect(screen.queryByText("Begin here")).not.toBeInTheDocument();
+  });
+
+  it("offers to ask again after a failed answer", async () => {
+    const props = setup({
+      items: [
+        { role: "user", text: "Hi" },
+        { role: "error", message: "The assistant stopped." },
+      ],
+      onAskAgain: vi.fn(),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(props.onAskAgain).toHaveBeenCalled();
+    expect(props.onSend).not.toHaveBeenCalled();
+  });
+
+  it("sends the text that came back after a message that never left", async () => {
+    const props = setup({
+      typed: { text: "Compare 18 and 19", attachments: [] },
+      items: [{ role: "error", message: "Your message was not sent.", unsent: true }],
+      onAskAgain: vi.fn(),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(props.onSend).toHaveBeenCalledWith({ text: "Compare 18 and 19", attachments: [] });
+    expect(props.onAskAgain).not.toHaveBeenCalled();
+  });
+
+  it("offers to copy each finished answer, and to ask again only for the last", () => {
+    const items = [
+      { role: "user" as const, text: "One" },
+      { role: "assistant" as const, text: "First" },
+      { role: "user" as const, text: "Two" },
+      { role: "assistant" as const, text: "Second" },
+    ];
+    setup({ items, onAskAgain: vi.fn() });
+    expect(screen.getAllByRole("button", { name: "Copy" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Ask again" })).toHaveLength(1);
+  });
+
+  it("offers nothing on an answer still being written", () => {
+    setup({ running: true, items: [{ role: "assistant", text: "Fir" }] });
+    expect(screen.queryByRole("button", { name: "Copy" })).not.toBeInTheDocument();
   });
 });
 
 describe("ChatPanel formatting", () => {
   it("renders assistant markdown instead of raw symbols", () => {
     const { container } = render(
-      <ChatPanel
+      <Panel
         items={[
           {
             role: "assistant",
@@ -131,7 +212,6 @@ describe("ChatPanel formatting", () => {
           },
         ]}
         running={false}
-        hasSession
         onSend={vi.fn()}
         onStop={vi.fn()}
       />,
@@ -145,10 +225,9 @@ describe("ChatPanel formatting", () => {
 
   it("never renders raw HTML from the assistant", () => {
     const { container } = render(
-      <ChatPanel
+      <Panel
         items={[{ role: "assistant", text: 'Hi <img src=x onerror="alert(1)"> <b>bold</b>' }]}
         running={false}
-        hasSession
         onSend={vi.fn()}
         onStop={vi.fn()}
       />,
@@ -158,10 +237,9 @@ describe("ChatPanel formatting", () => {
 
   it("opens links outside the app", () => {
     render(
-      <ChatPanel
+      <Panel
         items={[{ role: "assistant", text: "[docs](https://www.odoo.com/documentation)" }]}
         running={false}
-        hasSession
         onSend={vi.fn()}
         onStop={vi.fn()}
       />,
@@ -171,10 +249,9 @@ describe("ChatPanel formatting", () => {
 
   it("keeps the user's own text as typed", () => {
     render(
-      <ChatPanel
+      <Panel
         items={[{ role: "user", text: "**not bold**" }]}
         running={false}
-        hasSession
         onSend={vi.fn()}
         onStop={vi.fn()}
       />,
@@ -184,13 +261,13 @@ describe("ChatPanel formatting", () => {
 });
 
 describe("ChatPanel progress", () => {
-  const props = { hasSession: true, onSend: vi.fn(), onStop: vi.fn() };
+  const props = { onSend: vi.fn(), onStop: vi.fn() };
 
   it("shows a thinking indicator until the answer starts", () => {
-    const { rerender } = render(<ChatPanel {...props} running items={[{ role: "user", text: "hi" }]} />);
+    const { rerender } = render(<Panel {...props} running items={[{ role: "user", text: "hi" }]} />);
     expect(screen.getByRole("status")).toHaveTextContent("Thinking");
     rerender(
-      <ChatPanel
+      <Panel
         {...props}
         running
         items={[
@@ -199,13 +276,13 @@ describe("ChatPanel progress", () => {
         ]}
       />,
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    rerender(<ChatPanel {...props} running={false} items={[{ role: "user", text: "hi" }]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Writing the answer");
+    rerender(<Panel {...props} running={false} items={[{ role: "user", text: "hi" }]} />);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("shows the stop button as busy while answering", () => {
-    render(<ChatPanel {...props} running items={[]} />);
+    render(<Panel {...props} running items={[]} />);
     expect(screen.getByRole("button", { name: "Stop" })).toHaveAttribute("aria-busy", "true");
   });
 });
@@ -261,7 +338,7 @@ describe("ChatPanel model picker and usage", () => {
     expect([...marks].map((m) => m.textContent)).toEqual(["/returns"]);
     await userEvent.clear(input());
     await userEvent.type(input(), "/returns check this{Enter}");
-    expect(props.onSend).toHaveBeenCalledWith("/returns check this");
+    expect(props.onSend).toHaveBeenCalledWith({ text: "/returns check this", attachments: [] });
   });
 
   it("closes the model menu with Escape", async () => {
@@ -355,60 +432,18 @@ describe("ChatPanel model picker and usage", () => {
     expect(modelButton()).toBeDisabled();
   });
 
-  it("shows token usage under the composer until plan limits are known", () => {
-    setup({ usage: { inputTokens: 1234, outputTokens: 567 } });
-    const usage = screen.getByText(/tokens/i);
-    expect(usage).toHaveTextContent("1,234");
-    expect(usage).toHaveTextContent("567");
-  });
-
-  it("hides the usage line before any tokens are used", () => {
-    setup({ usage: { inputTokens: 0, outputTokens: 0 } });
-    expect(screen.queryByText(/tokens/i)).not.toBeInTheDocument();
-  });
-
-  it("shows a small plan-limit meter that opens the usage details", async () => {
-    const now = Date.now() / 1000;
-    setup({
-      usage: { inputTokens: 1234, outputTokens: 567 },
-      plan: {
-        five_hour: { utilization: 0.21, resets_at: now + 2 * 3600 + 14 * 60 },
-        seven_day: { utilization: 0.71, resets_at: now + 3 * 86400 },
-      },
-    });
-    // Both limits on the line itself: the 5-hour window and the week.
-    expect(screen.getByRole("meter", { name: "5-hour limit" })).toHaveAttribute("aria-valuenow", "21");
-    expect(screen.getByRole("meter", { name: "Weekly limit" })).toHaveAttribute("aria-valuenow", "71");
-    expect(screen.getByRole("button", { name: /usage/i })).toHaveTextContent(/5h\s*21%.*Week\s*71%/);
-    expect(screen.queryByText(/tokens/i)).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: /usage/i }));
-    const details = screen.getByRole("dialog", { name: "Usage" });
-    expect(details).toHaveTextContent(/5-hour limit/);
-    expect(details).toHaveTextContent(/resets in 2h 1[34]m/);
-    expect(details).toHaveTextContent(/Weekly/);
-    expect(details).toHaveTextContent("71%");
-  });
-
   it("shows Thinking… only when no running step already shows the work", () => {
     const { rerender } = render(
-      <ChatPanel
-        items={[{ role: "user", text: "Hi" }]}
-        running
-        hasSession
-        onSend={vi.fn()}
-        onStop={vi.fn()}
-      />,
+      <Panel items={[{ role: "user", text: "Hi" }]} running onSend={vi.fn()} onStop={vi.fn()} />,
     );
     expect(screen.getByRole("status")).toHaveTextContent("Thinking");
     rerender(
-      <ChatPanel
+      <Panel
         items={[
           { role: "user", text: "Hi" },
           { role: "tool", name: "Read", status: "running" },
         ]}
         running
-        hasSession
         onSend={vi.fn()}
         onStop={vi.fn()}
       />,
@@ -416,18 +451,7 @@ describe("ChatPanel model picker and usage", () => {
     expect(screen.queryByText("Thinking…")).not.toBeInTheDocument();
   });
 
-  it("shows no usage at all for Antigravity", () => {
-    const now = Date.now() / 1000;
-    setup({
-      showUsage: false,
-      usage: { inputTokens: 1234, outputTokens: 567 },
-      plan: { five_hour: { utilization: 0.21, resets_at: now + 3600 }, seven_day: null },
-    });
-    expect(screen.queryByRole("meter")).not.toBeInTheDocument();
-    expect(screen.queryByText(/tokens|limit/i)).not.toBeInTheDocument();
-  });
-
-  it("says when the spec is drawn, with a way to open it", async () => {
+  it("says when the drawing is ready, with a way to open it", async () => {
     const onOpenSpec = vi.fn();
     setup({
       onOpenSpec,
@@ -438,11 +462,60 @@ describe("ChatPanel model picker and usage", () => {
         { role: "assistant", text: "Done." },
       ],
     });
-    await userEvent.click(screen.getByRole("button", { name: "Open spec" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open drawing" }));
     expect(onOpenSpec).toHaveBeenCalled();
   });
 
-  it("shows no spec card while it is being drawn or when drawing failed", () => {
+  it("offers a drawing made step by step once, when the turn is over", () => {
+    const items: ChatItem[] = [
+      { role: "user", text: "Draw it" },
+      { role: "tool", name: "mcp__specs__diagram_add_box", status: "ok" },
+      { role: "assistant", text: "Now the arrows." },
+      { role: "tool", name: "mcp__specs__diagram_add_arrow", status: "ok" },
+      { role: "assistant", text: "Done." },
+    ];
+    const props = { items, onOpenSpec: vi.fn(), onSend: vi.fn(), onStop: vi.fn() };
+    const { rerender } = render(<Panel {...props} running />);
+    expect(screen.queryByRole("button", { name: "Open drawing" })).not.toBeInTheDocument();
+    rerender(<Panel {...props} running={false} />);
+    expect(screen.getAllByRole("button", { name: "Open drawing" })).toHaveLength(1);
+  });
+
+  it("scrolls to the end again when the answer's buttons appear", () => {
+    const items: ChatItem[] = [
+      { role: "user", text: "Hi" },
+      { role: "assistant", text: "Hello." },
+    ];
+    const props = { items, onSend: vi.fn(), onStop: vi.fn() };
+    const { container, rerender } = render(<Panel {...props} running />);
+    const list = container.querySelector(".chat-messages")!;
+    Object.defineProperty(list, "scrollHeight", { value: 900 });
+    rerender(<Panel {...props} running={false} />);
+    expect(list.scrollTop).toBe(900);
+  });
+
+  it("keeps following the answer unless the person scrolls up", () => {
+    const answer = (text: string): ChatItem[] => [{ role: "assistant", text }];
+    const props = { running: true, onSend: vi.fn(), onStop: vi.fn() };
+    const { container, rerender } = render(<Panel {...props} items={answer("a")} />);
+    const list = container.querySelector(".chat-messages")!;
+    const grow = (height: number) =>
+      Object.defineProperty(list, "scrollHeight", { value: height, configurable: true });
+    grow(900);
+    rerender(<Panel {...props} items={answer("ab")} />);
+    grow(2000); // more words came before the browser reported our own scrolling
+    fireEvent.scroll(list);
+    rerender(<Panel {...props} items={answer("abc")} />);
+    expect(list.scrollTop).toBe(2000);
+
+    fireEvent.scroll(list);
+    list.scrollTop = 500;
+    fireEvent.scroll(list);
+    rerender(<Panel {...props} items={answer("abcd")} />);
+    expect(list.scrollTop).toBe(500);
+  });
+
+  it("shows no drawing card while it is being drawn or when drawing failed", () => {
     setup({
       onOpenSpec: vi.fn(),
       items: [
@@ -450,7 +523,7 @@ describe("ChatPanel model picker and usage", () => {
         { role: "tool", name: "mcp__specs__spec_build", status: "running" },
       ],
     });
-    expect(screen.queryByRole("button", { name: "Open spec" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open drawing" })).not.toBeInTheDocument();
   });
 });
 
@@ -466,19 +539,36 @@ describe("ChatPanel bottom bar", () => {
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(input()).toHaveValue("Compare /version-saas-19.3 ");
     await userEvent.keyboard("{Enter}");
-    expect(props.onSend).toHaveBeenCalledWith("Compare /version-saas-19.3");
+    expect(props.onSend).toHaveBeenCalledWith({ text: "Compare /version-saas-19.3", attachments: [] });
+  });
+
+  it("can still compact a session that was opened again, before its next answer", () => {
+    setup({ onCompact: vi.fn(), items: [{ role: "user", text: "Hi" }] });
+    expect(screen.getByRole("button", { name: "Shorten the conversation" })).toBeEnabled();
+  });
+
+  it("says where the conversation was shortened", () => {
+    setup({ items: [{ role: "user", text: "/compact" }, { role: "summarized" }] });
+    expect(screen.getByText(/Conversation shortened/)).toBeInTheDocument();
+  });
+
+  it("marks skills, commands and versions in a sent message, not paths or unknown words", () => {
+    const { container } = render(
+      <Panel
+        items={[{ role: "user", text: "/how-to compare /version-saas-18.4. See /home/me and and/or /nope" }]}
+        skills={[{ id: "how-to", name: "How to", description: "" }]}
+        running={false}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+      />,
+    );
+    const marked = [...container.querySelectorAll(".msg-user mark")].map((m) => m.textContent);
+    expect(marked).toEqual(["/how-to", "/version-saas-18.4"]);
   });
 
   it("compacts the conversation from the context circle", async () => {
-    const props = setup({ onCompact: vi.fn(), usage: { inputTokens: 150_000, outputTokens: 0 } });
-    await userEvent.click(screen.getByRole("button", { name: /Context 75% full/ }));
+    const props = setup({ onCompact: vi.fn(), context: { tokens: 150_000, window: 1_000_000 } });
+    await userEvent.click(screen.getByRole("button", { name: /Conversation 15% full/ }));
     expect(props.onCompact).toHaveBeenCalled();
-  });
-
-  it("changes what the AI may do on the database", async () => {
-    const props = setup({ access: "auto", onAccessChange: vi.fn() });
-    await userEvent.click(screen.getByRole("button", { name: "Permissions: Auto" }));
-    await userEvent.click(screen.getByRole("menuitemradio", { name: "Read only" }));
-    expect(props.onAccessChange).toHaveBeenCalledWith("readOnly");
   });
 });

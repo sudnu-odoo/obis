@@ -13,7 +13,7 @@ export interface SessionHeaderProps {
   onRename?: (title: string) => void;
 }
 
-/** The open session's title bar: "Client / Session", and the button showing the spec. */
+/** The open session's title bar: "Project / Session", and the button showing the artifacts. */
 export default function SessionHeader({
   project,
   title,
@@ -31,8 +31,8 @@ export default function SessionHeader({
   };
   return (
     <header className="session-header">
-      <h1 className="session-crumbs" aria-label={`${project} / ${title}`}>
-        {onOpenProject ? (
+      <h1 className="session-crumbs" aria-label={project ? `${project} / ${title}` : title}>
+        {project && (
           <button
             type="button"
             className="session-crumb-project session-crumb-link"
@@ -42,12 +42,12 @@ export default function SessionHeader({
           >
             {project}
           </button>
-        ) : (
-          <span className="session-crumb-project">{project}</span>
         )}
-        <span className="session-crumb-sep" aria-hidden="true">
-          /
-        </span>
+        {project && (
+          <span className="session-crumb-sep" aria-hidden="true">
+            /
+          </span>
+        )}
         {draft !== null ? (
           <input
             className="session-crumb-input"
@@ -99,7 +99,6 @@ export default function SessionHeader({
             <path d="M9.5 2.5v11" stroke="currentColor" strokeWidth="1.3" />
           </svg>
           Artifacts
-          <kbd>Ctrl B</kbd>
         </button>
       </div>
     </header>

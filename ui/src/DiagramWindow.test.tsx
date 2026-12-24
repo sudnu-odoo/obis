@@ -15,12 +15,12 @@ vi.mock("./lib/api", () => ({
   },
 }));
 vi.mock("./components/ExcalidrawPanel", () => ({
-  default: ({ name, scene, actions }: { name: string; scene: string; actions?: React.ReactNode }) => (
+  default: ({ name, scene, leading }: { name: string; scene: string; leading?: React.ReactNode }) => (
     <div>
       <div data-testid="diagram">
         {name}|{scene}
       </div>
-      {actions}
+      {leading}
     </div>
   ),
 }));

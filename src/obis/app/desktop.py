@@ -7,6 +7,7 @@ import os
 import threading
 import webbrowser
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -33,13 +34,21 @@ class Desktop:
 
     def run(self, on_closed: Callable[[], None]) -> None:
         self._main = webview.create_window(
-            APP_NAME, self._url, width=1400, height=900, min_size=(900, 600)
+            APP_NAME,
+            self._url,
+            width=1400,
+            height=900,
+            min_size=(900, 600),
+            # pywebview blocks selecting text unless asked: answers must be copyable.
+            text_select=True,
         )
+        self._main.events.closed += self.dock_diagram
         self._main.events.closed += on_closed
         if os.environ.get("WAYLAND_DISPLAY"):
             # Native Wayland first; X11 (which needs libxcb-cursor0) only as a fallback.
             os.environ.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
         _answer_permissions_with_qt6_enums()
+        _share_one_profile()
         webview.start(gui="qt", private_mode=False, icon=str(ICON))
 
     def pick_folder(self, title: str) -> str | None:
@@ -80,7 +89,9 @@ class Desktop:
                 self._emit(DIAGRAM_SESSION_EVENT, target)
                 return
             url = f"{self._url}&diagram={quote(json.dumps(target))}"
-            self._diagram = webview.create_window(title, url, width=1100, height=800)
+            self._diagram = webview.create_window(
+                title, url, width=1100, height=800, text_select=True
+            )
             self._diagram.events.closed += self._diagram_closed
 
     def dock_diagram(self) -> None:
@@ -152,3 +163,9 @@ def _answer_permissions_with_qt6_enums() -> None:
     """pywebview answers permission requests with plain ints, which PyQt6 rejects by aborting
     the whole app (first seen when the UI copies to the clipboard)."""
     webview_qt.BrowserView.WebPage.onFeaturePermissionRequested = _answer_permission
+
+
+def _share_one_profile() -> None:
+    """pywebview gives every window its own profile on the same storage folder. Two
+    profiles on one folder block each other: opening a second window froze the first."""
+    webview_qt.QWebEngineProfile = cache(webview_qt.QWebEngineProfile)

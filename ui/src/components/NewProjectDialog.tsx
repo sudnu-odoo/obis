@@ -10,7 +10,7 @@ export interface NewProjectDialogProps {
   onCancel: () => void;
 }
 
-/** Name a new project: a group for a client's sessions. */
+/** Name a new project: a group for a project's sessions. */
 export default function NewProjectDialog({ existing, onCreate, onCancel }: NewProjectDialogProps) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +41,9 @@ export default function NewProjectDialog({ existing, onCreate, onCancel }: NewPr
         onKeyDown={(e) => e.key === "Escape" && onCancel()}
       >
         <DialogHead title="New project" onClose={onCancel} />
-        <p className="project-create-lead">Keep a client's sessions, files and instructions together.</p>
+        <p className="project-create-lead">
+          Keep this project's sessions, files, instructions and databases together.
+        </p>
         <label className="project-create-field">
           <span>Project name</span>
           <input
@@ -69,7 +71,7 @@ export default function NewProjectDialog({ existing, onCreate, onCancel }: NewPr
             Cancel
           </button>
           <button type="submit" className="btn btn-primary" disabled={saving || !name.trim()}>
-            {saving ? "Creating…" : "Create project"}
+            {saving ? "Adding…" : "Add project"}
           </button>
         </div>
       </form>

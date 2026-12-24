@@ -106,7 +106,7 @@ export default function ProjectDatabases({
   async function addTo(names: string[], customization: Customization) {
     const path =
       customization === "clientModules"
-        ? await actions.pickFolder("Folder of the client's modules")
+        ? await actions.pickFolder("Folder of the custom modules")
         : await actions.pickFile("Studio import", ZIP);
     if (!path) return;
     await run("install", async () => {
@@ -329,7 +329,7 @@ export default function ProjectDatabases({
                           {d.label}
                         </button>
                         {d.isDefault && (
-                          <span className="tag" title="New sessions in this project use it">
+                          <span className="tag" title="New sessions of this project use it">
                             Default
                           </span>
                         )}

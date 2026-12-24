@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appsText, sizeText, usedText } from "./odooApps";
+import { appOf, appsText, sizeText, usedText } from "./odooApps";
 
 describe("database texts", () => {
   it("names apps the way people know them", () => {
@@ -15,4 +15,14 @@ describe("database texts", () => {
     expect(usedText(now - 3 * 86_400_000, now)).toBe("used 3 days ago");
     expect(usedText(0, now)).toBe("never used");
   });
+});
+
+it("names the app a module or model belongs to, or nothing", () => {
+  expect(["sale.order", "sale_stock", "hr.leave", "web_studio"].map(appOf)).toEqual([
+    "Sales",
+    "Sales",
+    "Time Off",
+    "Studio",
+  ]);
+  expect(appOf("ir.actions.server")).toBeUndefined();
 });

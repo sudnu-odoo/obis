@@ -138,7 +138,7 @@ function ProjectContents({
           <SessionComposer project={name} onStart={(text) => onStartSession(name, text)} />
           {error && (
             <div role="alert" className="project-error">
-              Could not load the project: {error}
+              This project could not be read. {error}
               <button className="btn btn-small" onClick={refresh}>
                 Try again
               </button>
@@ -174,7 +174,7 @@ function ProjectContents({
             rows={["instructions", "memory", "files"]}
             onChanged={refresh}
           />
-          <ul className="context-rows" aria-label="Project results">
+          <ul className="context-rows" aria-label="Project artifacts">
             <SideRow
               icon="shapes"
               label="Artifacts"
@@ -282,7 +282,7 @@ function SessionComposer({ project, onStart }: { project: string; onStart: (text
     >
       <textarea
         aria-label="New session"
-        placeholder={`New session in ${project}`}
+        placeholder={`New session for ${project}`}
         rows={2}
         value={text}
         onChange={(e) => setText(e.target.value)}

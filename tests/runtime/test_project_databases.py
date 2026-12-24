@@ -107,6 +107,23 @@ def test_new_chats_use_the_default_database(project):
     assert project.prepare(project.chat()) == second != first
 
 
+def test_a_session_is_about_the_version_of_the_database_it_uses(project):
+    old = new_project_database("Old", False, False).model_copy(update={"version": "18.0"})
+    first = pdb.create(project.ws, "Acme", old, project.runtime)
+    second = pdb.create(
+        project.ws, "Acme", new_project_database("New", False, False), project.runtime
+    )
+    chat = project.chat()
+    project.prepare(chat)
+    assert project.ws.session(chat).version == "18.0", "the default database, picked by itself"
+    pdb.use_database(project.ws, chat, second, project.runtime)
+    assert project.ws.session(chat).version == "19.0"
+    pdb.use_database(project.ws, chat, None, project.runtime)
+    assert project.ws.session(chat).database is None
+    prompt = project_context.prompt(project.ws, "Acme")
+    assert first != second and "Odoo versions of the project's databases: 18.0, 19.0." in prompt
+
+
 def test_a_standard_database_never_gets_the_client_modules_until_asked(project):
     project.client_module("acme_sale")
     db = pdb.create(project.ws, "Acme", new_project_database("Std", False, False), project.runtime)
@@ -156,9 +173,9 @@ def test_the_chat_shows_what_odoo_waits_for(project):
     lines = []
     project.prepare(project.chat(), lines)
     assert lines == [
-        "Creating database 19.0 named Acme client setup…",
-        "Installing client modules… 1 of 2",
-        "Installing client modules… 2 of 2",
+        "Creating database 19.0 named Acme custom setup…",
+        "Installing custom modules… 1 of 2",
+        "Installing custom modules… 2 of 2",
     ]
 
 
@@ -241,7 +258,7 @@ def test_the_version_of_a_new_database_comes_from_the_client_modules(project):
 
 def test_deleting_a_project_database_drops_it_and_the_project_forgets_it(project):
     db = project.prepare(project.chat())
-    with pytest.raises(Exception, match="not in the project"):
+    with pytest.raises(Exception, match="not one of the project"):
         pdb.delete(project.ws, "Acme", "specs_other", project.runtime)
     pdb.delete(project.ws, "Acme", db, project.runtime)
     assert project.runtime.databases() == []

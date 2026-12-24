@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ProjectInfo } from "../lib/types";
 
 type Order = { projects: string[]; sessions: string[] };
@@ -28,6 +28,12 @@ function move(items: string[], source: string, target: string, after: boolean) {
   const next = items.filter((item) => item !== source);
   next.splice(next.indexOf(target) + Number(after), 0, source);
   return next;
+}
+
+/** Where each item stands in a list; unknown ones come last. */
+function positions(items: string[]) {
+  const rank = new Map(items.map((item, index) => [item, index]));
+  return (item: string) => rank.get(item) ?? Number.MAX_SAFE_INTEGER;
 }
 
 export function useWorkspaceOrder(projects: ProjectInfo[]) {
@@ -82,18 +88,17 @@ export function useWorkspaceOrder(projects: ProjectInfo[]) {
       setOrder((current) => ({ ...current, sessions: move(current.sessions, source, target, after) })),
     [],
   );
-  const projectRank = new Map(order.projects.map((name, index) => [name, index]));
-  const sessionRank = new Map(order.sessions.map((id, index) => [id, index]));
-  const sessionPosition = (id: string) => sessionRank.get(id) ?? Number.MAX_SAFE_INTEGER;
-  const sorted = [...projects]
-    .sort(
-      (a, b) =>
-        (projectRank.get(a.name) ?? Number.MAX_SAFE_INTEGER) -
-        (projectRank.get(b.name) ?? Number.MAX_SAFE_INTEGER),
-    )
-    .map((project) => ({
-      ...project,
-      sessions: [...project.sessions].sort((a, b) => sessionPosition(a.id) - sessionPosition(b.id)),
-    }));
+  // The same list until something in it changes: readers reload on a new one.
+  const { sorted, sessionPosition } = useMemo(() => {
+    const projectPosition = positions(order.projects);
+    const sessionPosition = positions(order.sessions);
+    const sorted = [...projects]
+      .sort((a, b) => projectPosition(a.name) - projectPosition(b.name))
+      .map((project) => ({
+        ...project,
+        sessions: [...project.sessions].sort((a, b) => sessionPosition(a.id) - sessionPosition(b.id)),
+      }));
+    return { sorted, sessionPosition };
+  }, [projects, order]);
   return { projects: sorted, addProject, addSession, reorderProject, reorderSession, sessionPosition };
 }

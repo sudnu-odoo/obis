@@ -159,16 +159,11 @@ describe("VersionsPage", () => {
     );
   });
 
-  it("shows where each version's files are, and where downloads go", async () => {
+  it("keeps where the files are out of the way, on the version's name", async () => {
     render(<VersionsPage />);
     const saas = await screen.findByRole("group", { name: "Odoo saas-19.2" });
-    expect(saas).toHaveTextContent("/home/me/odoo-versions/saas-19.2");
-    expect(screen.getByRole("group", { name: "Odoo 19.0" })).toHaveTextContent(
-      "/home/me/odev/worktrees/19.0/odoo",
-    );
-    expect(screen.getByText(/Downloads go to/)).toHaveTextContent(
-      "/home/me/odoo-versions/<version>/odoo (Community) and /enterprise (Enterprise)",
-    );
+    expect(saas).not.toHaveTextContent("/home/me");
+    expect(within(saas).getByTitle("/home/me/odoo-versions/saas-19.2")).toHaveTextContent("Odoo saas-19.2");
   });
 
   it("downloads Community then Enterprise, showing each one's progress until it is ready", async () => {

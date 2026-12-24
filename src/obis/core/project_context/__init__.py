@@ -52,6 +52,7 @@ from obis.core.project_context.overview import (
     file_preview,
     open_file,
     overview,
+    session_results,
 )
 
 __all__ = [
@@ -98,6 +99,7 @@ __all__ = [
     "remove_file",
     "remove_module",
     "remove_module_folder",
+    "session_results",
     "set_default_database",
     "set_description",
     "set_included",

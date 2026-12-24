@@ -9,12 +9,13 @@ packages' own failures already speak to the person, so they reach the UI as
 
 import asyncio
 import inspect
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, get_type_hints
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from obis.app.updates import UpdateError
 from obis.core.assistants import AssistantError
@@ -28,6 +29,8 @@ class CommandError(Exception):
 
 
 _SHOWN_AS_IS = (OdooError, TurnError, AssistantError, OneShotError, UpdateError, ValueError)
+_TECHNICAL = (ValidationError, json.JSONDecodeError, UnicodeError)
+"""`ValueError`s raised by libraries, whose text is for developers."""
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,8 @@ async def dispatch(name: str, args: dict[str, Any], ctx: Any) -> Any:
             result = await found.handler(**kwargs)
         else:
             result = await asyncio.to_thread(found.handler, **kwargs)
+    except _TECHNICAL:
+        raise
     except _SHOWN_AS_IS as error:
         raise CommandError(str(error)) from error
     return to_json(result)

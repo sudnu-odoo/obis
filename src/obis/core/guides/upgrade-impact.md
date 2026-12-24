@@ -17,4 +17,4 @@ The source of each Odoo version on this computer is in a folder named by its ver
 - What works the same, what changes for users (new screens, new steps), what must be redone, what can be dropped.
 - What to test on a test copy after the upgrade (the main flows), and questions to confirm with the client.
 
-No time or effort estimates: that is the technical team's job. Use only the client's version for normal questions; compare versions only for an upgrade.
+Give a rough effort only when the person asks for it, never prices. Use only the client's version for normal questions; compare versions only for an upgrade.

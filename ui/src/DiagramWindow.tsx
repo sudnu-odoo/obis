@@ -15,8 +15,8 @@ export default function DiagramWindow({ initial }: { initial: DiagramTarget }) {
       <SessionDiagram
         sessionRef={{ project: target.project, sessionId: target.sessionId }}
         title={target.title}
-        actions={
-          <button className="btn" title="Show the diagram beside the chat again" onClick={dock}>
+        leading={
+          <button className="btn btn-small" title="Show the drawing beside the chat again" onClick={dock}>
             Back to main window
           </button>
         }

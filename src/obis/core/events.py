@@ -45,6 +45,21 @@ class Usage(BaseModel):
     kind: Literal["usage"] = "usage"
     input_tokens: int
     output_tokens: int
+    context_window: int | None = None
+    """How many tokens a conversation with this model can hold, when the CLI says so."""
+
+
+class ContextSize(BaseModel):
+    """How long the conversation is now: what the assistant reads again at every step."""
+
+    kind: Literal["context_size"] = "context_size"
+    tokens: int
+
+
+class Compacted(BaseModel):
+    """The conversation was replaced by a summary, to free room."""
+
+    kind: Literal["compacted"] = "compacted"
 
 
 class PlanUsage(BaseModel):
@@ -71,7 +86,16 @@ class Finished(BaseModel):
 
 
 ChatEvent = Annotated[
-    TextDelta | ToolStarted | ToolFinished | Conversation | Usage | PlanUsage | Warning | Finished,
+    TextDelta
+    | ToolStarted
+    | ToolFinished
+    | Conversation
+    | Usage
+    | ContextSize
+    | Compacted
+    | PlanUsage
+    | Warning
+    | Finished,
     Field(discriminator="kind"),
 ]
 

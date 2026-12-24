@@ -13,18 +13,22 @@ export function useDatabases() {
   const [owners, setOwners] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<Record<string, DatabaseBusy>>({});
   const [creating, setCreating] = useState(false);
+  /** Why the last action failed. */
   const [error, setError] = useState<string | null>(null);
+  /** Why the list could not be read; it goes away by itself once it can. */
+  const [listError, setListError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
       setDatabases(await api.listDatabases());
+      setListError(null);
       // Which project owns each database only refines the list: never let it hide the databases.
       const byProject = await api.databaseProjects().catch(() => null);
       if (byProject)
         // A fresh but equal map would re-render every reader for nothing.
         setOwners((old) => (JSON.stringify(old) === JSON.stringify(byProject) ? old : byProject));
     } catch (e) {
-      setError(String(e));
+      setListError(String(e));
     }
   }, []);
 
@@ -136,9 +140,13 @@ export function useDatabases() {
     [act],
   );
 
-  /** Delete without asking: the page confirms first. */
+  /** Delete without asking: the page confirms first. Whether it is gone. */
   const remove = useCallback(
-    (db: DatabaseInfo) => act(db.name, "deleting", () => api.deleteDatabase(db.name)),
+    async (db: DatabaseInfo) =>
+      !!(await act(db.name, "deleting", async () => {
+        await api.deleteDatabase(db.name);
+        return true;
+      })),
     [act],
   );
 
@@ -156,6 +164,7 @@ export function useDatabases() {
     busy,
     creating,
     error,
+    listError,
     dismissError: () => setError(null),
     reload,
     create,

@@ -17,13 +17,6 @@ export interface SearchPaletteProps {
 /** One line of the results: a project, or a session. */
 type Item = { kind: "project"; project: ProjectInfo } | { kind: "session"; hit: SearchHit };
 
-/** "Online · 19.2" for a session whose client hosting and version are chosen. */
-function where(hit: SearchHit): string {
-  const s = hit.session;
-  const hosting = s.hosting === "online" ? "Online" : s.hosting === "sh" ? "Odoo.sh" : null;
-  return [hosting, s.version ? s.version : null].filter(Boolean).join(" · ");
-}
-
 /** The words of the search in bold. */
 function highlight(text: string, query: string): ReactNode {
   const terms = query.split(/\s+/).filter(Boolean);
@@ -41,7 +34,7 @@ function highlight(text: string, query: string): ReactNode {
 export default function SearchPalette({ projects, onOpen, onOpenProject, onClose }: SearchPaletteProps) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
-  const { hits, loading } = useSessionSearch(query);
+  const { hits, error, loading } = useSessionSearch(query);
   const list = useRef<HTMLDivElement>(null);
 
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -122,7 +115,12 @@ export default function SearchPalette({ projects, onOpen, onOpenProject, onClose
           <kbd>Esc</kbd>
         </div>
         <div className="palette-results" id="palette-results" role="listbox" ref={list}>
-          {!loading && terms.length > 0 && items.length === 0 && (
+          {!loading && error && (
+            <p role="alert" className="palette-empty">
+              Sessions could not be searched. {error}
+            </p>
+          )}
+          {!loading && !error && terms.length > 0 && items.length === 0 && (
             <p className="palette-empty">Nothing matches “{query.trim()}”.</p>
           )}
           {sections
@@ -162,7 +160,7 @@ export default function SearchPalette({ projects, onOpen, onOpenProject, onClose
                       <div className="palette-hit-head">
                         <Icon name="chat" />
                         <span className="palette-hit-title">{highlight(hit.session.title, query)}</span>
-                        <small>{[hit.project || "No project", where(hit)].filter(Boolean).join(" · ")}</small>
+                        <small>{hit.project || "No project"}</small>
                       </div>
                       {hit.snippets.map((s, k) => (
                         <div key={k} className="palette-hit-snippet">

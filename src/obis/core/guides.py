@@ -18,6 +18,11 @@ _NAMES = (
     "upgrade-impact.md",
     "lessons.md",
     "spec-patterns.md",
+    "odoo-howto.md",
+    "version-comparison.md",
+    "gap-analysis.md",
+    "process-map.md",
+    "dev-spec.md",
 )
 
 

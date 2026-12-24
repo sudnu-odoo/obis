@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DatabaseInfo } from "../lib/types";
-import DatabaseMenu from "./DatabaseMenu";
+import OdooMenu from "./OdooMenu";
 
 const base = {
   version: "19.0",
@@ -21,12 +21,12 @@ const DBS: DatabaseInfo[] = [
 
 function setup(selected: string | null) {
   const props = { onChange: vi.fn() };
-  render(<DatabaseMenu databases={DBS} selected={selected} {...props} />);
+  render(<OdooMenu databases={DBS} selected={selected} {...props} />);
   return props;
 }
-const chip = () => screen.getByRole("button", { name: /^Database/ });
+const chip = () => screen.getByRole("button", { name: /^Odoo:/ });
 
-describe("DatabaseMenu", () => {
+describe("OdooMenu", () => {
   it("shows No database until one is chosen, then its name, version and state", () => {
     setup(null);
     expect(chip()).toHaveTextContent("No database");
@@ -61,7 +61,7 @@ describe("DatabaseMenu", () => {
 
   it("makes a new database for the session and opens the session's one in the browser", async () => {
     const props = { onChange: vi.fn(), onCreate: vi.fn(), onOpen: vi.fn() };
-    render(<DatabaseMenu databases={DBS} selected="specs_db_sales" {...props} />);
+    render(<OdooMenu databases={DBS} selected="specs_db_sales" {...props} />);
     await userEvent.click(chip());
     await userEvent.click(screen.getByRole("menuitem", { name: "Start and open in browser" }));
     expect(props.onOpen).toHaveBeenCalled();
@@ -73,7 +73,7 @@ describe("DatabaseMenu", () => {
   it("refuses to delete a database other sessions use", async () => {
     const onDelete = vi.fn();
     render(
-      <DatabaseMenu
+      <OdooMenu
         databases={DBS}
         selected="specs_db_sales"
         onChange={vi.fn()}
@@ -89,7 +89,7 @@ describe("DatabaseMenu", () => {
   });
 
   it("shows a database being made", () => {
-    render(<DatabaseMenu databases={DBS} selected={null} onChange={vi.fn()} onOpen={vi.fn()} creating />);
+    render(<OdooMenu databases={DBS} selected={null} onChange={vi.fn()} onOpen={vi.fn()} creating />);
     expect(chip()).toHaveTextContent("Creating database…");
     expect(chip()).toBeDisabled();
   });
@@ -105,7 +105,7 @@ describe("DatabaseMenu", () => {
       lastUsed: i,
     }));
     const onChange = vi.fn();
-    render(<DatabaseMenu databases={many} selected={null} onChange={onChange} />);
+    render(<OdooMenu databases={many} selected={null} onChange={onChange} />);
     await userEvent.click(chip());
     const names = () => screen.getAllByRole("menuitemradio").map((o) => o.getAttribute("aria-label"));
     expect(names()).toEqual(["No database", "db-19-8", "db-19-7", "db-19-6", "db-19-5", "db-19-4"]);
@@ -116,5 +116,22 @@ describe("DatabaseMenu", () => {
     await userEvent.click(chip());
     expect(screen.getByRole("textbox", { name: "Search databases" })).toHaveValue("");
     expect(names()).toHaveLength(6);
+  });
+
+  it("chooses what Obis may do on the database, and says what each choice means", async () => {
+    const onAccessChange = vi.fn();
+    render(
+      <OdooMenu
+        databases={DBS}
+        selected="specs_db_sales"
+        onChange={vi.fn()}
+        access="auto"
+        onAccessChange={onAccessChange}
+      />,
+    );
+    await userEvent.click(chip());
+    expect(screen.getByText(/May make sample records/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Read only" }));
+    expect(onAccessChange).toHaveBeenCalledWith("readOnly");
   });
 });

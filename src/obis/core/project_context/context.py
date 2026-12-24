@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, ValidationError
 from obis.core import attachments
 from obis.core.fsutil import write_atomic
 from obis.core.workspace import Workspace
+from obis.runtime.database_names import DbName
 from obis.runtime.models import CamelModel
 
 DIR = ".context"
@@ -331,7 +332,7 @@ def add_module_folder(ws: Workspace, project: str, path: Path) -> ModuleFolder:
     """Link a folder of the client's modules (one module or a repository of them): it
     is read and installed where it is, so the project follows the repository."""
     if not path.is_dir():
-        raise ValueError("Choose the folder of the client's modules.")
+        raise ValueError("Choose the folder of the custom modules.")
     setting = _FolderSetting(path=str(path.resolve()))
     modules = _folder_modules(setting)
     if not modules:
@@ -420,7 +421,7 @@ def remove_file(ws: Workspace, project: str, name: str) -> None:
     try:
         (folder / name).unlink()
     except FileNotFoundError:
-        raise ValueError("That file is not in the project.") from None
+        raise ValueError("That file is not among the project's.") from None
     if name.endswith(".md"):
         (folder / attachments.layout_of(name.removesuffix(".md"))).unlink(missing_ok=True)
 
@@ -440,7 +441,7 @@ def import_modules(ws: Workspace, project: str, path: Path) -> list[ContextModul
     """Add the client's custom modules from a folder (one module, or a repository of
     them); each remembers where it came from."""
     if not path.is_dir():
-        raise ValueError("Choose the folder of the client's modules.")
+        raise ValueError("Choose the folder of the custom modules.")
     return _import(ws, project, path, "module")
 
 
@@ -503,7 +504,7 @@ def _replace_dir(staged: Path, target: Path) -> None:
 def remove_module(ws: Workspace, project: str, name: str) -> None:
     folder = modules_dir(ws, project) / plain_name(name)
     if not folder.is_dir():
-        raise ValueError("That module is not in the project.")
+        raise ValueError("That module is not among the project's.")
     shutil.rmtree(folder)
 
 
@@ -514,11 +515,20 @@ def prompt(ws: Workspace, project: str) -> str | None:
         return None
     ctx = read(ws, project)
     root = dir(ws, project)
-    lines = [f"[Project context, for every session of this client (folder {root}):"]
+    lines = [f"[Project context, for every session of this project (folder {root}):"]
     if ctx.description:
         lines.append(f"About the project: {ctx.description}")
     if ctx.instructions:
         lines.append(f"Instructions: {ctx.instructions}")
+    versions = sorted(
+        {v for d in linked_databases(ws, project) if (v := DbName.parse(d.name).version)}
+    )
+    if versions:
+        lines.append(
+            f"Odoo versions of the project's databases: {', '.join(versions)}. A session is about "
+            "the version of its own database, which can change; the project has no fixed version "
+            "or hosting."
+        )
     if ctx.files:
         names = ", ".join(f.name for f in ctx.files)
         lines.append(
@@ -543,7 +553,7 @@ def prompt(ws: Workspace, project: str) -> str | None:
         lines.append(f"Project memory: {memory} (empty).")
     lines.append(
         "Before your final answer, save to the project memory (Edit or Write that file) up "
-        'to 3 short new lines, "- ...", about this client that will help the next sessions: '
+        'to 3 short new lines, "- ...", about this project that will help the next sessions: '
         "a rule from their files or the person's message, a decision taken, what already "
         "exists in their setup, their words for things. Skip what the memory already says; "
         "never customer records or personal data."

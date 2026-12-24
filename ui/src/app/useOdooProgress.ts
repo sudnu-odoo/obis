@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 
 /**
  * What the chat's Odoo action is waiting for while a reply runs, e.g.
- * "Installing client modules… 2 of 5". The AI's tools run in their own process,
+ * "Installing custom modules… 2 of 5". The AI's tools run in their own process,
  * so this asks every second rather than being told.
  */
 export function useOdooProgress(sessionId: string | null, running: boolean): string | null {

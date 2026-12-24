@@ -15,7 +15,7 @@ export interface DatabasesPageProps {
   defaultVersion?: string;
   /** The Odoo versions on this computer. */
   versions?: string[];
-  /** Manage the client modules and Studio export of a database outside projects. */
+  /** Manage the custom modules and Studio export of a database outside projects. */
   onCustomize?: (database: string) => void;
   /** Add a module folder or a Studio export to several databases outside projects at once. */
   onAddCustomization?: (databases: string[], kind: "clientModules" | "studio") => void;
@@ -62,6 +62,8 @@ export default function DatabasesPage({
   const [facets, setFacets] = useState<Facet[]>([]);
   const [sort, setSort] = useState<{ key: SortKey; up: boolean }>({ key: "lastUsed", up: false });
   const [page, setPage] = useState(0);
+
+  const problem = dbs.error ?? dbs.listError;
 
   const fieldText = (db: DatabaseInfo, field: string) => {
     switch (field) {
@@ -120,12 +122,18 @@ export default function DatabasesPage({
         </div>
       </header>
 
-      {dbs.error && (
+      {problem && (
         <div role="alert" className="banner-error">
-          {dbs.error}
-          <button className="icon-btn" aria-label="Dismiss" onClick={dbs.dismissError}>
-            ×
-          </button>
+          <span className="banner-text">{problem}</span>
+          {dbs.error ? (
+            <button className="icon-btn" aria-label="Dismiss" onClick={dbs.dismissError}>
+              ×
+            </button>
+          ) : (
+            <button className="btn btn-small" onClick={() => void dbs.reload()}>
+              Try again
+            </button>
+          )}
         </div>
       )}
       {dbs.creating && (
@@ -135,105 +143,115 @@ export default function DatabasesPage({
         </div>
       )}
 
-      <div className="database-controls">
-        <button className="btn btn-primary" onClick={() => setCreatingForm(true)} disabled={dbs.creating}>
-          New database
-        </button>
-        <FacetSearch
-          label="Search databases"
-          placeholder="Search…"
-          fields={SEARCH_FIELDS}
-          facets={facets}
-          onChange={(next) => {
-            setFacets(next);
-            setPage(0);
-          }}
-        />
-        {filtered.length > 0 && (
-          <nav className="database-pager" aria-label="Database pages">
-            <span>
-              {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} / {filtered.length}
-            </span>
-            <button
-              type="button"
-              className="pager-btn"
-              aria-label="Previous"
-              disabled={currentPage === 0}
-              onClick={() => goTo(currentPage - 1)}
-            >
-              <Icon name="chevron" size={16} />
-            </button>
-            <button
-              type="button"
-              className="pager-btn"
-              aria-label="Next"
-              disabled={start + PAGE_SIZE >= filtered.length}
-              onClick={() => goTo(currentPage + 1)}
-            >
-              <Icon name="chevron" size={16} />
-            </button>
-          </nav>
-        )}
-      </div>
+      <div className="list-head">
+        <div className="database-controls">
+          <button className="btn btn-primary" onClick={() => setCreatingForm(true)} disabled={dbs.creating}>
+            New database
+          </button>
+          <FacetSearch
+            label="Search databases"
+            placeholder="Search…"
+            fields={SEARCH_FIELDS}
+            facets={facets}
+            onChange={(next) => {
+              setFacets(next);
+              setPage(0);
+            }}
+          />
+          {filtered.length > 0 && (
+            <nav className="database-pager" aria-label="Database pages">
+              <span>
+                {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} / {filtered.length}
+              </span>
+              <button
+                type="button"
+                className="pager-btn"
+                aria-label="Previous"
+                disabled={currentPage === 0}
+                onClick={() => goTo(currentPage - 1)}
+              >
+                <Icon name="chevron" size={16} />
+              </button>
+              <button
+                type="button"
+                className="pager-btn"
+                aria-label="Next"
+                disabled={start + PAGE_SIZE >= filtered.length}
+                onClick={() => goTo(currentPage + 1)}
+              >
+                <Icon name="chevron" size={16} />
+              </button>
+            </nav>
+          )}
+        </div>
 
-      <div className="list-control">
-        {chosen.length > 0 ? (
-          <div className="list-selection" role="toolbar" aria-label="Selected databases">
-            <button
-              type="button"
-              className="list-selection-count"
-              aria-label="Clear selection"
-              onClick={() => setSelected([])}
-            >
-              {chosen.length} selected <span aria-hidden="true">✕</span>
-            </button>
-            <button type="button" className="btn" onClick={() => chosen.forEach((db) => void dbs.start(db))}>
-              <Icon name="play" size={14} /> Start
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => chosen.filter((db) => db.running).forEach((db) => void dbs.stop(db))}
-            >
-              <Icon name="stop" size={14} /> Stop
-            </button>
-            {onAddCustomization && outsideProjects && (
-              <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => onAddCustomization(selected, "clientModules")}
-                >
-                  <Icon name="code" size={14} /> Add client modules
-                </button>
-                <button type="button" className="btn" onClick={() => onAddCustomization(selected, "studio")}>
-                  <Icon name="wand" size={14} /> Add Studio export
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={() => setAsking({ kind: "delete", dbs: chosen })}
-            >
-              <Icon name="trash" size={14} /> Delete
-            </button>
-          </div>
-        ) : (
-          <span className="list-count" aria-live="polite">
-            {facets.length
-              ? `${filtered.length} matching`
-              : `${dbs.databases.length} database${dbs.databases.length === 1 ? "" : "s"}, ${
-                  dbs.databases.filter((db) => db.running).length
-                } running`}
-          </span>
-        )}
+        <div className="list-control">
+          {chosen.length > 0 ? (
+            <div className="list-selection" role="toolbar" aria-label="Selected databases">
+              <button
+                type="button"
+                className="list-selection-count"
+                aria-label="Clear selection"
+                onClick={() => setSelected([])}
+              >
+                {chosen.length} selected <span aria-hidden="true">✕</span>
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => chosen.forEach((db) => void dbs.start(db))}
+              >
+                <Icon name="play" size={14} /> Start
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => chosen.filter((db) => db.running).forEach((db) => void dbs.stop(db))}
+              >
+                <Icon name="stop" size={14} /> Stop
+              </button>
+              {onAddCustomization && outsideProjects && (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => onAddCustomization(selected, "clientModules")}
+                  >
+                    <Icon name="code" size={14} /> Add custom modules
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => onAddCustomization(selected, "studio")}
+                  >
+                    <Icon name="wand" size={14} /> Add Studio export
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => setAsking({ kind: "delete", dbs: chosen })}
+              >
+                <Icon name="trash" size={14} /> Delete
+              </button>
+            </div>
+          ) : (
+            <span className="list-count" aria-live="polite">
+              {facets.length
+                ? `${filtered.length} matching`
+                : `${dbs.databases.length} database${dbs.databases.length === 1 ? "" : "s"}, ${
+                    dbs.databases.filter((db) => db.running).length
+                  } running`}
+            </span>
+          )}
+        </div>
       </div>
 
       {dbs.databases.length === 0 ? (
         <div className="sheet-empty-state">
-          <p>No databases yet.</p>
-          <p className="settings-muted">Create a database, then use it in a chat.</p>
+          <p>{dbs.listError ? "The databases could not be read." : "No databases yet."}</p>
+          {!dbs.listError && <p className="settings-muted">Create a database, then use it in a chat.</p>}
         </div>
       ) : filtered.length === 0 ? (
         <div className="sheet-empty-state">
@@ -427,14 +445,9 @@ function DatabaseRow({
       </td>
       <td>
         <span className="odoo-list-name-cell">
-          <span className="database-label" title={label}>
+          <span className="database-label" title={db.name}>
             {label}
           </span>
-          {label !== db.name && (
-            <small className="database-id" title={db.name}>
-              {db.name}
-            </small>
-          )}
         </span>
       </td>
       <td>{project ?? <span className="context-hint">—</span>}</td>
@@ -467,7 +480,7 @@ function DatabaseRow({
               : { text: "Start", icon: "play" as const, run: onStart },
             { text: "Open in browser", icon: "external" as const, run: onOpen },
             ...(onCustomize
-              ? [{ text: "Client modules and Studio…", icon: "code" as const, run: onCustomize }]
+              ? [{ text: "Custom modules and Studio…", icon: "code" as const, run: onCustomize }]
               : []),
             { text: "Rename", icon: "pencil" as const, run: onRename },
             { text: "Duplicate", icon: "copy" as const, run: onDuplicate },
