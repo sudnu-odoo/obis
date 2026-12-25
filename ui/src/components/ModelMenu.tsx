@@ -111,8 +111,11 @@ export default function ModelMenu({
   const [viewed, setViewed] = useState(current?.provider ?? groups[0]?.[0] ?? "");
 
   const [name, level] = current ? chipName(current) : ["Default model", ""];
-  const takesEffort = !!onEffortChange && !!current && !current.effort;
-  const chipLevel = level || (takesEffort && effort ? effortLabel(effort) : "");
+  const takesEffort =
+    !!onEffortChange && !!current && !current.effort && current.supportedEfforts?.length !== 0;
+  const efforts: readonly string[] = current?.supportedEfforts ? ["", ...current.supportedEfforts] : EFFORTS;
+  const chosenEffort = efforts.includes(effort) ? effort : "";
+  const chipLevel = level || (takesEffort && chosenEffort ? effortLabel(chosenEffort) : "");
   const [query, setQuery] = useState("");
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   // Searching looks through every service's models; otherwise the viewed service's.
@@ -241,22 +244,22 @@ export default function ModelMenu({
           {takesEffort && (current.provider ?? "") === viewed && !words.length && (
             <div role="group" aria-label="Effort" className="model-picker-effort">
               <span className="model-picker-effort-value" aria-hidden="true">
-                {effortLabel(effort)}
+                {effortLabel(chosenEffort)}
               </span>
               {/* A slider of stops: each stop is still a radio item for keyboards and readers. */}
               <div
                 className="effort-slider"
                 style={
                   {
-                    "--at": EFFORTS.indexOf(effort as (typeof EFFORTS)[number]) / (EFFORTS.length - 1),
+                    "--at": efforts.indexOf(chosenEffort) / Math.max(1, efforts.length - 1),
                   } as CSSProperties
                 }
               >
-                {EFFORTS.map((e) => (
+                {efforts.map((e) => (
                   <Item
                     key={e || "default"}
                     className="effort-stop"
-                    checked={e === effort}
+                    checked={e === chosenEffort}
                     title={effortLabel(e)}
                     onPick={() => onEffortChange?.(e)}
                   >

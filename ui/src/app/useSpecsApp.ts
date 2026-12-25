@@ -183,10 +183,12 @@ export function useSpecsApp() {
     async (ref: SessionRef, message: Draft) => {
       const { text, attachments } = message;
       const model = selectedModel || null;
+      const supported = models.find((m) => m.id === model)?.supportedEfforts;
+      const level = supported && !supported.some((value) => value === effort) ? null : effort || null;
       dispatch({ type: "chat", sessionId: ref.sessionId, action: { type: "sent", text, at: Date.now() } });
       try {
-        if (attachments.length) await api.sendMessage(ref, text, model, effort || null, attachments);
-        else await api.sendMessage(ref, text, model, effort || null);
+        if (attachments.length) await api.sendMessage(ref, text, model, level, attachments);
+        else await api.sendMessage(ref, text, model, level);
       } catch (e) {
         dispatch({
           type: "chat",
@@ -196,7 +198,7 @@ export function useSpecsApp() {
         setDrafts((all) => giveBack(all, ref.sessionId, message));
       }
     },
-    [selectedModel, effort],
+    [selectedModel, effort, models],
   );
 
   /** Show a session that was just made: there is nothing to read from the disk yet. */

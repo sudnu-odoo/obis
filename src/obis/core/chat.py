@@ -239,6 +239,7 @@ def _build_invocation(
         session_id=meta.id,
         resume=meta.started,
         conversation_id=meta.conversation_id,
+        program=assistant.program,
         read_dirs=list(assistant.read_dirs),
         model=assistant.model,
         effort=assistant.effort,
@@ -249,7 +250,9 @@ def _build_invocation(
     if context.project_prompt is not None:
         _grant_project(workspace, context.project, spec)
     invocation = adapter(assistant.provider).invocation(spec, context.cwd)
-    turn = CliTurn(assistant.program, invocation.args, context.cwd, invocation.stdin)
+    turn = CliTurn(
+        assistant.program, invocation.args, context.cwd, invocation.stdin, invocation.env
+    )
     return turn, invocation.parse
 
 

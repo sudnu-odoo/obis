@@ -1,0 +1,1 @@
+Recorded with installed Codex CLI 0.179.0-alpha.5.1, GPT-6.2 Sol, low, on 2026-12-25. Synthetic prompts only: reply ready; run printf Obis; save Test memory. Startup warnings omitted from answer/shell. Models retain catalog metadata only, with all model instructions removed.

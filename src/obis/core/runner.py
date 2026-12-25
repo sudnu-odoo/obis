@@ -25,6 +25,7 @@ class CliTurn:
     cwd: Path
     prompt: str
     """Sent on stdin, then stdin is closed."""
+    env: dict[str, str] | None = None
 
 
 def run_turn(
@@ -63,6 +64,7 @@ def _spawn(turn: CliTurn) -> subprocess.Popen[bytes]:
     return subprocess.Popen(
         [str(turn.program), *turn.args],
         cwd=turn.cwd,
+        env=turn.env,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

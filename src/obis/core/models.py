@@ -1,7 +1,7 @@
 """The models each provider offers, shown in the chat's model picker. Kept small and
 curated: the few models a business user should choose between, default first."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from enum import StrEnum
 from typing import Any
 
@@ -41,17 +41,27 @@ class Model(BaseModel):
     """The provider is not logged in, so the model cannot be chosen yet."""
     needs_update: bool = False
     """The installed CLI is too old for this model: shown, but cannot be chosen."""
+    supported_efforts: list[Effort] | None = None
+    """The installed model's effort choices; None leaves the provider's usual choices."""
 
     @model_serializer(mode="wrap")
     def _omit_defaults(self, handler: Callable[[Any], dict[str, Any]]) -> dict[str, Any]:
         data = handler(self)
-        for key in ("effort", "needsUpdate", "needs_update"):
+        for key in (
+            "effort",
+            "needsUpdate",
+            "needs_update",
+        ):
             if key in data and not data[key]:
                 del data[key]
+        for key in ("supportedEfforts", "supported_efforts"):
+            if data.get(key) is None:
+                data.pop(key, None)
         return data
 
 
 _CATALOG: dict[Provider, tuple[tuple[str, str, Effort | None], ...]] = {
+    Provider.CODEX: (("gpt-6.2-sol", "GPT-6.2 Sol", None),),
     # Used when Claude Code cannot list its own (see `claude.catalog`): its aliases,
     # named after the models they stand for today.
     Provider.CLAUDE: (
@@ -76,18 +86,28 @@ _CLAUDE_ID_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWX
 
 def models(provider: Provider) -> list[Model]:
     """Models for a provider, default first. Antigravity ids are those of `agy models`."""
-    return [
+    listed = [
         Model(id=id, label=label, provider=provider.display_name, effort=effort)
         for id, label, effort in _CATALOG[provider]
     ]
+    if provider is Provider.CODEX:
+        for model in listed:
+            model.supported_efforts = list(Effort)
+    return listed
 
 
-def all_models(available: Callable[[Provider], bool], claude: list[Model] | None) -> list[Model]:
+def all_models(
+    available: Callable[[Provider], bool],
+    claude: list[Model] | None,
+    catalogs: Mapping[Provider, list[Model]] | None = None,
+) -> list[Model]:
     """The models of every provider for one picker; those of providers not `available`
     are locked. `claude` is what the installed Claude Code lists, when it could say."""
     listed: list[Model] = []
     for provider in ALL_PROVIDERS:
         own = claude if provider is Provider.CLAUDE and claude is not None else models(provider)
+        if catalogs and provider in catalogs:
+            own = catalogs[provider]
         locked = not available(provider)
         listed.extend(m.model_copy(update={"locked": locked}) for m in own)
     return listed
@@ -105,7 +125,7 @@ def session_provider(
 
 def provider_of(id: str) -> Provider | None:
     # Antigravity's own list first: some of its ids also look like Claude Code ones.
-    for provider in (Provider.ANTIGRAVITY, Provider.CLAUDE):
+    for provider in (Provider.ANTIGRAVITY, Provider.CODEX, Provider.CLAUDE):
         if is_valid(provider, id):
             return provider
     return None
@@ -129,7 +149,11 @@ def built_in_effort(id: str) -> Effort | None:
 def is_valid(provider: Provider, id: str) -> bool:
     """Guards against a stale choice after the user switched provider."""
     if provider is Provider.ANTIGRAVITY:
-        return any(entry[0] == id for entry in _CATALOG[provider])
+        return any(entry[0] == id for entry in _CATALOG[provider]) or (
+            id.startswith("gemini-") and set(id) <= _CLAUDE_ID_CHARS
+        )
+    if provider is Provider.CODEX:
+        return id.startswith(("gpt-", "codex-", "o1", "o3", "o4")) and set(id) <= _CLAUDE_ID_CHARS
     # The CLI lists more than the app knows (and newer ones after an update): any of
     # its aliases or full model ids goes through.
     return id in _CLAUDE_ALIASES or (

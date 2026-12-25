@@ -14,6 +14,7 @@ class Provider(StrEnum):
 
     CLAUDE = "claude"
     ANTIGRAVITY = "antigravity"
+    CODEX = "codex"
 
     @property
     def id(self) -> str:
@@ -24,9 +25,13 @@ class Provider(StrEnum):
         return _DISPLAY_NAMES[self]
 
 
-_DISPLAY_NAMES = {Provider.CLAUDE: "Claude", Provider.ANTIGRAVITY: "Antigravity"}
+_DISPLAY_NAMES = {
+    Provider.CLAUDE: "Claude",
+    Provider.ANTIGRAVITY: "Antigravity",
+    Provider.CODEX: "Codex",
+}
 
-ALL_PROVIDERS: tuple[Provider, ...] = (Provider.CLAUDE, Provider.ANTIGRAVITY)
+ALL_PROVIDERS: tuple[Provider, ...] = tuple(Provider)
 """Every provider, in the order the model picker lists them."""
 
 
@@ -79,6 +84,8 @@ def login_command(provider: Provider, program: Path) -> list[str]:
     """Antigravity has no login subcommand: its first interactive run asks to sign in."""
     if provider is Provider.CLAUDE:
         return [str(program), "auth", "login"]
+    if provider is Provider.CODEX:
+        return [str(program), "login"]
     return [str(program)]
 
 

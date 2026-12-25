@@ -90,6 +90,6 @@ def _assistant(probe: Probe) -> Check:
         label="AI assistant",
         status="missing",
         detail="none installed",
-        hint="Install Claude Code or Antigravity and sign in. The assistant writes the specs.",
+        hint="Install Claude Code, Antigravity or Codex and sign in.",
         required=True,
     )

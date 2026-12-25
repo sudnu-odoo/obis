@@ -4,11 +4,16 @@
 import os
 from pathlib import Path
 
+from obis import paths
+
 
 def locate(name: str) -> Path | None:
     """The executable `name` on this machine: on `PATH`, then in the usual per-user
     install folders."""
-    return find_executable(name, os.environ.get("PATH"), user_bin_dirs(Path.home()))
+    folders = user_bin_dirs(Path.home())
+    if name == "codex":
+        folders += paths.codex_install_dirs(Path.home())
+    return find_executable(name, os.environ.get("PATH"), folders)
 
 
 def find_executable(name: str, path_var: str | None, extra_dirs: list[Path]) -> Path | None:

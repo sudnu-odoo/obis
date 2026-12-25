@@ -25,4 +25,5 @@ locked: boolean,
 /**
  * The installed CLI is too old for this model: it is shown, but cannot be chosen.
  */
-needsUpdate?: boolean, };
+needsUpdate?: boolean,
+supportedEfforts?: Effort[], };

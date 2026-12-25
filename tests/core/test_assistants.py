@@ -104,9 +104,10 @@ def test_a_refused_message_leaves_the_session_free(assistants, ws):
 
 
 def test_without_a_sign_in_claude_usage_is_unavailable(assistants):
-    claude, agy = assistants.usage(force=True)
+    claude, agy, codex = assistants.usage(force=True)
     assert (claude.provider, claude.available) == (Provider.CLAUDE, False)
     assert (agy.provider, agy.available) == (Provider.ANTIGRAVITY, False)
+    assert (codex.provider, codex.available) == (Provider.CODEX, False)
 
 
 def test_logging_in_to_a_missing_assistant_says_so(assistants):

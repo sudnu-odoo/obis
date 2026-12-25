@@ -28,6 +28,34 @@ def cache_dir() -> Path:
     return _xdg("XDG_CACHE_HOME", ".cache") / APP_ID
 
 
+def codex_home(session_id: str) -> Path:
+    """Private CLI state, outside the folders the assistant can read."""
+    return data_dir() / "codex" / session_id
+
+
+def session_outputs(session_dir: Path) -> Path:
+    return session_dir / "outputs"
+
+
+def codex_auth() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "auth.json"
+
+
+def codex_models_cache() -> Path:
+    return codex_auth().parent / "models_cache.json"
+
+
+def codex_install_dirs(home: Path) -> list[Path]:
+    extensions = home / ".vscode/extensions"
+    return [
+        Path("/usr/lib/chatgpt/resources"),
+        *(
+            p / "bin/linux-x86_64"
+            for p in sorted(extensions.glob("openai.chatgpt-*"), reverse=True)
+        ),
+    ]
+
+
 def ui_dir() -> Path:
     """The built React UI: next to the package when installed, `ui/dist` in a checkout."""
     bundled = Path(__file__).parent / "ui"

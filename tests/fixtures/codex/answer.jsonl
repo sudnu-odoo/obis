@@ -1,0 +1,4 @@
+{"type": "thread.started", "thread_id": "01a2abdd-d81b-7df1-8af6-9b9ae39aa0cd"}
+{"type": "turn.started"}
+{"type": "item.completed", "item": {"id": "item_2", "type": "agent_message", "text": "ready", "phase": "final_answer"}}
+{"type": "turn.completed", "usage": {"input_tokens": 13036, "cached_input_tokens": 9984, "cache_write_input_tokens": 0, "output_tokens": 5, "reasoning_output_tokens": 0}}

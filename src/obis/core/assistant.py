@@ -60,6 +60,7 @@ class TurnSpec:
     """False for the first turn of the conversation, true afterwards."""
     conversation_id: str | None = None
     """The CLI's own id of the conversation, for CLIs that choose it themselves."""
+    program: Path | None = None
     read_dirs: list[Path] = field(default_factory=list)
     write_files: list[Path] = field(default_factory=list)
     """Files the assistant may change (the project memory), and nothing else."""
@@ -78,6 +79,7 @@ class CliInvocation:
     args: list[str]
     stdin: str
     parse: LineParser
+    env: dict[str, str] | None = None
 
 
 class ProviderAdapter(Protocol):

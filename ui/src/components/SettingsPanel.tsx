@@ -227,7 +227,7 @@ function ProblemRow({ check }: { check: EnvCheck }) {
 }
 
 function AssistantRow({ status, onLogin }: { status: ProviderStatus; onLogin: () => void }) {
-  const hint = status.provider === "claude" ? "Claude Code" : "Antigravity";
+  const hint = status.provider === "claude" ? "Claude Code" : status.name;
   return (
     <div className="settings-row" role="group" aria-label={status.name}>
       <div className="settings-row-text">

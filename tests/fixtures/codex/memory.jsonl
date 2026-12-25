@@ -1,0 +1,10 @@
+{"type": "thread.started", "thread_id": "01a2abe4-fe1c-7ee3-b320-ff223654d107"}
+{"type": "turn.started"}
+{"type": "item.started", "item": {"id": "item_0", "type": "tool_call", "tool": "exec"}}
+{"type": "item.completed", "item": {"id": "item_0", "type": "tool_call", "tool": "exec"}}
+{"type": "item.started", "item": {"id": "item_1", "type": "tool_call", "tool": "exec"}}
+{"type": "item.started", "item": {"id": "item_2", "type": "mcp_tool_call", "server": "project_memory", "tool": "project_memory_write", "arguments": {"text": "Test memory"}, "result": null, "error": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_2", "type": "mcp_tool_call", "server": "project_memory", "tool": "project_memory_write", "arguments": {"text": "Test memory"}, "result": {"content": [{"type": "text", "text": "Project memory saved."}], "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "project_memory", "version": ""}}, "structured_content": null}, "error": null, "status": "completed"}}
+{"type": "item.completed", "item": {"id": "item_1", "type": "tool_call", "tool": "exec"}}
+{"type": "item.completed", "item": {"id": "item_3", "type": "agent_message", "text": "saved", "phase": "final_answer"}}
+{"type": "turn.completed", "usage": {"input_tokens": 40792, "cached_input_tokens": 40411, "cache_write_input_tokens": 0, "output_tokens": 58, "reasoning_output_tokens": 0}}

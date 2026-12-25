@@ -1,0 +1,9 @@
+{"type": "thread.started", "thread_id": "01a2abde-3863-7751-a1ff-e1e7adc887e2"}
+{"type": "turn.started"}
+{"type": "item.completed", "item": {"id": "item_1", "type": "agent_message", "text": "Running the command.", "phase": "commentary"}}
+{"type": "item.started", "item": {"id": "item_2", "type": "tool_call", "tool": "exec"}}
+{"type": "item.started", "item": {"id": "item_3", "type": "command_execution", "command": "/usr/bin/bash -lc 'printf Obis'", "aggregated_output": "", "exit_code": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_3", "type": "command_execution", "command": "/usr/bin/bash -lc 'printf Obis'", "aggregated_output": "Obis", "exit_code": 0, "status": "completed"}}
+{"type": "item.completed", "item": {"id": "item_2", "type": "tool_call", "tool": "exec"}}
+{"type": "item.completed", "item": {"id": "item_4", "type": "agent_message", "text": "Obis", "phase": "final_answer"}}
+{"type": "turn.completed", "usage": {"input_tokens": 22577, "cached_input_tokens": 20456, "cache_write_input_tokens": 0, "output_tokens": 40, "reasoning_output_tokens": 0}}

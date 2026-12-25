@@ -13,6 +13,7 @@ from typing import Protocol
 from obis.core import chat, usage
 from obis.core.adapters import adapter
 from obis.core.assistant import AssistantConfig
+from obis.core.codex import usage as codex_usage
 from obis.core.events import ChatEvent, Finished
 from obis.core.locate import locate
 from obis.core.models import Model, all_models
@@ -59,6 +60,7 @@ class Assistants:
         self._seen: tuple[float, list[ProviderStatus]] | None = None
         self._claude_models: tuple[ClaudeBuild, list[Model]] | None = None
         self._usage = UsageCache()
+        self._codex_usage: tuple[float, ProviderUsage] | None = None
 
     def statuses(self) -> list[ProviderStatus]:
         """Is each provider installed and logged in? Asks the CLIs themselves."""
@@ -80,7 +82,14 @@ class Assistants:
         ready = {s.provider for s in statuses if s.ready()}
         claude = next((s for s in statuses if s.provider is Provider.CLAUDE), None)
         listed = self._claude_listed(claude) if claude and claude.ready() else None
-        return all_models(lambda provider: provider in ready, listed)
+        catalogs: dict[Provider, list[Model]] = {}
+        for checked in statuses:
+            if checked.provider is Provider.CLAUDE or not checked.ready() or not checked.program:
+                continue
+            own = adapter(checked.provider).list_models(checked.program)
+            if own is not None:
+                catalogs[checked.provider] = own
+        return all_models(lambda provider: provider in ready, listed, catalogs)
 
     def _claude_listed(self, claude: ProviderStatus) -> list[Model] | None:
         """What the installed Claude Code lists, asked once per build of the CLI."""
@@ -110,7 +119,22 @@ class Assistants:
 
     def usage(self, force: bool) -> list[ProviderUsage]:
         """`force` skips the one-minute reuse of the last answer."""
-        return [self._claude_usage(force), usage.antigravity()]
+        return [
+            self._claude_usage(force),
+            usage.antigravity(),
+            self._codex_plan(force),
+        ]
+
+    def _codex_plan(self, force: bool) -> ProviderUsage:
+        with self._lock:
+            cached = self._codex_usage
+        if not force and cached is not None and time.monotonic() - cached[0] < STATUS_FRESH:
+            return cached[1]
+        program = locate("codex")
+        result = codex_usage.fetch(program) if program else ProviderUsage(provider=Provider.CODEX)
+        with self._lock:
+            self._codex_usage = (time.monotonic(), result)
+        return result
 
     def _claude_usage(self, force: bool) -> ProviderUsage:
         cached = self._usage.fresh_claude(force)

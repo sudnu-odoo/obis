@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from obis.core import skills
+from obis.core.adapters import adapter
 from obis.core.assistant import AssistantConfig
 from obis.core.assistants import Assistants
 from obis.core.chat import send_message
@@ -57,6 +58,10 @@ def turn(ws: Workspace, id: str, config: AssistantConfig, text: str, events=None
 def test_real_assistant_answers_and_resumes(tmp_path, provider, model):
     ws, id = new_session(tmp_path, provider)
     config = real(provider, model)
+    if provider is Provider.ANTIGRAVITY:
+        listed = adapter(provider).list_models(config.program)
+        assert listed, "the installed assistant did not list its models"
+        config.model = next((m.id for m in reversed(listed) if m.effort == "low"), listed[0].id)
     assert turn(ws, id, config, "Remember the word 'tangerine'. Reply with exactly: ok") == OK
     assert ws.session(id).started
     assert turn(ws, id, config, "Which word did I ask you to remember? One word.") == OK

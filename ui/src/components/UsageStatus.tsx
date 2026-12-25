@@ -7,7 +7,7 @@ import ProviderLogo from "./ProviderLogo";
 
 /** Checked this often while the app is open; the refresh button checks at once. */
 const EVERY_MS = 5 * 60 * 1000;
-const NAMES: Record<string, string> = { claude: "Claude", antigravity: "Antigravity" };
+const NAMES: Record<string, string> = { claude: "Claude", antigravity: "Antigravity", codex: "Codex" };
 
 /** "2026-12-25T13:00:00Z" or Unix seconds as digits, in milliseconds. */
 function resetMs(w: UsageWindow): number | null {

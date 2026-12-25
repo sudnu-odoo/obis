@@ -3,4 +3,4 @@
  * `session.json` by its id ("claude", "antigravity"): never rename the variants'
  * serialized names.
  */
-export type Provider = "claude" | "antigravity";
+export type Provider = "claude" | "antigravity" | "codex";

@@ -555,7 +555,7 @@ function AiRow({
       detail={
         installed.length
           ? "Log in once; a window opens for it."
-          : "Install Claude Code or Antigravity, then come back."
+          : "Install Claude Code, Antigravity or Codex, then come back."
       }
       details={details}
       action={installed.map((p) => (
