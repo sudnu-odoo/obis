@@ -1,137 +1,131 @@
 <h1 align="center">
-  <img src="docs/assets/obis-icon.svg" alt="Obis" width="64" valign="middle" /> Obis
+  <img src="docs/assets/obis-icon.svg" alt="" width="64" valign="middle" /> Obis
 </h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Ubuntu-22.04%20%C2%B7%2024.04%20%C2%B7%2026.04-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04, 24.04 and 26.04" />
-  <img src="https://img.shields.io/badge/Odoo-16.0%20to%2020.0%20%C2%B7%20SaaS-714B67?logo=odoo&logoColor=white" alt="Odoo 16.0 to 20.0 and SaaS" />
-  <img src="https://img.shields.io/badge/AI-Claude%20%C2%B7%20Antigravity-5FE1E6" alt="Claude and Antigravity" />
+  <a href="https://github.com/sudnu-odoo/obis/releases"><img src="https://img.shields.io/badge/Ubuntu-22.04%20%7C%2024.04%20%7C%2026.04-714B67?style=flat" alt="Ubuntu 22.04, 24.04 and 26.04" /></a>
+  <img src="https://img.shields.io/badge/Bring%20your%20own-Claude%20Code%20%7C%20Codex%20%7C%20Antigravity-714B67?style=flat" alt="Works with Claude Code, Codex and Antigravity" />
 </p>
 
-<h2 align="center">The Odoo Business Assistant on your desktop.</h2>
+<h2 align="center">Odoo development specs, drawn on real screens</h2>
 
 <p align="center">
-  Ask anything about Odoo, score an RFP, run a gap analysis and draw the solution, with a real Odoo running beside you. No setup, no terminal.
+  Describe what the client needs. Obis opens your Odoo version, takes the screens, and marks every new field, button and rule on them, with the access rights and test cases your developers need.
 </p>
 
-<h3 align="center">
-  <a href="https://github.com/sudnu-odoo/obis/releases/latest"><ins>Download Obis</ins></a>
-  &nbsp;·&nbsp;
-  <a href="docs/FEATURES.md"><ins>Everything it does →</ins></a>
-</h3>
+<h3 align="center"><a href="https://github.com/sudnu-odoo/obis/releases"><ins>Get Obis for Ubuntu</ins></a> &nbsp;·&nbsp; <a href="https://sudnu-odoo.github.io/obis/"><ins>Visit the website →</ins></a></h3>
 
 <p align="center">
-  <img src="docs/assets/obis-hero.png" alt="Obis with a client project open: an RFP scored into standard, configuration and development, with the client's other sessions in the sidebar" width="960" />
+  <a href="docs/assets/obis-spec.mp4"><picture><source srcset="docs/assets/obis-spec.webp" type="image/webp"><img src="docs/assets/obis-spec-poster.jpg" alt="A discount request becomes a spec in Obis: notes and arrows on Odoo quotations, the message when confirming is blocked, and the test cases" width="960" /></picture></a>
+</p>
+
+<p align="center">
+  <sub>Recorded in Obis with made-up companies. The answers are real saved output; the wait for the assistant is cut. <a href="docs/assets/obis-spec.mp4">Watch as video</a></sub>
 </p>
 
 ## Features
 
 <table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Answers about Odoo</h3>
-      Ask how Odoo handles a need and get an answer checked against the real product, for the client's own version and hosting.
-    </td>
-    <td width="50%" valign="top">
-      <h3>RFPs and gap analysis</h3>
-      Drop in the client's requirements. Obis sorts each one into standard, configuration or development, and explains the gaps.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>A real Odoo beside you</h3>
-      Community or Enterprise, 16.0 to 20.0 and SaaS versions, downloaded and started for you. The assistant takes screenshots in it.
-    </td>
-    <td width="50%" valign="top">
-      <h3>Whiteboard specifications</h3>
-      Flows, screens and notes on an editable whiteboard, ready to hand to the development team.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>One project per client</h3>
-      Every client's sessions in one place, with their hosting and version remembered. Search across everything that was said.
-    </td>
-    <td width="50%" valign="top">
-      <h3>Several AI assistants</h3>
-      Use Claude or Antigravity, switch in the middle of a session, and see how much of each plan is used.
-    </td>
-  </tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Development specs
+
+Each change is shown where it happens in Odoo. The note gives the field type, when it is visible and how it is filled, so a developer can build from it.
+
+The drawing stays editable: move a note, change a rule, or ask for a revision.
+
+</td>
+<td width="50%">
+  <img src="docs/assets/obis-spec-fields.jpg" alt="Arrows link Customer Class, Max Discount and Discount Approval on a quotation to notes with their type and rules" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Rules, roles and test cases
+
+A spec also covers what happens when someone may not continue, what the approver sees, who can do what, and what to test before it goes live.
+
+</td>
+<td width="50%">
+  <img src="docs/assets/obis-spec-tests.jpg" alt="The spec's list of 11 test cases, each with a role, an action and the expected result" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Compare Odoo versions
+
+Ask what changed between two versions. Obis reads the source of both and answers for the client: what users will notice, what is gone, and what to check before an upgrade.
+
+</td>
+<td width="50%">
+  <a href="docs/assets/obis-versions.mp4"><picture><source srcset="docs/assets/obis-versions.webp" type="image/webp"><img src="docs/assets/obis-versions-poster.jpg" alt="A table comparing quotations and discounts in Odoo 16.0 and 20.0, followed by points to watch" width="100%" /></picture></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### How do I do this in Odoo?
+
+Get the menus and settings to use, checked against the source of your version. If standard Odoo cannot do it, ask for a way around it.
+
+</td>
+<td width="50%">
+  <a href="docs/assets/obis-howto.mp4"><picture><source srcset="docs/assets/obis-howto.webp" type="image/webp"><img src="docs/assets/obis-howto-poster.jpg" alt="Short answers in Obis about a 30% deposit and about returning goods with the barcode scanner" width="100%" /></picture></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### RFP & GAP sheet
+
+Turn a client's request into a filled-in spreadsheet: one line per need, with its user story, solution and estimated days. Open it in Obis or in your spreadsheet app.
+
+<sub>The day rates are left empty for your team to fill in.</sub>
+
+</td>
+<td width="50%">
+  <a href="docs/assets/obis-sheet.mp4"><picture><source srcset="docs/assets/obis-sheet.webp" type="image/webp"><img src="docs/assets/obis-sheet-poster.jpg" alt="An RFP and GAP workbook in Obis with needs listed by reference, group, title and user story" width="100%" /></picture></a>
+</td>
+</tr>
 </table>
 
-**Also in the box:**
+### Also in Obis
 
-- **Databases:** make, start, copy and reset local Odoo databases with the apps you choose.
-- **Skills:** teach the assistant your team's way of writing specifications.
-- **Attachments:** PDFs, spreadsheets and images go straight into the conversation.
-- **Updates:** a new version installs with one click.
+- **Score requirements.** Standard, configuration or development, line by line.
+- **Draw a process.** A flow the client can read, on the same whiteboard.
+- **Run a local Odoo.** Prepare a database per version for screens and demos.
+- **Keep it together.** Conversations, drawings and files stay in one project per client.
+- **Bring your own assistant.** Use your Claude Code, Codex or Antigravity account.
 
----
-
-## Supported assistants
-
-Obis drives the AI assistant you already use:
-
-<p>
-  <kbd>Claude Code</kbd> &nbsp; <kbd>Antigravity</kbd> &nbsp; <kbd>ChatGPT (coming)</kbd>
-</p>
-
----
+[All features →](docs/FEATURES.md)
 
 ## Install
 
-### Desktop: Ubuntu 22.04, 24.04 and 26.04 (64-bit)
+1. Download the file ending in `.deb` from [Releases](https://github.com/sudnu-odoo/obis/releases).
+2. Open it and choose **Install**.
+3. Start **Obis** and follow the setup screen.
 
-1. Download the file ending in **`.deb`** from the [latest release](https://github.com/sudnu-odoo/obis/releases/latest).
-2. Double-click it and choose **Install**. Ubuntu asks for your password once.
-3. Open **Obis** from your apps.
+If the list is empty, the first installer has not been published yet; you can [build it yourself](#build-from-source).
 
-On the first launch Obis downloads the newest Odoo by itself. Meanwhile, connect once:
+You need 64-bit Ubuntu, an account with one of the assistants, and several gigabytes of disk space for each Odoo version. Enterprise features need your own Odoo Enterprise access.
 
-- **GitHub**, for Odoo Enterprise: click **Connect GitHub**, then **Copy the key**, paste it on the GitHub page that opens and click **Add SSH key**.
-- **Your AI assistant:** click **Log in**.
+**Your files stay on your computer.** What you ask, and the content needed to answer it, goes to the AI provider you choose.
 
-_Each Odoo version takes about 3 GB of disk space._
-
----
-
-## How it is built
-
-- **Window:** the React UI in `ui/`, shown in a Qt web view (pywebview).
-- **Backend:** Python in `src/obis`, reached through a local server that only the app's own window can use.
-- **Odoo and PostgreSQL** run in Docker, which the user never sees. Each Odoo version runs in its own engine image ([`src/obis/runtime/image`](src/obis/runtime/image)), which holds Odoo's libraries but no Odoo code.
-- **Odoo source** is downloaded on the computer: Community from GitHub as is, Enterprise with a key the app makes and the person adds to their GitHub account.
-- **The AI's tools** (whiteboard, Odoo screenshots, views and models) are an MCP server, `obis-mcp`, started by the assistant.
-
-| Folder | What it holds |
-| --- | --- |
-| `src/obis/app` | Window, local server, commands the UI calls, app updates |
-| `src/obis/core` | Projects, sessions, chat, AI assistants, skills, attachments |
-| `src/obis/runtime` | Odoo sources, GitHub key, Docker, databases, setup, engine image |
-| `src/obis/excalidraw`, `src/obis/mcp` | Whiteboard and the AI's tools |
-| `ui/` | The React UI |
-| `packaging/` | The `.deb` build |
-| `scripts/` | Engine image check |
-| `bench/` | Speed measurements |
-
----
-
-## Developing
+## Build from source
 
 ```bash
-make install   # Python venv and UI packages
-make dev       # backend on :1421, UI with hot reload: open http://localhost:1420/?token=dev
-make run       # the desktop app with the built UI
-make check     # formatting, lint and all tests (what CI runs)
-make deb       # dist/obis_<version>_amd64.deb
+make install   # Python and UI dependencies
+make run       # Build the UI and open the app
+make dev       # Backend on :1421, UI with hot reload on :1420
+make check     # Lint and tests
+make deb       # Installer in dist/
 ```
 
-- **Live tests** contact real services (AI assistants, Docker, GitHub): `.venv/bin/pytest -m live`.
-- **Engine images:** after changing [`src/obis/runtime/image`](src/obis/runtime/image), bump its `REVISION` and run `scripts/check-images.sh`; every version must say PASS.
+The window is React (`ui/`), the backend Python (`src/obis`). Start with [AGENTS.md](AGENTS.md) for the conventions, [manual testing](docs/TESTING.md), and the [website and media guide](docs/WEBSITE.md).
 
-See [AGENTS.md](AGENTS.md) for the conventions, [docs/FEATURES.md](docs/FEATURES.md) for every feature, and [docs/TESTING.md](docs/TESTING.md) for testing by hand.
+---
 
-## Releasing
-
-- **Engine images:** `.github/workflows/runtime-images.yml` publishes them to `RUNTIME_IMAGE_REPOSITORY` ([`images.py`](src/obis/runtime/images.py)) on every recipe change. The package must be public so every computer can download it.
-- **The app:** push a `v*` tag; CI builds the `.deb` and attaches it to the release. Installed apps find it through `REPOSITORY` ([`updates.py`](src/obis/app/updates.py)).
+<sub>Independent project. Odoo and the AI services named here belong to their respective owners.</sub>
