@@ -4,7 +4,7 @@ Architecture: amd64
 Maintainer: Odoo <noreply@odoo.com>
 Section: devel
 Priority: optional
-Depends: docker.io | docker-ce, git, openssh-client, pkexec | policykit-1, libnss3, libxkbcommon-x11-0, libxcb-cursor0, libxcomposite1, libxdamage1, libxrandr2, libgbm1, libegl1, libxshmfence1, libasound2t64 | libasound2
+Depends: docker.io | docker-ce, git, openssh-client, pkexec | policykit-1, libnss3, libxkbcommon-x11-0, libxcb-cursor0, libxcomposite1, libxdamage1, libxrandr2, libgbm1, libegl1, libxshmfence1, libasound2t64 | libasound2, libgl1, libglib2.0-0t64 | libglib2.0-0, libdbus-1-3, libfontconfig1, libxfixes3, libxtst6, libxkbfile1, libwayland-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libatomic1, libgssapi-krb5-2, libatk1.0-0t64 | libatk1.0-0, libatk-bridge2.0-0t64 | libatk-bridge2.0-0, libatspi2.0-0t64 | libatspi2.0-0
 Description: Turn an Odoo requirement into a visual development specification
  Describe what a client needs in a chat. The assistant checks how Odoo already
  works, opens the relevant screens in a local demo database, and builds an
