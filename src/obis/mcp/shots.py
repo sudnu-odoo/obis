@@ -3,7 +3,7 @@ the anchors and the spec layout."""
 
 import json
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,8 @@ class Kind(StrEnum):
     STATUSBAR = "statusbar"
     # One step of the status bar.
     STATUS = "status"
+    # A choice of an opened list, or something crossed out (see `dress`).
+    ITEM = "item"
     ACTIVITY = "activity"
     MESSAGE = "message"
     # A list cell of one of the first rows.
@@ -29,7 +31,7 @@ class Kind(StrEnum):
     COLUMN = "column"
     BUTTON = "button"
     TAB = "tab"
-    # A short visible text, on pages without fields (reports).
+    # Any other short visible text.
     TEXT = "text"
     # A kind this version does not know (e.g. from an older saved map).
     UNKNOWN = "unknown"
@@ -47,8 +49,7 @@ _KNOWN = {k.value: k for k in KINDS}
 @dataclass(frozen=True, slots=True)
 class Element:
     """Something visible on a screenshot, in the screenshot's own pixels: a field, its
-    label, a button, a list column, a tab, or (on pages without fields, such as reports) a
-    short visible text."""
+    label, a button, a list column, a tab, or another short visible text."""
 
     kind: Kind
     # Technical name when Odoo gives one (field, column, button), else empty.
@@ -121,6 +122,11 @@ class OtherProblem:
         return self.text
 
 
+@dataclass(frozen=True)
+class ClickFailed(OtherProblem):
+    """A step of the scenario had nothing to click: the picture shows the page before it."""
+
+
 ShotProblem = PopupFailed | OtherProblem
 
 
@@ -130,6 +136,8 @@ class Capture:
 
     map: list[Element] = field(default_factory=list)
     problems: list[ShotProblem] = field(default_factory=list)
+    # Why there is no picture; the others of the batch are good all the same.
+    failed: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,12 +154,19 @@ class ShotScenario:
 
     # The record's model, for removing the copy afterwards.
     model: str = ""
-    # Script making the copy; answers {"page", "copy"} or {"error"}.
+    # Script making the copy; answers {"page", "copy"} or {"error"}. `scenario.on_page`
+    # tells it the record's page, known once a prototype's records exist.
     setup: str | None = None
-    # Button text to click once the page is open.
-    click: str | None = None
+    # Script choosing the view and ticking rows, before the click.
+    arrange: str | None = None
+    # What to click once the page is open, in order, by the text on it.
+    clicks: tuple[str, ...] = ()
     # Script opening a pop-up over the page.
     popup: str | None = None
+    # Script showing example values, crossed out things and so on, last.
+    dress: str | None = None
+    # Room it needs under what the notes are about, for the opened list of a field.
+    room: int = 60
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +182,12 @@ class Shot:
     hide_chatter: bool = False
     # Fields the spec points at: when one is in a closed tab, that tab is opened.
     want: tuple[str, ...] = ()
+    # What the notes are about, by name or text: the picture reaches down to it.
+    look_at: tuple[str, ...] = ()
+    # Only this tab of the form, by its label, with its table as wide as it needs.
+    tab: str | None = None
+    # The model shown: opens a record whose own page turns out to be a list.
+    model: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,14 +201,29 @@ class Prepare:
     undo: Callable[[str], str]
 
 
+def content(elements: Sequence[Element]) -> list[Element]:
+    """What a page is about: its fields, columns and buttons; its loose texts only when
+    there is nothing else (a report)."""
+    return [e for e in elements if e.kind is not Kind.TEXT] or list(elements)
+
+
 def content_height(elements: Sequence[Element], window: int) -> float:
     """How tall the screenshot needs to be: the lowest element plus a margin, at least a
     third of the window, at most all of it."""
     height = float(window)
-    lowest = max((e.y + e.h for e in elements), default=0.0)
+    lowest = max((e.y + e.h for e in content(elements)), default=0.0)
     if lowest <= 0.0:
         return height
     return min(max(lowest + 60.0, height / 3.0), height)
+
+
+def seen_in(elements: Sequence[Element], part: Rect) -> list[Element]:
+    """What is inside a part of the page, placed from that part's corner."""
+    return [
+        replace(e, x=e.x - part.x, y=e.y - part.y)
+        for e in elements
+        if part.contains(e.rect(), 2.0) or (part.x, part.y) == (0.0, 0.0)
+    ]
 
 
 def same_places(a: Sequence[Element], b: Sequence[Element]) -> bool:

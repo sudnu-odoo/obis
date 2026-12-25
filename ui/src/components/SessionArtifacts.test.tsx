@@ -42,6 +42,11 @@ const source = (): ArtifactSource => ({
     return { text: "# Notes\n\nThey ship weekly.", image: null };
   }),
   launchFile: vi.fn(async () => {}),
+  spreadsheet: {
+    open: vi.fn(async () => Promise.reject(new Error("This file is not a spreadsheet."))),
+    version: vi.fn(async () => "1"),
+    edit: vi.fn(async () => "2"),
+  },
 });
 
 describe("SessionArtifacts", () => {
@@ -108,7 +113,9 @@ describe("SessionArtifacts", () => {
         source={s}
       />,
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Open in its app" }));
+    // The spreadsheet engine is loaded first, which is slow on a busy computer.
+    const open = await screen.findByRole("button", { name: "Open in its app" }, { timeout: 15_000 });
+    await userEvent.click(open);
     expect(s.launchFile).toHaveBeenCalledWith("Acme", "a.xlsx", null, false);
-  });
+  }, 20_000);
 });

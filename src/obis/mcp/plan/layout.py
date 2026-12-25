@@ -1,72 +1,76 @@
-"""The layout pass: title, sections and screens with their notes, top to bottom."""
+"""The drawing: the big picture on top, then one column per menu or flow, side by side,
+each with its sections and screens top to bottom; access rights and test cases last."""
 
-import re
+import itertools
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
-from obis.excalidraw import Color, OnImage, Rect, Scene, png_size
+from obis.excalidraw import Color, OnImage, Rect, Scene, measure, png_size
 from obis.mcp import anchors
-from obis.mcp.anchors import OfKind, Row
+from obis.mcp.anchors import AnyKind, Found, OfKind, Row
 from obis.mcp.errors import ToolError, error_text
 from obis.mcp.proto import can_make
 from obis.mcp.shots import Element, Kind, PopupFailed
 
+from .around import Side, Spot
 from .check import LayoutCheck, arrow_points
-from .geometry import Point, Segment
-from .links import Lane, LinkRouting, Margin
+from .ending import EndingBlocks
+from .geometry import Point
+from .links import LinkRouting
 from .notes import (
-    NoteRequest,
-    Placed,
-    Side,
+    About,
+    NoteText,
     button_note,
+    clear_of_fields,
+    clear_of_neighbours,
     dialog_around,
     field_note,
-    free_spot,
-    spill_crowded_top_notes,
-    spilled_note_ys,
+    grouped,
+    side_of,
+    type_parts,
 )
-from .prepare import proto_name
-from .schema import FieldPlace, NewField, Screen, Section, ShotData, SpecPlan
+from .prepare import new_model_names, proto_name, tabs_of_new_fields
+from .schema import FieldPlace, NewField, Note, Screen, Section, ShotData, SpecPlan
+from .sight import find, find_new_field
 from .style import (
+    AREA_GAP,
+    AREA_TITLE,
     BLOCK_GAP,
     BODY,
+    HEAD_COLOR,
     HEADING,
-    LINE,
-    NOTES_GAP,
+    LABEL,
+    LINE_GAP,
     PALETTE,
     PANEL_PADDING,
-    SCREEN_WIDTH,
+    SCALE,
     SECTION_GAP,
     SIDE_SCREEN_WIDTH,
-    SMALL,
-    TITLE,
     at,
 )
+from .untangle import untangled
 
-
-@dataclass(slots=True)
-class Hints:
-    """What a first layout pass learns, for the real one: how far right each stacked
-    screen goes (the widest left column of its section), where each link enters or
-    leaves a screen (notes keep clear of those spots), and the side each link took."""
-
-    left: dict[str, float] = field(default_factory=dict)
-    """Screen name -> width kept for notes on its left."""
-    legs: dict[str, list[tuple[Side, float]]] = field(default_factory=dict)
-    """Screen name -> (side, y on the screenshot in canvas units from its top)."""
-    sides: dict[int, tuple[Margin, Lane]] = field(default_factory=dict)
-    """Link index -> the margin and lane it runs down."""
+OUTLINE = 4.0
+"""Room between a field or button and its outline."""
 
 
 @dataclass(frozen=True, slots=True)
-class Shown:
-    """A screenshot as placed: its image element, where it is on the canvas, and its
-    map."""
+class Laid:
+    """A screen laid out around its picture, whose top left corner is (0, 0)."""
 
-    image: str
-    rect: Rect
-    map: Sequence[Element]
+    screen: Screen
+    shot: ShotData
+    size: tuple[float, float]
+    notes: list[About]
+    spots: list[Spot]
+
+    def around(self) -> Rect:
+        """The box around the picture and its notes."""
+        box = Rect(0.0, 0.0, *self.size)
+        for spot in self.spots:
+            box = box.union(spot.text)
+        return box
 
 
 def screens(plan: SpecPlan) -> list[Screen]:
@@ -74,55 +78,50 @@ def screens(plan: SpecPlan) -> list[Screen]:
     return [sc for s in plan.sections for sc in s.screens]
 
 
-def draw(
-    scene: Scene, plan: SpecPlan, shots: Mapping[str, ShotData], hints: Hints, top: float
-) -> tuple["Builder", float]:
-    """Lay the spec out on the scene: title, context, sections, links. Returns the
-    builder (to finish and check) and the y under the last section."""
-    b = Builder(scene, hints, _new_models(plan))
-    y = b.text(plan.title, 0.0, top, TITLE, None) + 12.0
-    y = b.text(plan.need, 0.0, y, BODY, None) + 24.0
-    if plan.context:
-        y = b.text("Business context", 0.0, y, HEADING, None) + 12.0
-        y = b.text("\n".join(plan.context), 0.0, y, BODY, None)
-    framed = len(plan.sections) > 1
-    for n, section in enumerate(plan.sections, start=1):
-        y = b.section(n, section, y + SECTION_GAP, shots, framed)
-    names = [sc.name for sc in screens(plan)]
-
-    def at_screen(name: str) -> int:
-        return names.index(name) if name in names else 0
-
-    order = sorted(
-        range(len(plan.links)),
-        key=lambda i: abs(at_screen(plan.links[i].from_) - at_screen(plan.links[i].to)),
-    )
-    for i in order:
-        b.link(i, plan.links[i], shots)
-    return b, y
+def draw(scene: Scene, plan: SpecPlan, shots: Mapping[str, ShotData]) -> "Builder":
+    """Lay the spec out on the scene; returns the builder, to check it."""
+    b = Builder(scene, plan, shots)
+    y = b.opening(plan)
+    x, bottom = 0.0, y
+    areas = _areas(plan.sections)
+    for title, sections in areas:
+        box = b.area(title, sections, (x, y), framed=len(areas) > 1)
+        x, bottom = box.right() + AREA_GAP, max(bottom, box.bottom())
+    if plan.access or plan.tests:
+        # Beside the columns when there are several; under a spec of one flow.
+        b.ending(plan, (x, y) if len(areas) > 1 else (0.0, bottom + SECTION_GAP))
+    for link in plan.links:
+        b.link(link, shots)
+    return b
 
 
-def _new_models(plan: SpecPlan) -> dict[str, str]:
-    """New models: prototype name -> how the spec names it."""
-    if plan.prototype is None:
-        return {}
-    return {m.model: f"[NEW] {m.label} ({m.technical or m.model})" for m in plan.prototype.models}
+def _areas(sections: Sequence[Section]) -> list[tuple[str | None, list[Section]]]:
+    """The sections of each menu together, in the order the menus first come."""
+    areas: dict[str | None, list[Section]] = {}
+    menu: str | None = None
+    for section in sections:
+        menu = section.menu or menu
+        areas.setdefault(menu, []).append(section)
+    return list(areas.items())
 
 
-class Builder(LinkRouting, LayoutCheck):
-    def __init__(self, scene: Scene, hints: Hints, new_models: dict[str, str]) -> None:
+class Builder(LinkRouting, LayoutCheck, EndingBlocks):
+    def __init__(self, scene: Scene, plan: SpecPlan, shots: Mapping[str, ShotData]) -> None:
         self.scene = scene
+        self.shots = shots
         self.made: list[str] = []
         self.images: dict[str, str] = {}
         """Screen name -> its image element."""
         self.warnings: list[str] = []
-        self.painted = 0
-        """How many elements took a colour so far."""
         self.missing: list[str] = []
         """New things that are not on their screenshot: the build stops on them."""
-        self.placed_inside: list[str] = []
-        """Notes put on purpose inside a screenshot's empty space."""
-        self.new_models = new_models
+        models = plan.prototype.models if plan.prototype else []
+        self.new_models = {m.model: f"{m.label} ({m.technical or m.model})" for m in models}
+        self.line_models = new_model_names(plan.prototype)
+        """What lines can be made of: the new models, by either name."""
+        self.tabs = tabs_of_new_fields(plan)
+        """The tab of each new field, by (model, field): one in a closed tab is pointed at
+        by its tab."""
         self.lanes: list[tuple[float, float, float]] = []
         """Vertical runs taken by link arrows, (x, y_top, y_bottom): the next link takes
         its own lane so arrows never run on top of each other."""
@@ -130,27 +129,20 @@ class Builder(LinkRouting, LayoutCheck):
         """Points where link arrows start or end, so two links on one element leave it
         apart."""
         self.rows: list[tuple[float, float, float]] = []
-        """Where notes' arrows end: a link entering the same screen keeps off their
+        """Where notes' arrows start: a link entering the same screen keeps off their
         height, so it does not run into them."""
-        self.hints = hints
-        """From the first pass (empty during it)."""
-        self.learnt = Hints()
-        """What this pass learns, for the next."""
+        self._colors = itertools.cycle(PALETTE)
 
     def next_color(self) -> Color:
         """The colour of the next element."""
-        self.painted += 1
-        return PALETTE[(self.painted - 1) % len(PALETTE)]
+        return next(self._colors)
 
     def text(self, content: str, x: float, y: float, size: float, color: Color | None) -> float:
         """Write text at (x, y); returns the y below it."""
         element_id = self.scene.add_text(content, at(x, y), size, color)
         self.made.append(element_id)
-        return self.bottom(element_id)
-
-    def bottom(self, element_id: str) -> float:
         r = self.scene.bounds([element_id])
-        return 0.0 if r is None else r.y + r.h
+        return y if r is None else r.bottom()
 
     def made_elements(self) -> list[dict[str, Any]]:
         """The live elements made so far, in the drawing's order."""
@@ -172,419 +164,239 @@ class Builder(LinkRouting, LayoutCheck):
                     rects.append(r)
         return rects
 
-    def section(
-        self,
-        n: int,
-        section: Section,
-        top: float,
-        shots: Mapping[str, ShotData],
-        framed: bool,
-    ) -> float:
-        first = len(self.made)
-        y = self.text(f"{n}. {section.title}", 0.0, top, HEADING, None) + 12.0
-        if section.note is not None:
-            y = self.text(section.note, 0.0, y, BODY, Color.YELLOW) + 12.0
-        if section.text:
-            y = self.text("\n".join(section.text), 0.0, y, BODY, None) + 12.0
-        y += 20.0
-        x = 0.0
-        width = SIDE_SCREEN_WIDTH if section.horizontal else SCREEN_WIDTH
-        for screen in section.screens:
-            shot = shots.get(screen.name)
-            if shot is None:
-                raise ToolError(f'There is no screenshot for screen "{screen.name}".')
-            right, end = self.screen(screen, shot, x, y, width)
-            if section.horizontal:
-                x = right + BLOCK_GAP
-            else:
-                y = end + BLOCK_GAP
-        r = self.scene.bounds(self.made[first:]) or Rect(0.0, top, 0.0, 0.0)
-        if not framed:
-            return r.y + r.h
-        panel = self.scene.add_outline(
-            Rect(
-                r.x - PANEL_PADDING,
-                r.y - PANEL_PADDING,
-                r.w + 2.0 * PANEL_PADDING,
-                r.h + 2.0 * PANEL_PADDING,
-            )
-        )
-        self.made.append(panel)
-        return r.y + r.h + PANEL_PADDING
-
-    def screen(
-        self, screen: Screen, shot: ShotData, x: float, y: float, width: float
-    ) -> tuple[float, float]:
-        first = len(self.made)
-        pw, ph = (float(v) for v in png_size(shot.png))
-        scale = width / pw
-        notes = self.screen_notes(screen, shot, (pw, ph))
-        spill_crowded_top_notes(notes, scale)
-        own_left = max([0.0, *(n.width for n in notes if n.side == Side.LEFT)])
-        self.learnt.left[screen.name] = own_left
-        left_width = max(own_left, self.hints.left.get(screen.name, 0.0))
-        ix = x + left_width + NOTES_GAP if left_width > 0.0 else x
-        y = self.screen_heading(screen, ix, y)
-        top_h = max([0.0, *(n.height for n in notes if n.side == Side.TOP)])
-        iy = y + top_h + NOTES_GAP if top_h > 0.0 else y
-        iy = max(iy, y + max(_spilled_height(notes, True), _spilled_height(notes, False)))
-        image = self.scene.add_image(shot.png, at(ix, iy), width)
-        self.scene.set_source(image, shot.path)
-        self.made.append(image)
-        self.images[screen.name] = image
-        rect = self.scene.bounds([image])
-        assert rect is not None
-        notes.sort(key=Placed.order)
-        layout = _NotesLayout(
-            builder=self,
-            screen=screen,
-            shot=shot,
-            notes=notes,
-            shown=Shown(image, rect, shot.map),
-            x=x,
-            scale=scale,
-            left_width=left_width,
-        )
-        bottom = layout.place_all()
-        made = self.scene.bounds(self.made[first:])
-        right = 0.0 if made is None else made.x + made.w
-        return right, bottom
-
-    def screen_notes(
-        self, screen: Screen, shot: ShotData, size: tuple[float, float]
-    ) -> list[Placed]:
-        """What each note of a screen says and points at, in screenshot pixels: its new
-        fields, its new buttons, then its own notes."""
-        notes: list[Placed] = []
-        for f in screen.new_fields:
-            text, area = self.field_spot(screen, shot, f)
-            request = NoteRequest(text, area, True, self.next_color(), None)
-            notes.append(Placed.new(request, size))
-        for nb in screen.new_buttons:
-            area = _locate_or_none(shot.map, OfKind(Kind.BUTTON, nb.label))
-            if area is None:
-                self.missing.append(
-                    f'{screen.name}: the new button "{nb.label}" is not on the screenshot '
-                    "(check its `after` button and the screen's `model`)."
-                )
-            request = NoteRequest(button_note(nb), area, True, self.next_color(), None)
-            notes.append(Placed.new(request, size))
-        for n in screen.notes:
-            area = None
-            if n.anchor is not None:
-                try:
-                    area = anchors.locate(shot.map, anchors.parse_anchor(n.anchor))
-                except ToolError as e:
-                    self.warnings.append(f"{screen.name}: {error_text(e)}")
-            outline = True if n.outline is None else n.outline
-            request = NoteRequest("\n".join(n.lines), area, outline, self.next_color(), n.side)
-            notes.append(Placed.new(request, size))
-        return notes
-
-    def screen_heading(self, screen: Screen, ix: float, y: float) -> float:
-        """The case, caption and model above a screenshot; returns the y below them."""
-        if screen.condition is not None:
-            y = self.text(screen.condition, ix, y, BODY, Color.YELLOW) + 6.0
-        if screen.caption is not None:
-            y = self.text(screen.caption, ix, y, BODY, None) + 4.0
-        if screen.model is not None:
-            label = self.new_models.get(screen.model, f"Model: {screen.model}")
-            y = self.text(label, ix, y, SMALL, Color.BLUE) + 6.0
-        return y
-
-    def failed_popup(self, screen: Screen, shot: ShotData, spot: Point) -> float | None:
-        """A pop-up Odoo could not open, drawn at `spot` beside the screenshot instead
-        (the top of the right column); returns the y below it."""
-        failed = any(isinstance(p, PopupFailed) for p in shot.problems)
-        popup = screen.scenario.popup if screen.scenario is not None else None
-        if popup is None or not failed:
-            return None
-        px, py = spot
-        buttons = "   ".join(f"[ {b} ]" for b in popup.buttons) if popup.buttons else "[ Ok ]"
-        content = f"{popup.title}\n\n{popup.message}\n\n{buttons}"
-        element_id = self.scene.add_text(content, at(px + 20.0, py + 20.0), BODY, None)
-        self.made.append(element_id)
-        r = self.scene.bounds([element_id]) or Rect()
-        self.made.append(self.scene.add_outline(Rect(px, py, r.w + 40.0, r.h + 40.0)))
-        return py + r.h + 40.0 + 24.0
-
-    def note_pointer(
-        self,
-        n: Placed,
-        element_id: str,
-        *,
-        side: Side,
-        spot: Point,
-        inside: bool,
-        shown: Shown,
-        bends: list[int],
-    ) -> None:
-        """The arrow from note `element_id`, placed at `spot` on `side`, to what it
-        points at, and its outline. `bends` counts the arrows already bent in each side
-        column ([right, left])."""
-        a = n.area
-        if a is None:
-            return
-        nx, ny = spot
-        image = shown.image
-        ix, iw = shown.rect.x, shown.rect.w
-        edge = dialog_around(shown.map, a) or a
-        if n.spilled:
-            tx, ty = a.x + a.w / 2.0, a.y
-        elif side == Side.TOP:
-            tx, ty = a.x + a.w / 2.0, edge.y
-        elif side == Side.BOTTOM:
-            tx, ty = a.x + a.w / 2.0, edge.y + edge.h
-        elif side == Side.LEFT:
-            tx, ty = edge.x, a.y + a.h / 2.0
-        else:
-            tx, ty = edge.x + edge.w, a.y + a.h / 2.0
-        tip = OnImage(image, tx, ty)
-        tip_x, tip_y = self.on_image(image, tx, ty)
-        first_line = ny + LINE / 2.0
-        pushed = (
-            not inside
-            and not n.spilled
-            and side in (Side.LEFT, Side.RIGHT)
-            and abs(first_line - tip_y) > 12.0
-        )
-        via: list[Point] = []
-        if pushed:
-            col = 1 if side == Side.LEFT else 0
-            k = float(bends[col])
-            bends[col] += 1
-            step = (NOTES_GAP - 16.0) / 6.0
-            if side == Side.RIGHT:
-                lane = max(nx - 8.0 - k * step, ix + iw + 6.0)
-            else:
-                lane = min(nx + n.width + 8.0 + k * step, ix - 6.0)
-            via = [(lane, first_line), (lane, tip_y)]
-        self.made.append(self.scene.add_pointer_via(element_id, via, tip, n.color))
-        turn = via[0][1] if via else tip_y
-        self.rows.append((tip_x, min(tip_y, turn), max(tip_y, turn)))
-        if n.outline:
-            corner = OnImage(image, a.x - 4.0, a.y - 4.0)
-            self.made.append(self.scene.add_highlight(corner, (a.w + 8.0, a.h + 8.0), n.color))
-
-    def field_spot(
-        self, screen: Screen, shot: ShotData, new_field: NewField
-    ) -> tuple[str, Rect | None]:
-        """Where a new field is on the screenshot (its real place once prototyped, else
-        the field it goes next to) and its note."""
-        names = [new_field.technical, proto_name(new_field.technical)]
-        wanted = [Row(n) for n in names] + [OfKind(Kind.COLUMN, n) for n in names]
-        text = field_note(new_field)
-        for anchor in wanted:
-            real = _locate_or_none(shot.map, anchor)
-            if real is not None:
-                return text, real
-        kind = re.split(r"[ (]", new_field.field_type)[0]
-        if can_make(kind.lower()):
-            self.missing.append(
-                f'{screen.name}: the new field "{new_field.label}" is not on the screenshot '
-                "(check its `near` field and the screen's `model`)."
-            )
-            return text, None
-        try:
-            near = _locate_near(shot.map, new_field.near)
-        except ToolError as e:
-            self.warnings.append(f"{screen.name}: new field {new_field.technical}: {error_text(e)}")
-            return text, None
-        place = "right of" if new_field.place == FieldPlace.RIGHT else "below"
-        return f"{text}\n(goes {place} this field)", near
-
     def on_image(self, image: str, x: float, y: float) -> Point:
         return self.scene.resolve(OnImage(image, x, y))
 
+    # Columns, sections and screens
 
-def _locate_or_none(shot_map: Sequence[Element], anchor: anchors.Anchor) -> Rect | None:
-    try:
-        return anchors.locate(shot_map, anchor)
-    except ToolError:
-        return None
+    def area(
+        self, title: str | None, sections: Sequence[Section], corner: Point, *, framed: bool
+    ) -> Rect:
+        """One menu or flow; returns the box it takes. Its pictures line up on the widest
+        notes at their left."""
+        first = len(self.made)
+        x, y = corner
+        if framed:
+            x, y = x + PANEL_PADDING, y + PANEL_PADDING
+        if title is not None:
+            y = self.text(title, x, y, AREA_TITLE, HEAD_COLOR) + 40.0
+        laid = [(s, [self._laid(sc, s.horizontal) for sc in s.screens]) for s in sections]
+        starts = [one for s, row in laid for one in (row[:1] if s.horizontal else row)]
+        left = max((-one.around().x for one in starts), default=0.0)
+        for n, (section, row) in enumerate(laid, start=1):
+            y = self._section(f"{n}. {section.title}", section, row, (x, x + left, y))
+            y += SECTION_GAP
+        box = self.scene.bounds(self.made[first:]) or Rect(x, y, 0.0, 0.0)
+        if not framed:
+            return box
+        panel = box.grow(PANEL_PADDING)
+        self.made.append(self.scene.add_outline(panel))
+        return panel
 
+    def _section(
+        self, title: str, section: Section, row: Sequence[Laid], place: tuple[float, float, float]
+    ) -> float:
+        """A section with its texts at `place`'s first x and its pictures at the second;
+        returns the y below it."""
+        text_x, x, y = place
+        y = self.text(title, text_x, y, HEADING, HEAD_COLOR) + LINE_GAP
+        if section.note is not None:
+            y = self.text(section.note, text_x, y, BODY, Color.YELLOW) + LINE_GAP
+        if section.text:
+            y = self.text("\n".join(section.text), text_x, y, BODY, None) + LINE_GAP
+        y += 20.0
+        bottom = y
+        for one in row:
+            box = self._draw_screen(one, x, y)
+            bottom = max(bottom, box.bottom())
+            if section.horizontal:
+                following = row[row.index(one) + 1 :]
+                x = box.right() + BLOCK_GAP - (following[0].around().x if following else 0.0)
+            else:
+                y = box.bottom() + BLOCK_GAP
+        return bottom
 
-def _locate_near(shot_map: Sequence[Element], near: str) -> Rect:
-    for anchor in (OfKind(Kind.FIELD, near), OfKind(Kind.LABEL, near)):
-        found = _locate_or_none(shot_map, anchor)
-        if found is not None:
-            return found
-    return anchors.locate(shot_map, anchors.parse_anchor(near))
+    def _laid(self, screen: Screen, side_by_side: bool) -> Laid:
+        shot = self.shots.get(screen.name)
+        if shot is None:
+            raise ToolError(f'There is no screenshot for screen "{screen.name}".')
+        width, height = (float(v) for v in png_size(shot.png))
+        scale = min(SCALE, SIDE_SCREEN_WIDTH / width) if side_by_side else SCALE
+        size = (width * scale, height * scale)
+        about = clear_of_fields(list(self._abouts(screen, shot, (width, height), scale)))
+        notes = grouped(clear_of_neighbours(about))
+        notes, spots = untangled(notes, Rect(0.0, 0.0, *size))
+        return Laid(screen, shot, size, notes, spots)
 
+    def _draw_screen(self, laid: Laid, x: float, y: float) -> Rect:
+        """The picture's left edge at `x`, everything below `y`; returns the box taken."""
+        first = len(self.made)
+        screen, around = laid.screen, laid.around()
+        y = self._heading(screen, x, y) - around.y + (LINE_GAP if around.y < 0.0 else 0.0)
+        image = self.scene.add_image(laid.shot.png, at(x, y), laid.size[0])
+        self.scene.set_source(image, laid.shot.path)
+        self.made.append(image)
+        self.images[screen.name] = image
+        for note, spot in zip(laid.notes, laid.spots, strict=True):
+            self._draw_note(note, spot, (x, y))
+        self._failed_popup(laid, (x + around.right() + BLOCK_GAP, y))
+        return self.scene.bounds(self.made[first:]) or Rect(x, y, 0.0, 0.0)
 
-def _spilled_height(notes: Sequence[Placed], left: bool) -> float:
-    """Header notes moved to a side stack upward from the header: room kept for them
-    so they never reach into the screen above."""
-    return sum(n.height + 12.0 for n in notes if n.spilled and (n.side == Side.LEFT) == left)
+    def _heading(self, screen: Screen, x: float, y: float) -> float:
+        """The case, and what the picture shows, above it; returns the y below them."""
+        if screen.condition is not None:
+            y = self.text(screen.condition, x, y, LABEL, Color.YELLOW) + 6.0
+        shown = self._shown_as(screen)
+        if shown:
+            y = self.text(shown, x, y, LABEL, HEAD_COLOR) + LINE_GAP
+        return y
 
+    def _shown_as(self, screen: Screen) -> str:
+        """ "New model Contract (contract.project): form view"."""
+        if screen.tab is not None:
+            return screen.caption or f'Tab "{screen.tab}"'
+        if screen.model is None:
+            return screen.caption or ""
+        new = self.new_models.get(screen.model)
+        name = f"New model {new}" if new else f"Model {screen.model}"
+        view = ""
+        if screen.page.startswith("model:"):
+            view = ": form view" if "/" in screen.page else ": list view"
+        return f"{name}{view}" + (f" - {screen.caption}" if screen.caption else "")
 
-class _NotesLayout:
-    """Where each note of one screen goes: rows above and below, columns left and
-    right, each in the order of what it points at so arrows do not cross."""
-
-    def __init__(
-        self,
-        *,
-        builder: Builder,
-        screen: Screen,
-        shot: ShotData,
-        notes: list[Placed],
-        shown: Shown,
-        x: float,
-        scale: float,
-        left_width: float,
-    ) -> None:
-        self.b = builder
-        self.screen = screen
-        self.notes = notes
-        self.shown = shown
-        self.scale = scale
-        self.left_width = left_width
-        r = shown.rect
-        self.ix, self.iy, self.iw, self.ih = r.x, r.y, r.w, r.h
-        self.next_x = [x, x]
-        self.free = [self.iy, self.iy]
-        self.spill_y = spilled_note_ys(notes, self.iy, scale)
-        self.bends = [0, 0]
-        self.legs = list(builder.hints.legs.get(screen.name, []))
-        below = builder.failed_popup(screen, shot, (self.ix + self.iw + NOTES_GAP, self.iy))
-        if below is not None:
-            self.free[0] = below
-        self.bottom = self.iy + self.ih
-        self.bottom_y = self.iy + self.ih + NOTES_GAP
-        self.obstacles = [self.on_canvas(e.rect()) for e in shot.map if e.w > 0.0]
-        self.taken: list[Rect] = []
-        self.inside_arrows: list[Segment] = []
-        self.corridors = [self._corridor(n) for n in notes]
-
-    def on_canvas(self, a: Rect) -> Rect:
-        s = self.scale
-        return Rect(self.ix + a.x * s, self.iy + a.y * s, a.w * s, a.h * s)
-
-    def _corridor(self, n: Placed) -> Rect | None:
-        """Where the arrow of a side note will run (from its element out to the
-        screenshot's edge): a note put inside the screenshot keeps out of it."""
-        if n.area is None:
-            return None
-        e = self.on_canvas(n.area)
-        if n.side == Side.RIGHT:
-            return Rect(e.x + e.w, e.y, self.ix + self.iw - (e.x + e.w), e.h)
-        if n.side == Side.LEFT:
-            return Rect(self.ix, e.y, e.x - self.ix, e.h)
-        return None
-
-    def place_all(self) -> float:
-        for i, n in enumerate(self.notes):
-            self._place(i, n)
-        return self.bottom
-
-    def _place(self, i: int, n: Placed) -> None:
-        c = n.center()
-        cx, cy = (
-            (0.0, 0.0) if c is None else (self.ix + c[0] * self.scale, self.iy + c[1] * self.scale)
+    def _draw_note(self, note: About, spot: Spot, origin: Point) -> None:
+        color = self.next_color() if note.area is not None else None
+        ox, oy = origin
+        text = self.scene.add_text(
+            note.text.shown(note.side), at(spot.text.x + ox, spot.text.y + oy), BODY, color
         )
-        crowded = n.area is not None and self._crowded(n.side, cy)
-        others = [r for j, r in enumerate(self.corridors) if j != i and r is not None]
-        inside = None
-        if crowded and n.area is not None:
-            inside = free_spot(
-                self.on_canvas(n.area),
-                (n.width, n.height),
-                Rect(self.ix, self.iy, self.iw, self.ih),
-                obstacles=[*self.obstacles, *others],
-                taken=self.taken,
-                arrows=self.inside_arrows,
-                corridors=others,
-            )
-        side = self._side(n, inside, crowded, cy)
-        if inside is not None:
-            spot = inside[0]
-            self._take_inside(n, spot, side)
-        elif side in (Side.TOP, Side.BOTTOM):
-            spot = self._in_row(n, side, cx)
-        else:
-            spot = self._in_column(i, n, side, cy)
-        b = self.b
-        element_id = b.scene.add_text(n.text, at(*spot), BODY, n.color)
-        b.made.append(element_id)
-        if inside is not None:
-            b.placed_inside.append(element_id)
-        self.bottom = max(self.bottom, b.bottom(element_id))
-        b.note_pointer(
-            n,
-            element_id,
-            side=side,
-            spot=spot,
-            inside=inside is not None,
-            shown=self.shown,
-            bends=self.bends,
-        )
-
-    def _crowded(self, side: Side, cy: float) -> bool:
-        """When its side is crowded (the note would land far from what it points at),
-        an empty spot inside the screenshot next to the element is better."""
-        if side == Side.RIGHT:
-            return self.free[0] - (cy - LINE / 2.0) > 60.0
-        if side == Side.LEFT:
-            return self.free[1] - (cy - LINE / 2.0) > 60.0
-        return False
-
-    def _side(self, n: Placed, inside: tuple[Point, Side] | None, crowded: bool, cy: float) -> Side:
-        """Else the other side, when it has room level with the element (the left one
-        only when it exists, so it never reaches into a neighbour screen)."""
-        if inside is not None:
-            return inside[1]
-
-        def room(col: int) -> bool:
-            return self.free[col] - (cy - LINE / 2.0) <= 60.0
-
-        if n.side == Side.RIGHT and crowded and room(1) and n.width <= self.left_width:
-            return Side.LEFT
-        if n.side == Side.LEFT and crowded and room(0):
-            return Side.RIGHT
-        return n.side
-
-    def _take_inside(self, n: Placed, spot: Point, side: Side) -> None:
-        x, y = spot
-        self.taken.append(Rect(x, y, n.width, n.height))
-        if n.area is None:
+        self.made.append(text)
+        if note.area is None or color is None:
             return
-        e = self.on_canvas(n.area)
-        if side == Side.RIGHT:
-            tip = (e.x + e.w, e.y + e.h / 2.0)
-        elif side == Side.LEFT:
-            tip = (e.x, e.y + e.h / 2.0)
-        elif side == Side.BOTTOM:
-            tip = (e.x + e.w / 2.0, e.y + e.h)
-        else:
-            tip = (e.x + e.w / 2.0, e.y)
-        self.inside_arrows.append(((x + n.width / 2.0, y + n.height / 2.0), tip))
+        path = [(x + ox, y + oy) for x, y in spot.path]
+        a = note.area
+        outline = self.scene.add_mark(Rect(a.x + ox, a.y + oy, a.w, a.h), color, note.outline)
+        arrow = self.scene.add_connector(outline, path, text, color)
+        self.made += [outline, arrow]
+        self.rows.append((path[0][0], path[0][1], path[0][1]))
 
-    def _in_row(self, n: Placed, side: Side, cx: float) -> Point:
-        row = 1 if side == Side.BOTTOM else 0
-        nx = max(cx - n.width / 2.0, self.next_x[row])
-        self.next_x[row] = nx + n.width + 30.0
-        ny = self.iy - NOTES_GAP - n.height if row == 0 else self.bottom_y
-        return nx, ny
+    def _failed_popup(self, laid: Laid, corner: Point) -> None:
+        """A pop-up Odoo could not open, drawn beside the screenshot instead."""
+        scenario = laid.screen.scenario
+        popup = scenario.popup if scenario is not None else None
+        if popup is None or not any(isinstance(p, PopupFailed) for p in laid.shot.problems):
+            return
+        x, y = corner
+        buttons = "   ".join(f"[ {b} ]" for b in popup.buttons) if popup.buttons else "[ Ok ]"
+        content = f"{popup.title}\n\n{popup.message}\n\n{buttons}"
+        self.text(content, x + 20.0, y + 20.0, BODY, None)
+        w, h = measure(content, BODY)
+        self.made.append(self.scene.add_outline(Rect(x, y, w + 40.0, h + 40.0)))
 
-    def _in_column(self, i: int, n: Placed, side: Side, cy: float) -> Point:
-        col = 1 if side == Side.LEFT else 0
-        if n.area is not None and n.spilled:
-            ny = self.spill_y.get(i, self.iy + n.area.y * self.scale - n.height - 8.0)
-        elif n.area is not None:
-            ny = max(cy - LINE / 2.0, self.free[col])
-        else:
-            ny = self.free[col]
-        ny = self._off_legs(side, ny, n.height)
-        self.free[col] = max(self.free[col], ny + n.height + 16.0)
-        nx = self.ix - NOTES_GAP - n.width if col == 1 else self.ix + self.iw + NOTES_GAP
-        return nx, ny
+    # What each note is about
 
-    def _off_legs(self, side: Side, ny: float, height: float) -> float:
-        """Off the spots where links enter this screen on this side."""
-        ys = [self.iy + y for s, y in self.legs if s == side]
-        while True:
-            leg = next((y for y in ys if ny - 10.0 < y < ny + height + 10.0), None)
-            if leg is None:
-                return ny
-            ny = leg + 12.0
+    def _abouts(
+        self, screen: Screen, shot: ShotData, picture: tuple[float, float], scale: float
+    ) -> Iterator[About]:
+        """The notes of a screen: its new fields, its new buttons, then its own."""
+        for f in screen.new_fields:
+            text, found = self._field_spot(screen, shot, f)
+            if found is not None or not f.derived:
+                yield _about(text, found, side_of(None, found, picture), shot, scale)
+        for b in screen.new_buttons:
+            found = find(shot.map, OfKind(Kind.BUTTON, b.label))
+            if found is None:
+                self.missing.append(
+                    f'{screen.name}: the new button "{b.label}" is not on the screenshot '
+                    "(check its `after` button, its `states` and the screen's `model`)."
+                )
+            yield _about(button_note(b), found, side_of(None, found, picture), shot, scale)
+        for n in screen.notes:
+            found = self._noted(screen, shot, n)
+            about = _about(
+                NoteText((), tuple(n.lines)), found, side_of(n.side, found, picture), shot, scale
+            )
+            yield About(about.text, about.area, about.side, n.outline is not False)
+
+    def _noted(self, screen: Screen, shot: ShotData, note: Note) -> Found | None:
+        if note.anchor is None:
+            return None
+        try:
+            found = anchors.find(shot.map, anchors.parse_anchor(note.anchor))
+            # A field is outlined with its label.
+            row = Row(anchors.name_of(note.anchor))
+            return (found.kind is Kind.FIELD and find(shot.map, row)) or found
+        except ToolError as e:
+            tab = self._closed_tab(screen, shot, anchors.name_of(note.anchor))
+            if tab is None:
+                self.warnings.append(f"{screen.name}: {error_text(e)}")
+            return tab
+
+    def _field_spot(
+        self, screen: Screen, shot: ShotData, f: NewField
+    ) -> tuple[NoteText, Found | None]:
+        """A new field's note, and where the field is on the screenshot (its real place
+        once prototyped, else the field it goes next to)."""
+        text = field_note(f)
+        name = proto_name(f.technical)
+        kind, relation = type_parts(f.field_type)
+        if kind == "one2many" and f.tab:
+            tab = find(shot.map, OfKind(Kind.TAB, f.tab))
+            if tab is not None:
+                return NoteText((f'"{f.tab}"',), text.lines, "[New] Tab "), tab
+        real = find_new_field(shot.map, f)
+        if real is not None:
+            return text, real
+        tab = self._closed_tab(screen, shot, name)
+        if tab is not None:
+            return text, tab
+        if f.derived:
+            self.warnings.append(f'{screen.name}: "{f.label}" is not on its picture.')
+            return text, None
+        if can_make(kind) and (kind != "one2many" or relation in self.line_models):
+            self.missing.append(
+                f'{screen.name}: the new field "{f.label}" is not on the screenshot '
+                f"(check its `near` field and the screen's `model`). {_there(shot.map)}"
+            )
+            return text, None
+        return self._next_to(screen, shot, f, text)
+
+    def _next_to(
+        self, screen: Screen, shot: ShotData, f: NewField, text: NoteText
+    ) -> tuple[NoteText, Found | None]:
+        near = find(shot.map, Row(f.near)) or find(shot.map, AnyKind(f.near))
+        if near is None:
+            self.warnings.append(f'{screen.name}: "{f.near}" is not on the screenshot.')
+            return text, None
+        place = "right of" if f.place == FieldPlace.RIGHT else "below"
+        return NoteText(text.names, (*text.lines, f"Goes {place} this field"), text.before), near
+
+    def _closed_tab(self, screen: Screen, shot: ShotData, field_name: str) -> Found | None:
+        """Where the tab holding a new field that is not on the open one is."""
+        tab = self.tabs.get((screen.model or "", field_name))
+        return None if tab is None else find(shot.map, OfKind(Kind.TAB, tab))
+
+
+def _there(shot_map: Sequence[Element]) -> str:
+    """What the page does show, to see at once that it is another one."""
+    kinds = (Kind.FIELD, Kind.COLUMN, Kind.TAB)
+    names = dict.fromkeys(e.name or e.text for e in shot_map if e.kind in kinds)
+    return f"The page shows: {', '.join(list(names)[:30]) or 'no field or column'}."
+
+
+def _about(text: NoteText, found: Found | None, side: Side, shot: ShotData, scale: float) -> About:
+    if found is None:
+        return About(text, None, side)
+    if found.kind is Kind.COLUMN:
+        # Whole columns stand next to each other: their outlines share a border.
+        area = _scaled(found.rect, scale)
+    else:
+        area = _scaled(found.rect, scale).grow(OUTLINE)
+    dialog = dialog_around(shot.map, found.rect)
+    if dialog is not None:
+        side = side if side in (Side.LEFT, Side.RIGHT) else Side.RIGHT
+    return About(text, area, side)
+
+
+def _scaled(r: Rect, scale: float) -> Rect:
+    return Rect(r.x * scale, r.y * scale, r.w * scale, r.h * scale)

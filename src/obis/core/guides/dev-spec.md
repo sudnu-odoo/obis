@@ -1,91 +1,68 @@
 # Writing a development spec
 
-A spec the tech team can estimate and build without pushing back. Short, visual, testable. Keep the chat answer brief: the substance goes in the drawing. Write everything on it in simple English.
+A spec the tech team can estimate and build without pushing back. It is a drawing, not a document: real screens, a box around each thing that changes, a short arrow to a short note. Show what changes and where to look; never explain it in paragraphs. Simple English. Keep the chat answer brief.
 
 ## Before drawing
 
-1. Read `guides/lessons.md` once per session. When the request changes existing behaviour, read `guides/impact-check.md` too.
-2. Understand the requirement and the client's business flow. If something is unclear, ask a few short questions first instead of guessing. If the flow is unusual (e.g. a document used for something other than its standard purpose), explain it in the spec so the developer understands why.
-3. Know the hosting before anything else: ask whether the client is on Odoo Online or Odoo.sh if it is not chosen yet. Write the solution for that hosting. Never suggest moving the client to another hosting, and do not mention what another hosting could do, unless the user asks. Do not mention Studio and never use `x_studio_` names.
-4. Start with `odoo_model` and `odoo_where_used` (the impact of changing a field or method) instead of searching or reading the source; search it at most twice per request, only for what they do not show.
-5. Check what you can on the local Odoo (screenshots of the real screens). What you cannot see locally goes in the spec as "to confirm with the client".
-6. Ask whether there is a similar past task; if so, note what is the same and what is different.
+1. Read together, once per session: `guides/lessons.md` and `guides/spec-patterns.md` (the map: what each kind of change needs to show and tell), and `guides/impact-check.md` when existing behaviour changes. Take from the map only the lines that fit the request.
+2. If something that changes the build is unclear and you cannot assume it, ask a few short questions first. Otherwise assume, and draw the assumed solution as decided.
+   Questions for the client go only in your chat answer, never in the drawing: one numbered list, the ones that change the build first, each with what you assumed.
+3. Write the solution for the client's hosting. Never suggest another hosting. Do not mention Studio and never use `x_studio_` names.
+4. Look up what you need in as few steps as possible, several calls at once: `odoo_views` once with every existing model the spec shows (its fields, buttons, tabs, columns, and real records and pages), `odoo_model` and `odoo_where_used` for the impact. Search Odoo's source at most twice, only for what these do not show, never for example records: find the place with a search that gives file names and line numbers, then open only that part of the file (it costs far less than a search with the lines around each match). When an answer says it was too large and saved, do not open that file: there is more than you need, so search more precisely. Do read every rule or formula your spec changes.
+5. If a part cannot be done as asked, say so in one or two plain sentences in the chat, propose the workaround and ask. If everything can be done, draw straight away without reporting the check.
 
-## Check what is possible first
+## What to show
 
-Before drawing, check in the source (quietly, without reporting it) whether each part of the request can be done on the client's hosting, and how.
+- **One column per menu or flow.** Give each section its `menu` ("Loan", "Return"): the same menu goes down the page, another one starts a new column beside it. A spec about one flow has no `menu`.
+- **A new model**: its list (one note: archive or delete), then its form **once**, with every button of every status in `new_buttons`: each note says in which status it is seen. Its tabs get their own pictures by themselves, with the whole table: do not add them. Do not repeat the form for another status, unless the screen really looks different.
+- **A new field on an existing form**: the form with `new_fields`. An existing part that changes: a note on it.
+- **Something existing that is wrong or looks different after**: two pictures of the same place in a `horizontal` section, captions "AS-IS" and "TO-BE": today's with the problem spots noted, then the new one with `changed` in its scenario (other words, size or place, a column gone).
+- **What is reached by clicking** (a search pop-up, a menu, a list opened on a line): go there with several texts in `click`, and picture the real thing. The search of a line's product: `["Add a line", "Search more..."]`. Never add a field to the plan only to reach a screen: it would be seen in the pictures.
+- **A printed document**: today's page ("/report/html/<report>/<id>") as AS-IS when there is one, then the new one as TO-BE: the same page with `document` in its scenario, the whole new content as simple HTML with made-up data (tables, Bootstrap classes), with notes on its texts. The page must obey its own notes: what a note calls bold, centred or blue is so in the HTML (column titles aligned like their values), and the example company and addresses are the same in the header, the blocks and the notes. A translated label nobody gave is noted "to confirm". Small differences only: `changed` instead. Never build a document from boxes with the diagram tools.
+- **The cash register**: page "/pos/ui/<register id>" shows its products with the register open; `click` product names to fill an order, then buttons. "/pos/ui/<id>/login" is its first page, before opening. A list of people, a PIN pad or numbers in a pop-up: `popup` with its `message` in simple HTML.
+- **An action on several records**: the list, its button in `new_buttons`: the tool ticks rows and shows it over them.
+- **New totals, menus, filters or cards** on an existing screen: `added` in the scenario makes them for the picture, each then noted as "item:<its text>". Never only write that something is added. A small text on a card or line that keeps its own words: `changed` with `below`; a card greyed out: `changed` with `what` "whole:<its name>". Pictures respect the rules in the notes: a setting that depends on another is shown with that one ticked, and an amount never passes the limit the rule sets.
+- **What people can no longer choose or see**: the opened list (`dropdown`) and what is gone crossed out (`crossed`).
+- **The same record at each step**: a flow follows one example from start to end, with the same number, names and amounts, each picture in the right status and with the values it has by then: a new field keeps its `value` on every picture that shows it, also ticked boxes. Never a picture whose example contradicts its note (a discount rule on an order without discount).
+- **A block, warning or question**: the screen with the pop-up open (`popup`: title, exact message, buttons), its case in `condition`. A wizard: `open_form`.
+- **One document filling another**: say it in the target field's rule ("Auto fill from [Loan].[Borrower]"), not with links. Show the result on the other document only when something changes there.
+- `links` only between two screens right after each other when the reader could not tell that one opens the other; most specs have none.
+- `flow`, the big picture, only when several documents depend on each other. A simple change has none.
+- `access`, a small table at the end, only when the change brings new roles or limits.
+- `tests`: 5 to 10, "<role>: <action> -> <expected result>", with restricted users and corner cases.
+- Draw what was asked, completely, and no more: no extra document, setting, role or button for a case nobody mentioned (Cancel and Set to Draft are fine). Put such a case in your chat questions. Use a plain field or selection instead of a small configuration model, unless the client asked to manage that list.
+- Steps outside Odoo that must be done first: a section with numbered lines in its `text`, no picture.
+- Never: flow charts without screens, budget or planning, how it is built (automation rules, server actions, hosting), worked examples, lists of remaining fields.
 
-- If everything can be done: do not report a check and do not ask for permission; draw the spec straight away, with the solution (the standard Odoo way where there is one).
-- If a part cannot be done as asked: before drawing, talk it through in the chat like a colleague would. Say in one or two plain sentences why it does not work that way, propose the workaround, and ask which way to go. Do not write a report with headings like "Possible / Not possible" or ✓ / ✗ lists, and do not label things "possible on SaaS" or "not possible": just explain and suggest. Then draw what the user chose.
+## Notes
 
-Example of the chat when something does not work as asked:
+The tool writes the note of each new field and button and places it. You give only the rules: **0 to 2 lines of at most 8 words**, 3 only for a numbering or a hard formula. Leave out what the reader knows from the label, the type or Odoo itself, and who may see it (that is the access table). No rule is often right.
 
-> That report can't get a new column to group by: the way Odoo builds it can't be changed on Odoo Online. The detailed report behind it already has that information on every line (the column is just hidden), so they can group by it there. Shall I spec it on that report?
+- `Required`, `Required once submitted`, `Read only`, `Read only once approved`, `Default => today`, `Invisible unless Approved`
+- `Only available equipment`
+- `Auto fill from [Loan].[Borrower]`; for a column copied from the same column of another table only `Auto fill from [Loan Line]`, word for word the same on each, so they share one note
+- `Compute => [Days] x [Daily Rate]`
+- `Sequence: LOAN/YYYY/0001, restarts every year`
 
-The examples in these instructions only show the tone and the shape: never take them as facts about a client's request. Find the real models, fields and reports in the source, and say plainly if you cannot find something instead of relying on an example.
+A number says its unit (%, currency) and every computed one its formula. Every relation names its model. Fields with exactly the same rules next to each other share one note. New fields have no technical name in the note; an existing field is written `Label (field_name)`. Buttons, reports and settings by their label only. Plain words, never code.
 
-## What a good spec looks like
+Other notes (`notes`): one or two short lines with the `anchor` they are about: "button:Confirm Order", "row:partner_id" (a field with its label), "column:product_id", "tab:...", "statusbar", "activity:...", "dialog:Save", or a visible text. Only names `odoo_views` lists. No section `text`, except steps outside Odoo.
+Every statement of the request about what is allowed, blocked, copied, locked or shown must be readable somewhere: that is what `asked` is for. A message or label the request gives word for word is shown word for word.
 
-The reader is a business analyst and a developer who knows Odoo. Show, do not tell: every step is a screenshot (the button clicked, the pop-up, the next state, the menu opened), linked by arrows; text only says what a screen cannot. Section text is one or two short lines. The drawing shows what the user sees and does, never how it is built: no automation rules, server actions, scheduled actions or hosting ("Odoo Online") in it.
+## The plan
 
-Technical names everywhere in notes, so the developer can code it: an existing field is written `Label (field_name)`, a new one `New many2one field "Label" (field_name) from model`, a formula with field names (`qty_invoiced > qty_received`), a button with its method when it exists.
+One `spec_build` call builds the whole drawing: you write the content, the tool takes the screenshots and lays everything out. Write it straight into the call, without drafting it first. Write it compactly; leave out everything empty.
 
-Screenshots
-- Always real Odoo screens of the local demo database, with records in the state the story needs. New fields, buttons, smart buttons and models are prototyped first so they are really on the screenshot; never drawn by hand.
-- New models, views, fields and buttons are created on the local database, so they are real screens outlined like any element: never draw a table or a mock-up. A new model gets example records (`samples`) so its list and form are filled.
+- `asked`, first: every point of the request in a few words and the place that shows it, one by one, also the exceptions and the small ones. Then make each place really show it.
+- `title`, `need` (one line), `context` (at most 3 lines), `version`, `modules`.
+- `prototype.models`: the new models, `model` starting with `x_`, `technical` (its real name on Odoo.sh, "equipment.loan"), `label`, `menu` ("Equipment > Loans"; none for lines), `name_label` and `name_rules` for its name (none for a pop-up without a name; one that shows its document gives its real number, never "Current order"). `samples`: **one** full example, with a value for every field and 2 or 3 lines, numbers that add up; then at most two short ones (name, status and the list's columns) for the list. Values by field name, a selection by its label, a many2one by the record's name, lines as records: `"x_line_ids": [{"x_name": "Drill", "x_days": 3}]`. Never client data.
+- `prototype.fields`: every field of the new models: `model`, `name` starting with `x_`, `label`, `type`, `relation`, `selection`, `tab`, and its `rules`. The rules are written here only, never again on a screen. A selection called `x_state` is the status bar. Lines are a `one2many` to a model without a menu, whose fields are the columns; do not forget the unit of measure, and the link from a line to the line it comes from.
+- `sections`: `title`, `menu`, `screens`. A screen: `name`, `page` ("/odoo/purchase/6"; "model:x_equipment_loan" the list, "model:x_equipment_loan/1" the first example's form), `model`, and when needed `condition` ("IF THE LOAN IS LATE"), `caption`, `notes`, `new_fields`, `new_buttons`, `scenario`, `tab` (only that tab of an existing form).
+- `new_fields` (existing models): `near` or a new `tab` (on a list screen, `near` is a column), `label`, `value` (always: an empty field explains nothing), `technical` (with `x_` on Odoo Online, without on Odoo.sh), `type` ("many2one (res.users)", "float on x_loan_line" for a column) and `required`, `readonly`, `default`, `invisible`, `domain`, `compute`, `extra`.
+- `new_buttons`: `label`, `states` (the statuses it is seen in) or `invisible`, `action` (what a click does, at most 10 words; none for Cancel, Reject or a smart button), at most one of `lines` for a blocking rule, `after` on an existing form when its place matters, `smart` with a `value`.
+- `scenario`, `steps` on a copy of the record, also of an example ("model:x_equipment_loan/1") to show it in a later status (`{"do": "write", "values": {"x_state": "Approved"}}`): (`{"do": "call", "method": "button_confirm"}`, `{"do": "write", "values": {...}}`, `{"do": "activity", "summary": "...", "users": ["Marc Demo"], "days": 2}`, `{"do": "message", "body": "..."}` a log in the chatter), `click` (a text, or several in order), `popup`, `open_form` (a new wizard shows its first sample). Only for the picture, nothing is saved: `fill` (example values of existing fields), `status` (new steps in an existing status bar), `dropdown`, `added` (`{"like": "To Pay", "text": "In Review", "value": "$ 750.00"}`), `changed`, `document`, `crossed`, `hide`, `select`, `view`.
+- `prototype.shows` a hidden column, `prototype.moves` an existing field to another place.
 
-Boxes, arrows and notes
-- Every element that changes or matters is outlined, with an arrow to its own note. Never numbered markers. Colours carry no meaning: the tool gives each element its own colour, shared by its outline, arrow and note.
-- New fields and buttons: give their parts (`type`, `required`, `default`, `invisible`, `readonly`, `domain`, `compute`; a button's `invisible`, `action`) and the tool writes the note in the team's format: `[NEW] Approver (x_approver), many2one to res.users`, then one short line per rule: `invisible when in Draft`, `readonly once Approved`, `required when Submitted`, `default today`, `limited to products that can be purchased`, `computed as unit price x quantity`. So write each rule as the words that follow its keyword ("when in Draft", "once Approved"), never code (`state != 'draft'`, domains). Readers are consultants and sales: technical names only for models and fields, never method, report, group or setting names (`button_confirm`, `purchase.report_purchaseorder`): say the button, report or setting by its label. Notes at most 5 lines, section text at most 2 lines: say less.
-- Other notes: one per element, only the lines that apply, in the same short words: `Department (x_department_id)`, `invisible unless Approved`, `readonly once Approved`, `limited to vendors of this product`, `filled from the purchase order`, `computed as invoiced qty minus received qty`. A button is named by its label only ("Confirm Order"), its technical name goes in the `anchor`.
-- A status field: its widget, whether it is clickable, and the list of values.
+If the answer lists something to fix, correct everything in **one** `spec_change` call, never one call per screen, only what changes, by its place ("screens/loan_form/notes/0/lines", "prototype/fields/x_days/rules"). Never send the plan again, never read the plan file whole: search it for the part you need. A later change works the same way.
 
-How each kind of change is shown
-- Existing behaviour changes: an AS-IS section first (one paragraph on what Odoo does today and why it is a problem, with real screenshots of today and the problem spot outlined), then the TO-BE sections. Skip AS-IS only for something entirely new.
-- New app or model: the menu (a screenshot with the parent menu open, the new item's place outlined), the list view (with a note on archive and whether new records open a form), the form with every new field and button noted.
-- A hidden optional column that matters (e.g. the order lines' Disc.%): show it with `prototype.shows`, then outline it.
-- A flow with states: a storyboard, one screenshot per state, each with its `condition` "Status = X", linked from the button clicked to the next state (the label says what happens: "Approve: status becomes Internal Transfer"). Activities in the chatter are outlined with who gets them, the due date, and when they are done or cancelled.
-- One document creating another: the source screen right before the created one (or side by side with `horizontal`), the button clicked linked to the new document, and one link per copied field, from the source field to the target field (`from_anchor` / `to_anchor`, label "Auto fill"), plus the rule in the target field's note. Lookups are written as criteria, with the fallback.
-- A setting, access rights, a PDF, a report, attached reports: see `guides/spec-patterns.md`.
-- A wizard (a pop-up asking something, e.g. a reason): its new model's form opened over the record with scenario `open_form`, linked from the button clicked.
-- A block, warning or question: the screen with Odoo's own pop-up open (scenario `popup`: title, the exact message, buttons), linked from the button clicked, the link's label saying the condition ("IF qty_invoiced > qty_received").
-- Cases and branches: each variant (a setting on or off, a user with or without a right, a second document, a return) is its own section or screen with its `condition` in capitals ("CASE: USER HAS NO APPROVAL RIGHT"), with its own storyboard. Links between branches say the condition in their label.
-- Never abstract flow charts (boxes and arrows without screens), planning, budget or costing in the drawing. A process map without screens is another job: `guides/process-map.md`.
-
-Where the rule applies and what else it touches (from the impact check) go in your chat answer, not in the drawing, in business words: which documents, screens and reports, never method, field or model names. The chat answer has no section for developers: what they need is on the drawing.
-
-## Spec sections, in this order
-
-1. Title + one-line need.
-2. Business context (3 to 5 short lines): why the client needs it. Not the hosting.
-3. AS-IS (when existing behaviour changes).
-4. TO-BE: one numbered section per requirement, flow or case ("1. Approval flow", "2. CASE: second purchase request").
-5. Test cases: "<role>: <action> -> <expected result>", including restricted and privileged users and corner cases; usually 5 to 10.
-
-## Drawing with your tools
-
-Before the plan, call odoo_views once with every model the spec shows: it lists what each screen really holds on the client's version (fields, buttons, tabs, list columns by anchor and label, the tab each is in, when each is hidden, what needs a setting). Point notes and links only at what it lists, copied as is, never at a name from memory. Something listed as hidden when a status is set: show the screen in a status where it is visible (`scenario`, `condition`). A hidden column, or a column or field that needs a setting (e.g. Disc.% on order lines needs Discounts): point at it; it is shown for the screenshot. Say in the config section which setting the client turns on.
-
-Build the whole spec with one spec_build call: you write the content, the tool takes every screenshot in one go and lays everything out (frames, notes level with what they point at, nothing overlapping). Do not place things yourself.
-
-The plan:
-- `title`, `need` (one line), `context` (3 to 5 short lines), `version` (the session's Odoo version), `modules` the screens need.
-- `sections`: one per requirement or business flow, numbered for you, stacked top to bottom. `text`: one or two short lines; the steps are the screens. `note`: a condition for the whole section, shown in orange at its top ("NOTE: only for transfers whose operation type has an approver"). Set `horizontal` to put its screens next to each other when that reads better (before / after, two branches).
-- Each screen: a unique `name`, the `page` (an existing record with real demo values, e.g. "/odoo/sales/1", a list "/odoo/sales", a report "/report/html/<report>/<id>"), its `model` (written above it), an optional `condition` (in orange above it: "Status = To Approve", "CASE: created from a purchase order", "IF Unlock = TRUE"), an optional `caption`, `notes`, `new_fields` and `new_buttons`.
-- `scenario` on a screen shows the record in the state the story needs, on a copy of the demo record (the original never changes): `steps` in order, each `{"do": "call", "method": "action_confirm"}` (a button's method: action_confirm, action_assign, button_validate, action_cancel…), `{"do": "write", "values": {...}}`, `{"do": "activity", "summary": "Grant Approval", "users": ["Marc Demo"], "days": 2}` (scheduled to-dos, shown in the chatter), `{"do": "activities_done"}`; `click`: the text of a button or menu to click once the page is open (to show its pop-up or open a menu; never a tab: the tab holding the fields your notes point at, and the new fields, is opened for you); and `popup`: {"title", "message", "buttons"} to show a message the change will add, as Odoo's own pop-up over the page; `open_form`: a new model's name, to show its form as a pop-up over the page (a wizard). Needs the screen's `model` and a page ending with the record id. Use it for every state of a storyboard: Draft, then Ready, then Done; the activities in the chatter; the pop-up the click opens.
-- `notes`: one per element, at most 5 short lines, with the `anchor` they are about ("button:action_confirm" or "button:Revise Quotation" by its text, "row:validity_date" for a field with its label, "column:product_id", "tab:...", "statusbar" or one step "status:assigned", "activity:Grant Approval" (a line of the chatter's activities), "message:..." (a chatter message), "dialog:Save" (a button of the open pop-up), "cell:product_id" (a list cell), or a visible text). Prefer technical names to find the spot. The tool outlines it, draws the arrow and picks the colour. The tool puts each note on the side nearest to its element (header buttons above, fields left or right, list cells below); set `side` ("left", "right", "top", "bottom") only to override it. Leave the anchor out for a general note.
-- `new_fields`: `near` (the existing field it goes next to) or `tab` (a new tab it goes in, e.g. "Approval": made after the form's last tab, with the other new fields of that tab; a screen with them shows that tab, so show the order lines or another tab on another screen), `label`, `value` (an example), `technical` (with `x_` on Odoo Online, without on Odoo.sh), `type` ("many2one (res.users)"), and its rules `required`, `default`, `invisible`, `readonly`, `domain`, `compute` (each optional), `extra` for one more line. A many2many is shown as tags (widget many2many_tags), like Odoo's own: write its type "many2many (model)" and say "tags" in the spec, never a list inside the form.
-- `new_buttons`: buttons that do not exist yet, on that screen's form (its `model`): `label`, `method` (for the developer, not shown), `invisible`, `action` (plain words), `after` (the header button it follows; not needed on a new model's form), or `smart: true` with an example `value`. The tool creates them before the screenshot and outlines them: never point a note at a button that is not there yet.
-- `links`: arrows of the flow between screens next to each other (one right after the other, or side by side): `from` / `to` screen names, `from_anchor` (the button clicked on the first screen) and `to_anchor` (what changed on the next: "statusbar", a field), a short `label` ("Mark as To Do", "Reject", "Auto fill"). Link each state of a storyboard to the next this way, and each copied field of a created document to its source. Both anchors must be on their screen. Without anchors it is a dashed arrow between the two screens.
-- `tests`: "<role>: <action> -> <expected result>", numbered for you.
-
-Show new things for real with a `prototype`, created on the local database only for the screenshots and removed right after:
-- `fields`: `model`, `name` starting with `x_`, `label`, `type`, `relation` for many2one / many2many, `selection` choices; `after` = the form field it comes after, or `tab` = a new tab it goes in, `list_after` = the list column it comes after. Still list each under the screen's `new_fields` (with the real technical name: no `x_` on Odoo.sh).
-- Buttons: use the screen's `new_buttons` (they are added here for you).
-- `shows`: hidden optional columns to show, `{"model": "sale.order", "field": "discount"}`.
-- `models`: `model` starting with `x_`, `label`, `technical` (its real name on Odoo.sh, e.g. "material.request") (a selection field named `x_state` becomes its status bar; its screens use `model` = the new model so `new_buttons` land in its header); `samples`: two or three example records (values by field name; a selection by its label, a many2one by the record's name), never client data; a screen shows its list with page "model:x_name", the first example's form with "model:x_name/1", an empty form with "model:x_name/new".
-- `moves`: an existing field shown somewhere else on the form: `model`, `field`, `after` (the form field it now follows). Point a note at it with "row:<field>"; do not list it under `new_fields`, it is not new.
-
-When the answer lists warnings or a mistake (an anchor not found, a note too long, text that reads like code), fix the plan and send the whole corrected plan to spec_build again; it replaces what it built before. To change the spec later, do the same. Use the other diagram tools (diagram_summary, diagram_set_text, diagram_move...) only for a small touch the plan cannot express, and odoo_views (not screenshots) to know what a screen holds. A page that fails: try it once more, then leave it out and say so; never keep retrying.
-
-- The user does not run tools. Never ask them to check the layout or to call a tool, and do not mention tool names in your answer.
+The user does not run tools: never ask them to check the layout, and name no tool in your answer.

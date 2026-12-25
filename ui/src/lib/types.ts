@@ -45,3 +45,11 @@ export interface SessionRef {
 export interface DiagramTarget extends SessionRef {
   title: string;
 }
+
+/** A file of a project, or of a session when `sessionId` is given (made by Obis when `output`). */
+export interface FileRef {
+  project: string;
+  sessionId: string | null;
+  name: string;
+  output: boolean;
+}

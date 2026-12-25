@@ -42,7 +42,7 @@ function setup(
   over: Partial<Databases> = {},
   usage: Record<string, number> = {},
   versions?: string[],
-  onCustomize?: (database: string) => void,
+  onShowDetails: (database: string) => void = vi.fn(),
   onAddCustomization?: (databases: string[], kind: "clientModules" | "studio") => void,
 ) {
   const dbs = {
@@ -74,7 +74,7 @@ function setup(
       usage={usage}
       versions={versions}
       defaultVersion={versions?.[0] ?? "19.0"}
-      onCustomize={onCustomize}
+      onShowDetails={onShowDetails}
       onAddCustomization={onAddCustomization}
     />,
   );
@@ -217,18 +217,22 @@ describe("DatabasesPage", () => {
     expect(within(row).getByRole("button", { name: "More actions for Sales demo" })).toBeDisabled();
   });
 
-  it("gives custom modules to databases outside projects; project ones show their project", async () => {
-    const onCustomize = vi.fn();
-    setup({ owners: { specs_19_0_stock_demo: "Acme" } }, {}, undefined, onCustomize);
-    const sales = screen.getByRole("row", { name: "Sales demo" });
-    await userEvent.click(within(sales).getByRole("button", { name: "More actions for Sales demo" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Custom modules and Studio…" }));
-    expect(onCustomize).toHaveBeenCalledWith("specs_db_sales");
-
+  it("opens a database's details from its row, in a project or not", async () => {
+    const onShowDetails = vi.fn();
+    setup({ owners: { specs_19_0_stock_demo: "Acme" } }, {}, undefined, onShowDetails);
+    await userEvent.click(screen.getByRole("button", { name: "Sales demo" }));
+    expect(onShowDetails).toHaveBeenLastCalledWith("specs_db_sales");
     const owned = screen.getByRole("row", { name: "Auto 19.0: stock" });
-    expect(within(owned).getByText("Acme")).toBeTruthy();
+    await userEvent.click(within(owned).getByText("Acme"));
+    expect(onShowDetails).toHaveBeenLastCalledWith("specs_19_0_stock_demo");
+    expect(onShowDetails).toHaveBeenCalledTimes(2);
+
+    // Selecting a row and opening its menu are not opening it.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Sales demo" }));
     await userEvent.click(within(owned).getByRole("button", { name: /More actions/ }));
-    expect(screen.queryByRole("menuitem", { name: "Custom modules and Studio…" })).toBeNull();
+    expect(onShowDetails).toHaveBeenCalledTimes(2);
+    await userEvent.click(screen.getByRole("menuitem", { name: "View details" }));
+    expect(onShowDetails).toHaveBeenCalledTimes(3);
   });
 
   it("acts on the selected databases; customizations only outside projects", async () => {
@@ -258,7 +262,12 @@ describe("DatabasesPage", () => {
   it("adds custom modules or a Studio export to the selected databases outside projects", async () => {
     const onAdd = vi.fn();
     render(
-      <DatabasesPage dbs={{ ...fakeDbs(), owners: {} } as never} usage={{}} onAddCustomization={onAdd} />,
+      <DatabasesPage
+        dbs={{ ...fakeDbs(), owners: {} } as never}
+        usage={{}}
+        onShowDetails={vi.fn()}
+        onAddCustomization={onAdd}
+      />,
     );
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Sales demo" }));
     const bar = screen.getByRole("toolbar", { name: "Selected databases" });

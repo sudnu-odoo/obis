@@ -5,9 +5,12 @@ import pytest
 from obis.core import project_context
 from obis.core import project_databases as pdb
 from obis.core.providers import Provider
+from obis.core.transcript import User
 from obis.core.workspace import Workspace
+from obis.mcp.odoo_session import project_database
 from obis.runtime.databases import NewDatabase
 from obis.runtime.runtime import ADDONS_MOUNT
+from obis.runtime.sources import Edition
 
 
 @pytest.fixture
@@ -295,3 +298,42 @@ def test_the_details_show_the_size_and_the_lines_of_custom_code(project):
     }
     assert found.size_bytes > 0 and found.custom_lines == 3 and found.chats == 1
     assert shown["moduleStates"] == [{"name": "acme_sale", "state": {"kind": "upToDate"}}]
+
+
+def test_a_projects_first_database_is_enterprise_when_this_computer_has_it(project):
+    community = project.prepare(project.chat())
+    assert not project.runtime.database_info(community).enterprise
+
+    project.runtime.ensure_source("19.0")
+    project.runtime.download_source("19.0", Edition.ENTERPRISE, lambda _: None)
+    made = pdb.create_session_database(project.ws, project.chat(), project.runtime, "19.0", False)
+    assert project.runtime.database_info(made).enterprise
+
+
+def test_naming_the_version_in_the_chat_is_enough_to_get_a_database(project):
+    project.runtime.ensure_source("19.0")
+    chat = project.chat()
+    folder = project.ws.session_dir(chat)
+
+    def database():
+        return project_database(folder, project.runtime, demo_data=False)
+
+    assert database() is None, "nobody said which version"
+
+    project.ws.append_transcript(chat, [User(text="/version-sh-19.0 Write the spec")])
+    project.ws.set_access(chat, "askFirst")
+    assert database() is None, "making a database is a change to agree on"
+
+    project.ws.set_access(chat, "auto")
+    made = database()
+    assert project.runtime.database_info(made).version == "19.0"
+    assert database() == made
+
+
+def test_the_database_named_in_the_chat_is_made_with_the_apps_asked_for(project):
+    project.runtime.ensure_source("19.0")
+    chat = project.chat()
+    project.ws.append_transcript(chat, [User(text="/version-sh-19.0 Write the spec")])
+    folder = project.ws.session_dir(chat)
+    made = project_database(folder, project.runtime, demo_data=False, apps=["sale"])
+    assert project.runtime.database_info(made).modules == ["sale"]

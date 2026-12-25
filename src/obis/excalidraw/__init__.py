@@ -6,6 +6,7 @@ from .errors import DiagramError
 from .geometry import OnImage, Placement, Point, Rect, Target
 from .png import png_size
 from .scene import ElementSummary, Scene
+from .text import measure, wrap
 
 __all__ = [
     "COLOR_NAMES",
@@ -18,5 +19,7 @@ __all__ = [
     "Rect",
     "Scene",
     "Target",
+    "measure",
     "png_size",
+    "wrap",
 ]

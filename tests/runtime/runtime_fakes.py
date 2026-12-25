@@ -102,7 +102,7 @@ class FakeEngine:
             target = self.dbs.setdefault(db, FakeDatabase(version=_version(job.image)))
             if self.failing_modules & set(modules):
                 return False, f"odoo: cannot install {','.join(modules)}"
-            target.modules |= {"base", *modules}
+            target.modules |= {"base", *modules} - {""}
         return True, ""
 
     def start_odoo(self, job: OdooJob) -> int:
@@ -147,7 +147,9 @@ class FakeEngine:
         if sql.startswith("SELECT datname, pg_database_size"):
             return "\n".join(f"{n}|{1000 + len(n)}" for n in self.dbs)
         if match := re.fullmatch(r'CREATE DATABASE "(\w+)" TEMPLATE "(\w+)"', sql):
-            source = self.dbs[match[2]]
+            source = self.dbs.get(match[2])
+            if source is None:
+                raise OdooError(f'template database "{match[2]}" does not exist')
             self.dbs[match[1]] = FakeDatabase(set(source.modules), source.version, source.odoo)
             return ""
         if match := re.fullmatch(r'DROP DATABASE IF EXISTS "(\w+)"', sql):

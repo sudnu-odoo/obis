@@ -21,6 +21,7 @@ _NAMES = (
     "odoo-howto.md",
     "version-comparison.md",
     "gap-analysis.md",
+    "rfp-gap.md",
     "process-map.md",
     "dev-spec.md",
 )

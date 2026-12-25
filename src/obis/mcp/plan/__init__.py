@@ -7,14 +7,18 @@ from collections.abc import Mapping
 from obis.excalidraw import Scene
 from obis.mcp.errors import ToolError, error_text
 
+from .asked import forgotten
+from .change import SpecChange, apply_changes
 from .geometry import crossing_arrows, overlapping_arrows
-from .layout import Hints, draw, screens
+from .layout import draw, screens
 from .prepare import (
     auto_prototype,
     button_lines,
+    example_values,
     field_rules,
     heal,
     needs_chatter,
+    noted_names,
     wanted_fields,
 )
 from .schema import (
@@ -31,8 +35,11 @@ from .schema import (
     SpecBuildParams,
     SpecPlan,
 )
-from .style import BODY, HEADING, SECTION_GAP
-from .validate import plain, validate
+from .sight import place_in_sight
+from .story import hide_absent_buttons, values_so_far
+from .tell import tell_new_models
+from .truth import contradictions
+from .validate import plain, too_long, validate
 
 TAG = "spec_build"
 """Elements made by the builder carry this tag, so a new plan replaces them."""
@@ -50,15 +57,25 @@ __all__ = [
     "Section",
     "ShotData",
     "SpecBuildParams",
+    "SpecChange",
     "SpecPlan",
+    "apply_changes",
     "auto_prototype",
     "build",
+    "contradictions",
     "crossing_arrows",
+    "example_values",
+    "forgotten",
     "heal",
+    "hide_absent_buttons",
     "needs_chatter",
+    "noted_names",
     "overlapping_arrows",
+    "place_in_sight",
     "screens",
+    "tell_new_models",
     "validate",
+    "values_so_far",
     "wanted_fields",
 ]
 
@@ -71,13 +88,10 @@ def build(scene: Scene, plan: SpecPlan, shots: Mapping[str, ShotData]) -> Report
     old = scene.tagged(TAG)
     if old:
         scene.delete(old)
-    b, y = draw(scene, plan, shots, _hints(scene, plan, shots), 0.0)
-    if plan.tests:
-        y = b.text("Test cases", 0.0, y + SECTION_GAP, HEADING, None) + 12.0
-        lines = [f"[ ] {i}. {t.strip()}" for i, t in enumerate(plan.tests, start=1)]
-        b.text("\n".join(lines), 0.0, y, BODY, None)
+    b = draw(scene, plan, shots)
     for element_id in list(b.made):
         b.scene.tag(element_id, TAG)
+    scene.prune()
     if b.missing:
         raise ToolError(f"Not built: {' '.join(b.missing)}")
     b.check_layout()
@@ -88,23 +102,6 @@ def build(scene: Scene, plan: SpecPlan, shots: Mapping[str, ShotData]) -> Report
     return Report(elements=len(b.made), warnings=wording + b.warnings)
 
 
-def _hints(scene: Scene, plan: SpecPlan, shots: Mapping[str, ShotData]) -> Hints:
-    """Passes on a copy learn where things land: the first how wide each screen's left
-    column is (stacked screens then line up), the second, lined up, which side each
-    link takes and where it enters a screen. The real one keeps notes off those spots."""
-
-    def probe(hints: Hints) -> Hints:
-        b, _ = draw(scene.copy(), plan, shots, hints, 0.0)
-        return b.learnt
-
-    first = probe(Hints())
-    stacked = [sc for s in plan.sections if not s.horizontal for sc in s.screens]
-    widest = max([0.0, *(first.left[sc.name] for sc in stacked if sc.name in first.left)])
-    aligned = Hints(left={sc.name: widest for sc in stacked})
-    second = probe(Hints(left=dict(aligned.left)))
-    return Hints(left=aligned.left, legs=second.legs, sides=second.sides)
-
-
 def _wording_warnings(plan: SpecPlan) -> list[str]:
     """Wording is checked but never blocks the build: a rewrite of the whole plan costs
     far more than a note to improve."""
@@ -112,10 +109,11 @@ def _wording_warnings(plan: SpecPlan) -> list[str]:
     groups.extend(s.text for s in plan.sections)
     every = screens(plan)
     groups.extend(n.lines for sc in every for n in sc.notes)
+    groups.extend(f.rules for f in (plan.prototype.fields if plan.prototype else ()))
     for sc in every:
         groups.extend(field_rules(f) for f in sc.new_fields)
         groups.extend(button_lines(b) for b in sc.new_buttons)
-    found = []
+    found = too_long(plan)
     for line in (line for group in groups for line in group):
         try:
             plain([line])

@@ -1,100 +1,141 @@
-"""Notes around a screenshot: which side each goes, where a crowded one fits, and what
-a new field or button note says."""
+"""What a note says and which side of the screenshot it goes."""
 
-import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
-from enum import Enum
+from dataclasses import dataclass, replace
 
-from obis.excalidraw import Color, Rect
+from obis.excalidraw import Rect, wrap
+from obis.mcp.anchors import Found
 from obis.mcp.shots import Element, Kind
 
-from .geometry import CLEARANCE, Point, Segment, any_cross, crosses, lines, text_width
+from .around import Side
 from .schema import NewButton, NewField, NoteSide
-from .style import BODY, LINE
+from .style import BODY, NARROW_NOTE, WIDE_NOTE, WIDE_THING
 
-MAX_TOP_DRIFT = 400.0
-"""How far (canvas units) a note above the screenshot may slide sideways from the
-button it points at before its arrow would cut across the screen."""
-
-
-class Side(Enum):
-    TOP = "top"
-    BOTTOM = "bottom"
-    LEFT = "left"
-    RIGHT = "right"
+_TOP = (Kind.BUTTON, Kind.STATUSBAR, Kind.STATUS, Kind.TAB)
+_BOTTOM = (Kind.COLUMN, Kind.CELL)
+_ALWAYS = ("always", "yes", "true")
+_COPIED = re.compile(r"Auto fill from \[[^\]]+\]", re.IGNORECASE)
+"""The field of the same name on another document: its type is told there, and all the
+fields copied from it share one note."""
+_NEAR = 30.0
+"""Fields this close (canvas units) can share one outline."""
 
 
-@dataclass(slots=True)
-class NoteRequest:
-    """A note to place: what it says, what it points at on the screenshot (in its
-    pixels), whether that is outlined, its colour and the side asked for."""
+@dataclass(frozen=True, slots=True)
+class NoteText:
+    """A note: what it is about, then its rules. Fields with the same rules share one."""
 
-    text: str
+    names: tuple[str, ...]
+    lines: tuple[str, ...]
+    before: str = ""
+    """What stands before the names: '[New] ', '[New] Button '."""
+
+    def shown(self, side: Side) -> str:
+        head = self.before + ", ".join(self.names)
+        rules = [f"- {line}" for line in self.lines] if self.before else list(self.lines)
+        room = NARROW_NOTE if side in (Side.TOP, Side.BOTTOM) else WIDE_NOTE
+        return wrap("\n".join([head, *rules] if head else rules), room, BODY)
+
+
+@dataclass(frozen=True, slots=True)
+class About:
+    """A note with what it points at, in canvas units."""
+
+    text: NoteText
     area: Rect | None
-    outline: bool
-    color: Color
-    asked: NoteSide | None
-
-
-@dataclass(slots=True)
-class Placed:
-    """A note to place around a screenshot."""
-
-    text: str
-    area: Rect | None
-    outline: bool
-    color: Color
     side: Side
-    width: float
-    height: float
-    spilled: bool = False
-    """A header note moved to a side column: its arrow still ends on the top of the
-    button, not across the header."""
-
-    @classmethod
-    def new(cls, note: NoteRequest, size: tuple[float, float]) -> "Placed":
-        """The side is the one nearest to what the note points at (or the one asked
-        for): header buttons get their note above, list columns below, fields left or
-        right, so arrows stay short and do not cross. `size` is the screenshot's size in
-        its pixels."""
-        return cls(
-            text=note.text,
-            area=note.area,
-            outline=note.outline,
-            color=note.color,
-            side=_side_for(note.asked, note.area, size),
-            width=text_width(note.text, BODY),
-            height=max(len(lines(note.text)), 1) * LINE,
-        )
-
-    def center(self) -> tuple[float, float] | None:
-        a = self.area
-        return None if a is None else (a.x + a.w / 2.0, a.y + a.h / 2.0)
-
-    def order(self) -> float:
-        """Rows are read left to right, columns top to bottom; notes about nothing last."""
-        c = self.center()
-        if c is None:
-            return math.inf
-        return c[0] if self.side in (Side.TOP, Side.BOTTOM) else c[1]
+    outline: bool = True
 
 
-def _side_for(asked: NoteSide | None, area: Rect | None, size: tuple[float, float]) -> Side:
-    if asked == NoteSide.LEFT:
-        return Side.LEFT
-    if asked == NoteSide.RIGHT:
+def side_of(asked: NoteSide | None, found: Found | None, picture: tuple[float, float]) -> Side:
+    """Buttons and statuses get their note above, table columns below, fields on the
+    nearer side. `picture` is the screenshot's size, in the pixels of `found`."""
+    if asked in (NoteSide.LEFT, NoteSide.RIGHT):
+        return Side(asked.value)
+    if found is None:
         return Side.RIGHT
-    if area is None:
-        return Side.RIGHT
-    rx = (area.x + area.w / 2.0) / size[0]
-    ry = (area.y + area.h / 2.0) / size[1]
-    if ry < 0.2:
+    width, height = picture
+    x, y = found.rect.center()
+    if found.kind in _TOP and y < height / 2.0:
         return Side.TOP
-    if ry > 0.8:
+    if found.kind in _BOTTOM:
         return Side.BOTTOM
-    return Side.LEFT if rx < 0.4 else Side.RIGHT
+    if found.rect.w > width * WIDE_THING:
+        return Side.LEFT
+    return Side.LEFT if x < width / 2.0 else Side.RIGHT
+
+
+def clear_of_fields(notes: Sequence[About]) -> list[About]:
+    """The columns of a table with noted fields under it get their notes above instead:
+    below, their arrows would run through the fields'."""
+    beside = [n.area for n in notes if n.area and n.side in (Side.LEFT, Side.RIGHT)]
+    lowest = max((area.y for area in beside), default=0.0)
+    return [
+        replace(n, side=Side.TOP)
+        if n.side is Side.BOTTOM and n.area and n.area.bottom() < lowest
+        else n
+        for n in notes
+    ]
+
+
+def clear_of_neighbours(notes: Sequence[About]) -> list[About]:
+    """Two noted fields in one row get their notes on opposite sides: on the same side,
+    the far one's arrow would run through the near one."""
+    areas = [n.area for n in notes if n.area and n.side in (Side.LEFT, Side.RIGHT)]
+    return [replace(n, side=_free_side(n, areas)) for n in notes]
+
+
+def _free_side(note: About, areas: Sequence[Rect]) -> Side:
+    here = note.area
+    if here is None or note.side not in (Side.LEFT, Side.RIGHT):
+        return note.side
+    row = [a for a in areas if a.y < here.bottom() and here.y < a.bottom()]
+    blocked = {
+        Side.LEFT: any(a.right() <= here.x for a in row),
+        Side.RIGHT: any(a.x >= here.right() for a in row),
+    }
+    other = Side.RIGHT if note.side is Side.LEFT else Side.LEFT
+    return other if blocked[note.side] and not blocked[other] else note.side
+
+
+def grouped(notes: Sequence[About]) -> list[About]:
+    """Neighbours with the same rules become one outline with one note."""
+    out: list[About] = []
+    for note in sorted(notes, key=_reading_order):
+        last = out[-1] if out else None
+        if last is not None and _alike(last, note):
+            assert last.area is not None and note.area is not None
+            names = (*last.text.names, *note.text.names)
+            out[-1] = replace(
+                last, text=replace(last.text, names=names), area=last.area.union(note.area)
+            )
+        else:
+            out.append(note)
+    return out
+
+
+def _reading_order(note: About) -> tuple[str, float]:
+    if note.area is None:
+        return note.side.value, float("inf")
+    x, y = note.area.center()
+    return note.side.value, x if note.side in (Side.TOP, Side.BOTTOM) else y
+
+
+def _alike(a: About, b: About) -> bool:
+    if a.area is None or b.area is None or not a.text.before or not a.text.names:
+        return False
+    same = (a.side, a.text.before, a.text.lines, a.outline) == (
+        b.side,
+        b.text.before,
+        b.text.lines,
+        b.outline,
+    )
+    if a.side in (Side.TOP, Side.BOTTOM):
+        in_line = abs(a.area.y - b.area.y) < _NEAR
+        return same and in_line and b.area.x - a.area.right() < _NEAR
+    in_line = abs(a.area.x - b.area.x) < _NEAR
+    return same and in_line and b.area.y - a.area.bottom() < _NEAR
 
 
 def dialog_around(shot_map: Sequence[Element], a: Rect) -> Rect | None:
@@ -106,155 +147,63 @@ def dialog_around(shot_map: Sequence[Element], a: Rect) -> Rect | None:
     return d if d.contains(a, 1.0) else None
 
 
-def spilled_note_ys(notes: Sequence[Placed], iy: float, scale: float) -> dict[int, float]:
-    """Where each header note moved to a side column goes (by index in `notes`): the
-    right-most button's note lowest, each one further left above it, so their arrows do
-    not cross. `iy` is the screenshot's top on the canvas."""
-    spilled = [i for i, n in enumerate(notes) if n.spilled]
-    spilled.sort(key=lambda i: _center_x(notes[i]), reverse=True)
-    spill_y: dict[int, float] = {}
-    above = math.inf
-    for i in spilled:
-        n = notes[i]
-        want = (iy if n.area is None else iy + n.area.y * scale) - n.height - 8.0
-        y = min(want, above - n.height - 12.0)
-        above = y
-        spill_y[i] = y
-    return spill_y
+def field_note(f: NewField) -> NoteText:
+    """The team's short format: `[New] "Approver"`, its type, then one line per rule."""
+    rules = [line.strip().removeprefix("- ") for line in (f.extra or "").split("\n")]
+    copied = any(_COPIED.fullmatch(rule) for rule in rules)
+    lines = [
+        "" if copied else said_type(f.field_type),
+        _flag("Required", f.required),
+        _flag("Read only", f.readonly),
+        _rule("Default =>", f.default),
+        _rule("Invisible", f.invisible),
+        _rule("Only", f.domain),
+        _rule("Compute =>", f.compute),
+        *rules,
+    ]
+    return NoteText((f'"{f.label}"',), _said(lines), "[New] ")
 
 
-def _center_x(n: Placed) -> float:
-    c = n.center()
-    return 0.0 if c is None else c[0]
-
-
-def spill_crowded_top_notes(notes: Sequence[Placed], scale: float) -> None:
-    """Many header buttons with notes do not fit in one row above the screenshot: the
-    later ones would slide far from their button and their arrows cut across the
-    screen. Those go to the nearest side column instead, level with the header."""
-    top = [n for n in notes if n.side == Side.TOP and n.area is not None]
-    top.sort(key=Placed.order)
-    after = -math.inf
-    for n in top:
-        ideal = _center_x(n) * scale - n.width / 2.0
-        nx = max(ideal, after)
-        if nx - ideal > MAX_TOP_DRIFT:
-            n.side = Side.RIGHT
-            n.spilled = True
-        else:
-            after = nx + n.width + 30.0
-
-
-def free_spot(
-    element: Rect,
-    size: tuple[float, float],
-    image: Rect,
-    *,
-    obstacles: Sequence[Rect],
-    taken: Sequence[Rect],
-    arrows: Sequence[Segment],
-    corridors: Sequence[Rect],
-) -> tuple[Point, Side] | None:
-    """An empty spot inside the screenshot next to `element` (right, below, left or
-    above it) where a note of `size` covers nothing on the screen nor another note;
-    with the side of the element the note is on."""
-    w, h = size
-    for spot, side in _spots(element, size):
-        x, y = spot
-        if not (
-            x >= image.x + 8.0
-            and y >= image.y + 8.0
-            and x + w <= image.x + image.w - 8.0
-            and y + h <= image.y + image.h - 8.0
-        ):
-            continue
-        box = Rect(x, y, w, h)
-        if any(_hits(r, box) for r in obstacles) or any(_hits(r, box) for r in taken):
-            continue
-        if any(crosses(a, b, box, CLEARANCE) for a, b in arrows):
-            continue
-        own = ((x + w / 2.0, y + h / 2.0), _tip(element, side))
-        if any(crosses(own[0], own[1], r, CLEARANCE) for r in taken):
-            continue
-        if any(crosses(own[0], own[1], r, 0.0) for r in corridors):
-            continue
-        if any_cross([own], arrows):
-            continue
-        return spot, side
-    return None
-
-
-def _spots(e: Rect, size: tuple[float, float]) -> list[tuple[Point, Side]]:
-    """Level with the element first, then shifted up or down by a note's height."""
-    w, h = size
-    gap = 40.0
-    spots: list[tuple[Point, Side]] = []
-    for shift in (0.0, -1.0, 1.0, -2.0, 2.0):
-        y = e.y + e.h / 2.0 - h / 2.0 + shift * (h + 12.0)
-        spots.append(((e.x + e.w + gap, y), Side.RIGHT))
-        spots.append(((e.x - gap - w, y), Side.LEFT))
-    spots.append(((e.x, e.y + e.h + gap), Side.BOTTOM))
-    spots.append(((e.x, e.y - gap - h), Side.TOP))
-    return spots
-
-
-def _hits(r: Rect, box: Rect) -> bool:
-    m = 6.0
-    return (
-        box.x < r.x + r.w + m
-        and box.x + box.w > r.x - m
-        and box.y < r.y + r.h + m
-        and box.y + box.h > r.y - m
-    )
-
-
-def _tip(e: Rect, side: Side) -> Point:
-    """Where a note's arrow ends: the element's edge on the note's side."""
-    match side:
-        case Side.RIGHT:
-            return (e.x + e.w, e.y + e.h / 2.0)
-        case Side.LEFT:
-            return (e.x, e.y + e.h / 2.0)
-        case Side.BOTTOM:
-            return (e.x + e.w / 2.0, e.y + e.h)
-        case Side.TOP:
-            return (e.x + e.w / 2.0, e.y)
-
-
-def field_note(f: NewField) -> str:
-    """A new field's note, the team's short format: "[NEW] Approver (x_approver),
-    many2one to res.users", then one short line per rule in plain words ("invisible
-    when in Draft", "readonly once Approved")."""
-    out = [f"[NEW] {f.label} ({f.technical}), {short_type(f.field_type)}"]
-    for key, value in (
-        ("required", f.required),
-        ("default", f.default),
-        ("invisible", f.invisible),
-        ("readonly", f.readonly),
-        ("limited to", f.domain),
-        ("computed as", f.compute),
-        ("", f.extra),
-    ):
-        if value is not None and value.strip():
-            out.append(f"{key} {value.strip()}".strip())
-    return "\n".join(out)
-
-
-def short_type(field_type: str) -> str:
-    """ "many2one (res.users)" -> "many2one to res.users", "Date" -> "date"."""
-    words = [w for w in re.split(r"[ ()]", field_type) if w]
-    kind = (words[0] if words else "field").lower()
-    if len(words) > 1 and (kind.endswith("2one") or kind.endswith("2many")):
-        return f"{kind} to {words[1]}"
-    return kind
-
-
-def button_note(b: NewButton) -> str:
+def button_note(b: NewButton) -> NoteText:
     """The same for a new button: no method names, they are for the developer's code."""
+    seen_in = f"Visible only in {', '.join(b.states)}" if b.states and not b.invisible else ""
+    lines = [seen_in, _rule("Invisible", b.invisible), _rule("On click:", b.action), *b.lines]
     kind = "Smart button" if b.smart else "Button"
-    out = [f'[NEW] {kind} "{b.label}"']
-    for key, value in (("invisible", b.invisible), ("on click:", b.action)):
-        if value is not None and value.strip():
-            out.append(f"{key} {value.strip()}")
-    out.extend(b.lines)
-    return "\n".join(out)
+    return NoteText((f'"{b.label}"',), _said(lines), f"[New] {kind} ")
+
+
+def _said(lines: Sequence[str]) -> tuple[str, ...]:
+    """Each rule once: a rule written out may repeat what its type or flag says."""
+    clean = [line.strip().removeprefix("- ") for line in lines]
+    return tuple(dict.fromkeys(line[:1].upper() + line[1:] for line in clean if line))
+
+
+def _rule(word: str, value: str | None) -> str:
+    said = (value or "").strip()
+    if said.lower().startswith(f"{word.lower()} "):
+        said = said[len(word) :].strip()
+    return f"{word} {said}" if said else ""
+
+
+def _flag(word: str, value: str | None) -> str:
+    """ "Required", or "Required once submitted"."""
+    if value is None or not value.strip():
+        return ""
+    return word if value.strip().lower() in _ALWAYS else f"{word} {value.strip()}"
+
+
+def said_type(field_type: str) -> str:
+    """ "many2one (res.users)" -> "Many2one to res.users", "Date" -> "Date"."""
+    kind, inside = type_parts(field_type.partition(" on ")[0])
+    if inside and (kind.endswith("2one") or kind.endswith("2many")):
+        return f"{kind.capitalize()} to {inside.split()[0]}"
+    if inside and kind == "selection":
+        return f"Selection: {inside}"
+    return kind.capitalize() or "Field"
+
+
+def type_parts(field_type: str) -> tuple[str, str]:
+    """A type as the plan writes it, in two: its kind, and what is in brackets (or after a
+    space): "many2one (res.users)" -> ("many2one", "res.users")."""
+    kind, _, rest = field_type.strip().replace("(", " ").replace(")", " ").partition(" ")
+    return kind.lower(), " ".join(rest.split())

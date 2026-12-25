@@ -2,6 +2,7 @@
 """Real headless Chromium against a tiny fake Odoo served by the test."""
 
 import asyncio
+import base64
 import json
 import threading
 import time
@@ -10,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from playwright.async_api import async_playwright
 
 from obis.mcp.browser import screenshot, screenshots, undo_after
 from obis.mcp.errors import ToolError, error_text
@@ -54,9 +56,37 @@ TABS = """<html><body style="margin:0"><div class="o_action_manager"><div class=
 </div></div><script>
 const pages = ['<div class="o_field_widget" name="order_line" style="width:500px;height:40px">Lines</div>',
   '<div class="o_field_widget" name="x_approved_by" style="width:200px;height:24px">Mitchell</div>'];
-function show(i) { document.getElementById('page').innerHTML = pages[i]; }
+function show(i) { document.getElementById('page').innerHTML = pages[i];
+  document.querySelectorAll('.nav-link').forEach((t, at) => t.classList.toggle('active', at === i)); }
 show(0);
 </script></body></html>"""
+
+# Two tabs whose lines share a column's name, and a smart button with its count.
+SAME_NAMES = """<html><body style="margin:0"><div class="o_action_manager"><div class="o_view_controller">
+<button name="bills" style="width:200px;height:40px" onclick="this.name='clicked'"><div>1</div><div>Vendor Bills</div></button>
+<div class="o_notebook"><a class="nav-link active" href="#" onclick="show(0);return false">Lines</a>
+<a class="nav-link" href="#" onclick="show(1);return false">Adendum</a>
+<a class="nav-link" href="#" onclick="show(2);return false">Down Payment</a>
+<table id="page"></table></div></div></div><script>
+const names = [['x_volume'], ['x_amount', 'x_reason'], ['x_amount', 'x_remaining']];
+function show(i) { document.getElementById('page').innerHTML = '<tr>' + names[i].map(
+  (n) => '<th data-name="' + n + '" style="width:200px;height:30px">' + n + '</th>').join('') + '</tr>';
+  document.querySelectorAll('.nav-link').forEach((t, at) => t.classList.toggle('active', at === i)); }
+show(0);
+</script></body></html>"""
+
+# A table wider than its sheet, whose own box grew with it: cut off at the window's edge.
+WIDE = (
+    """<html><body style="margin:0"><div class="o_action_manager"><div class="o_view_controller">
+<div class="o_form_sheet_bg" style="max-width:900px;overflow:hidden"><div class="o_form_sheet"><div class="o_notebook" style="width:100%">
+<a class="nav-link active" href="#" onclick="return false">Lines</a>
+<div class="o_list_renderer" style="width:max-content"><table class="o_list_table"><tr>"""
+    + "".join(
+        f'<th data-name="x_{n}" style="min-width:200px;height:30px;background:#c00">Column {n}</th>'
+        for n in range(9)
+    )
+    + """</tr></table></div></div></div></div></div></div></body></html>"""
+)
 
 # A form with its chatter beside it.
 CHATTER = """<html><head></head><body style="margin:0"><div class="o_action_manager"><div class="o_view_controller">
@@ -80,6 +110,8 @@ ROUTES = [
     (" /after", AFTER),
     (" /odoo/sales", AFTER),
     (" /tabs", TABS),
+    (" /same_names", SAME_NAMES),
+    (" /wide", WIDE),
     (" /chatter", CHATTER),
     (" /form", FORM),
     (" /alert", ALERT),
@@ -200,7 +232,8 @@ async def test_a_batch_uses_one_browser_logs_in_once_and_maps_what_is_on_screen(
 
     form = maps[0].map
     field = find(form, "field", "validity_date")
-    assert (field.x, field.y, field.w, field.h) == (590.0, 236.0, 295.0, 24.0)
+    assert (field.x, field.y, field.h) == (590.0, 236.0, 24.0)
+    assert field.w < 295.0, "as wide as its value, not its empty room"
     assert field.text == "Dec 17"
     label = find(form, "label", "validity_date")
     assert (label.x, label.y) == (470.0, 240.0)
@@ -276,13 +309,35 @@ async def test_the_tab_holding_a_wanted_field_is_opened_and_a_missing_click_is_o
     tabs = shot(
         "/tabs",
         tmp_path / "tabs.png",
-        scenario=ShotScenario(click="Other Info"),
+        scenario=ShotScenario(clicks=("Other Info",)),
         # One wanted field is on the form already, the other in a closed tab.
         want=("partner_id", "x_approved_by"),
     )
     maps: list[Capture] = await taken(screenshots(odoo.url, [tabs]), 90)  # type: ignore[assignment]
     assert any(e.name == "x_approved_by" for e in maps[0].map), maps[0]
     assert any("Other Info" in str(p) for p in maps[0].problems), maps[0].problems
+
+
+async def test_the_tab_with_most_of_the_wanted_fields_is_opened_on_every_page(
+    odoo: FakeOdoo, tmp_path: Path
+) -> None:
+    pages = [
+        shot("/same_names", tmp_path / f"{i}.png", want=("x_amount", "x_remaining"))
+        for i in range(6)
+    ]
+    maps: list[Capture] = await taken(screenshots(odoo.url, pages), 90)  # type: ignore[assignment]
+    assert all(any(e.name == "x_remaining" for e in m.map) for m in maps), maps
+
+
+async def test_a_smart_button_is_clicked_by_its_name_without_its_count(
+    odoo: FakeOdoo, tmp_path: Path
+) -> None:
+    bills = shot(
+        "/same_names", tmp_path / "bills.png", scenario=ShotScenario(clicks=("Vendor Bills",))
+    )
+    maps: list[Capture] = await taken(screenshots(odoo.url, [bills]), 90)  # type: ignore[assignment]
+    assert not maps[0].problems
+    assert find(maps[0].map, "button", "clicked")
 
 
 async def test_the_undo_runs_after_a_failed_or_timed_out_capture() -> None:
@@ -319,3 +374,34 @@ def test_a_short_page_is_cropped_under_its_content() -> None:
     assert content_height([at(10.0, 10.0)], 900) == 300.0, "at least a third"
     assert content_height([at(880.0, 40.0)], 900) == 900.0, "at most the window"
     assert content_height([], 900) == 900.0, "nothing known: all of it"
+
+
+async def test_a_tab_s_wide_table_is_taken_whole(odoo: FakeOdoo, tmp_path: Path) -> None:
+    out = tmp_path / "lines.png"
+    [capture] = await taken(  # type: ignore[misc]
+        screenshots(odoo.url, [shot("/wide", out, tab="Lines")]), 60
+    )
+    width, _ = png_size(out.read_bytes())
+    last = find(capture.map, "column", "x_8")
+    assert last.x + last.w <= width
+    assert width > WINDOW.width, "wider than the window: nothing is cut off"
+    assert await _is_painted(out, last)
+
+
+async def _is_painted(png: Path, area: Element) -> bool:
+    """Whether the picture shows the column's red there, not an empty page."""
+    data = base64.b64encode(png.read_bytes()).decode()
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(channel="chrome")
+        page = await browser.new_page()
+        pixel = await page.evaluate(
+            """async ([data, x, y]) => {
+              const image = new Image(); image.src = 'data:image/png;base64,' + data;
+              await image.decode();
+              const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;
+              const g = c.getContext('2d'); g.drawImage(image, 0, 0);
+              return [...g.getImageData(x, y, 1, 1).data]; }""",
+            [data, area.x + area.w - 5, area.y + 3],
+        )
+        await browser.close()
+    return pixel[0] > 150 and pixel[1] < 60

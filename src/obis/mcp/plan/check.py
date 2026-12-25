@@ -26,10 +26,9 @@ class LayoutCheck:
             for name, image in self.images.items()
             if (r := self.scene.bounds([image])) is not None
         ]
-        inside_on_purpose = set(self.placed_inside)
         found: list[str] = []
         arrows: list[list[Point]] = []
-        starts: list[str] = []
+        owners: list[set[str]] = []
         texts: list[tuple[str, str, Rect]] = []
         for e in els:
             kind = e.get("type")
@@ -37,26 +36,23 @@ class LayoutCheck:
                 text = _str(e.get("text"))
                 r = Rect(_num(e, "x"), _num(e, "y"), _num(e, "width"), _num(e, "height"))
                 texts.append((_str(e.get("id")), text[:30], r))
-                if _str(e.get("id")) not in inside_on_purpose:
-                    found.extend(_covered(text, r, screens))
+                found.extend(_covered(text, r, screens))
             elif kind == "arrow":
                 points = arrow_points(e)
                 arrows.append(points)
-                starts.append(_start_id(e))
+                owners.append(_ends(e))
                 found.extend(_crossed_screens(points, screens))
-        for points, own in zip(arrows, starts, strict=True):
+        for points, own in zip(arrows, owners, strict=True):
             legs = list(itertools.pairwise(points))
             for element_id, text, r in texts:
                 inner = Rect(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 6.0)
-                if element_id != own and any(crosses(a, b, inner, 0.0) for a, b in legs):
+                if element_id not in own and any(crosses(a, b, inner, 0.0) for a, b in legs):
                     found.append(
                         f'An arrow runs through the text "{text}": move that note (`side`) or '
                         "point at another element."
                     )
         if crossing_arrows(arrows):
-            found.append(
-                "Two arrows cross: order the notes like what they point at, or set a note's `side`."
-            )
+            found.append("Two arrows cross: leave out one of the links.")
         found.extend(_overlapping_texts(texts))
         if overlapping_arrows(arrows):
             found.append(
@@ -129,9 +125,10 @@ def _coord(q: Any, i: int) -> float:
     return 0.0
 
 
-def _start_id(e: dict[str, Any]) -> str:
-    binding = e.get("startBinding")
-    return _str(binding.get("elementId")) if isinstance(binding, dict) else ""
+def _ends(e: dict[str, Any]) -> set[str]:
+    """The elements an arrow is attached to."""
+    bindings = (e.get("startBinding"), e.get("endBinding"))
+    return {_str(b.get("elementId")) for b in bindings if isinstance(b, dict)}
 
 
 def _num(e: dict[str, Any], key: str) -> float:

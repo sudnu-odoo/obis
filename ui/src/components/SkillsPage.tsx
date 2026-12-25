@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useFittedPages } from "../app/useFittedPages";
 import type { Skill } from "../lib/bindings/Skill";
 import type { SkillDraft } from "../lib/bindings/SkillDraft";
 import type { SkillInfo } from "../lib/bindings/SkillInfo";
@@ -8,6 +9,7 @@ import FacetSearch, { matchesFacets, type Facet } from "./FacetSearch";
 import { Icon } from "./Icon";
 import Markdown from "./Markdown";
 import Modal from "./Modal";
+import Pager from "./Pager";
 import { DialogHead } from "./Sheet";
 import RowMenu from "./RowMenu";
 
@@ -23,7 +25,6 @@ export interface SkillActions {
   pickSavePath: (suggestedName: string) => Promise<string | null>;
 }
 
-const PAGE_SIZE = 20;
 const SEARCH_FIELDS = [
   { key: "name", label: "Name" },
   { key: "description", label: "Description" },
@@ -48,14 +49,12 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [facets, setFacets] = useState<Facet[]>([]);
-  const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<SkillInfo[] | null>(null);
   const [writing, setWriting] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const container = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -146,9 +145,8 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
           : "Mine";
   const all = skills ?? [];
   const filtered = all.filter((s) => matchesFacets(facets, (f) => fieldText(s, f)));
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
-  const start = currentPage * PAGE_SIZE;
-  const shown = filtered.slice(start, start + PAGE_SIZE);
+  const pages = useFittedPages(filtered);
+  const { shown } = pages;
   const chosen = all.filter((s) => selected.includes(s.id));
   const allShownChosen = shown.every((s) => selected.includes(s.id));
 
@@ -188,7 +186,7 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
     );
 
   return (
-    <section ref={container} className="databases skills" aria-labelledby="skills-title">
+    <section className="databases skills list-page" aria-labelledby="skills-title">
       <header className="databases-header">
         <div>
           <h2 id="skills-title">Skills</h2>
@@ -226,34 +224,10 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
             facets={facets}
             onChange={(next) => {
               setFacets(next);
-              setPage(0);
+              pages.toFirst();
             }}
           />
-          {filtered.length > 0 && (
-            <nav className="database-pager" aria-label="Skill pages">
-              <span>
-                {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} / {filtered.length}
-              </span>
-              <button
-                type="button"
-                className="pager-btn"
-                aria-label="Previous"
-                disabled={currentPage === 0}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                <Icon name="chevron" size={16} />
-              </button>
-              <button
-                type="button"
-                className="pager-btn"
-                aria-label="Next"
-                disabled={start + PAGE_SIZE >= filtered.length}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                <Icon name="chevron" size={16} />
-              </button>
-            </nav>
-          )}
+          <Pager label="Skill pages" pages={pages} />
         </div>
 
         <div className="list-control">
@@ -312,94 +286,98 @@ export default function SkillsPage({ actions }: { actions: SkillActions }) {
           </button>
         </div>
       ) : (
-        <table className="odoo-list skills-list">
-          <thead>
-            <tr>
-              <th className="odoo-list-check">
-                <input
-                  type="checkbox"
-                  aria-label="Select all skills"
-                  checked={allShownChosen}
-                  onChange={() =>
-                    setSelected(allShownChosen ? [] : [...new Set([...selected, ...shown.map((s) => s.id)])])
-                  }
-                />
-              </th>
-              <th>Name</th>
-              <th>Description</th>
-              <th>Source</th>
-              <th>Changed</th>
-              <th className="odoo-list-actions" aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((s) => (
-              <tr
-                key={s.id}
-                aria-label={s.name}
-                className={selected.includes(s.id) ? "selected" : undefined}
-                onClick={() => void open(s.id)}
-              >
-                <td className="odoo-list-check" onClick={(e) => e.stopPropagation()}>
+        <div ref={pages.area} className="list-rows">
+          <table className="odoo-list skills-list">
+            <thead>
+              <tr>
+                <th className="odoo-list-check">
                   <input
                     type="checkbox"
-                    aria-label={`Select ${s.name}`}
-                    checked={selected.includes(s.id)}
+                    aria-label="Select all skills"
+                    checked={allShownChosen}
                     onChange={() =>
-                      setSelected((list) =>
-                        list.includes(s.id) ? list.filter((x) => x !== s.id) : [...list, s.id],
+                      setSelected(
+                        allShownChosen ? [] : [...new Set([...selected, ...shown.map((s) => s.id)])],
                       )
                     }
                   />
-                </td>
-                <td>
-                  <span className="odoo-list-name-cell">
-                    <button type="button" className="odoo-list-name" onClick={() => void open(s.id)}>
-                      {s.name}
-                    </button>
-                    <small className="database-id">/{s.id}</small>
-                  </span>
-                </td>
-                <td className="skills-description" title={s.description}>
-                  {s.description || <span className="context-hint">—</span>}
-                </td>
-                <td>
-                  <span className={s.builtIn ? "tag" : "tag tag-mine"}>
-                    {s.builtIn ? "Built-in" : "Mine"}
-                  </span>
-                </td>
-                <td className="context-hint">
-                  {s.builtIn ? "—" : usedText(s.updatedAt).replace("used ", "")}
-                </td>
-                <td className="odoo-list-actions" onClick={(e) => e.stopPropagation()}>
-                  <RowMenu
-                    label={s.name}
-                    disabled={busy !== null}
-                    items={[
-                      {
-                        text: s.builtIn ? "View" : "Edit",
-                        icon: s.builtIn ? "eye" : "pencil",
-                        run: () => void open(s.id),
-                      },
-                      { text: "Duplicate", icon: "copy", run: () => void duplicate(s.id) },
-                      { text: "Export", icon: "download", run: () => void exportSkill(s) },
-                      ...(s.builtIn
-                        ? []
-                        : [
-                            {
-                              text: "Delete",
-                              icon: "trash" as const,
-                              danger: true,
-                              run: () => setDeleting([s]),
-                            },
-                          ]),
-                    ]}
-                  />
-                </td>
+                </th>
+                <th>Name</th>
+                <th>Description</th>
+                <th className="col-source">Source</th>
+                <th className="col-used">Changed</th>
+                <th className="odoo-list-actions" aria-label="Actions" />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.map((s) => (
+                <tr
+                  key={s.id}
+                  aria-label={s.name}
+                  className={selected.includes(s.id) ? "selected" : undefined}
+                  onClick={() => void open(s.id)}
+                >
+                  <td className="odoo-list-check" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${s.name}`}
+                      checked={selected.includes(s.id)}
+                      onChange={() =>
+                        setSelected((list) =>
+                          list.includes(s.id) ? list.filter((x) => x !== s.id) : [...list, s.id],
+                        )
+                      }
+                    />
+                  </td>
+                  <td>
+                    <span className="odoo-list-name-cell">
+                      <button type="button" className="odoo-list-name" onClick={() => void open(s.id)}>
+                        {s.name}
+                      </button>
+                      <small className="database-id">/{s.id}</small>
+                    </span>
+                  </td>
+                  <td className="skills-description" title={s.description}>
+                    {s.description || <span className="context-hint">—</span>}
+                  </td>
+                  <td className="col-source">
+                    <span className={s.builtIn ? "tag" : "tag tag-mine"}>
+                      {s.builtIn ? "Built-in" : "Mine"}
+                    </span>
+                  </td>
+                  <td className="col-used context-hint">
+                    {s.builtIn ? "—" : usedText(s.updatedAt).replace("used ", "")}
+                  </td>
+                  <td className="odoo-list-actions" onClick={(e) => e.stopPropagation()}>
+                    <RowMenu
+                      label={s.name}
+                      disabled={busy !== null}
+                      items={[
+                        {
+                          text: s.builtIn ? "View" : "Edit",
+                          icon: s.builtIn ? "eye" : "pencil",
+                          run: () => void open(s.id),
+                        },
+                        { text: "Duplicate", icon: "copy", run: () => void duplicate(s.id) },
+                        { text: "Export", icon: "download", run: () => void exportSkill(s) },
+                        ...(s.builtIn
+                          ? []
+                          : [
+                              {
+                                text: "Delete",
+                                icon: "trash" as const,
+                                danger: true,
+                                run: () => setDeleting([s]),
+                              },
+                            ]),
+                      ]}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {writing && (

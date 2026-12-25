@@ -32,8 +32,14 @@ BUILT_IN: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "gap-analysis",
-        "Gap analysis and RFP",
-        "Score a list of requirements: standard, configuration or development.",
+        "Score requirements",
+        "Score a list of requirements in the chat: standard, configuration or development.",
+    ),
+    (
+        "rfp-gap",
+        "RFP & GAP sheet",
+        "Fill in the team's RFP & GAP spreadsheet: requirements, estimates in days and the "
+        "GAP analysis.",
     ),
     ("process-map", "Process map", "Draw a business process or a solution on the whiteboard."),
     ("dev-spec", "Development spec", "A visual spec the technical team can build from."),
@@ -50,8 +56,8 @@ BUILT_IN: tuple[tuple[str, str, str], ...] = (
     ("moving-to-sh", "Moving to Odoo.sh", "Moving from Odoo Online to Odoo.sh."),
     (
         "spec-patterns",
-        "Spec patterns",
-        "In a spec: a setting, access rights, a printed document (PDF) or a report.",
+        "Map of customizations",
+        "What each kind of change needs in a spec: what to show and which rules to tell.",
     ),
     ("lessons", "Spec lessons", "Lessons from earlier specs, read before designing one."),
 )

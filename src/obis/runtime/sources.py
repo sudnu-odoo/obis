@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 from obis.runtime.errors import GithubTimeout, NoAccess, OdooError
 from obis.runtime.github import ENTERPRISE_SSH_URL
 from obis.runtime.models import CamelModel
+from obis.runtime.ready_copies import ReadyCopies
 from obis.runtime.state import now_ms, tail
 from obis.runtime.version import OdooVersion, release_branch, validate_version
 
@@ -415,6 +416,8 @@ class Sources:
             raise OdooError(f"Odoo {version} is running: stop its databases first.")
         for edition in Edition:
             self._remove_edition(version, edition)
+        with contextlib.suppress(OdooError), self.setup_lock(version):
+            ReadyCopies(self).forget_version(version)
         _remove_if_empty(self.root / "sources" / version)
         self.forget_size(version)
 
@@ -441,7 +444,7 @@ class Sources:
             version=version,
             community=community,
             enterprise=enterprise,
-            updated=max((self._stamp_time(version, e) for e in Edition), default=0),
+            updated=self.source_updated_at(version),
             size_bytes=size,
             community_path=community_path,
             enterprise_path=enterprise_path,
@@ -483,6 +486,10 @@ class Sources:
 
     def _stamp(self: Runtime, version: str, edition: Edition) -> Path:
         return self.root / "sources" / version / edition.stamp_name()
+
+    def source_updated_at(self: Runtime, version: str) -> int:
+        """When the version's downloads were last brought up to date; 0 for own folders."""
+        return max(self._stamp_time(version, edition) for edition in Edition)
 
     def _stamp_time(self: Runtime, version: str, edition: Edition) -> int:
         try:

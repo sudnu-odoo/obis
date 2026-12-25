@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
@@ -210,16 +210,21 @@ def create_session_database(
     version: str,
     demo_data: bool,
     *,
+    apps: Sequence[str] = (),
     progress: Progress = _ignore,
 ) -> str:
     """Make the session's database in the version the person picked: a new database of
-    the project (with its customizations) or, outside projects, a standard one."""
+    the project (with its customizations) or, outside projects, a standard one. The
+    apps known to be needed are given at once: a database already holding them may be
+    ready to copy."""
     project = ws.project_of(chat)
     if not project.strip():
         progress(CreatingDatabase(version, f"Odoo {version}"))
-        name = runtime.database_for_version(version, [], demo_data)
+        name = runtime.database_for_version(version, list(apps), demo_data)
     else:
-        new = _first_database(ws, project, version, demo_data)
+        enterprise = runtime.enterprise_available(version)
+        new = _first_database(ws, project, version, demo_data, enterprise=enterprise)
+        new = new.model_copy(update={"apps": list(apps)})
         progress(CreatingDatabase(version, new.label))
         name = _create_reporting(ws, project, new, runtime, progress)
     use_database(ws, chat, name, runtime)
@@ -566,7 +571,7 @@ def _chat_database(ws: Workspace, project: str, chat: str, runtime: Runtime) -> 
 
 
 def _first_database(
-    ws: Workspace, project: str, version: str, demo_data: bool
+    ws: Workspace, project: str, version: str, demo_data: bool, *, enterprise: bool
 ) -> NewProjectDatabase:
     """The client's setup when the client gave customizations, standard Odoo otherwise."""
     customized = bool(project_context.client_module_dirs(ws, project)) or bool(
@@ -575,7 +580,7 @@ def _first_database(
     return NewProjectDatabase(
         label=f"{project} custom setup" if customized else f"{project} standard",
         version=version,
-        enterprise=False,
+        enterprise=enterprise,
         demo_data=demo_data,
         apps=[],
         client_modules=True,

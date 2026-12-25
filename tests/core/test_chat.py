@@ -9,7 +9,7 @@ import pytest
 
 from obis.core import attachments, project_context
 from obis.core.assistant import AssistantConfig
-from obis.core.chat import Prompt, send_message
+from obis.core.chat import Prompt, named_version, send_message
 from obis.core.events import ChatEvent, Compacted, Conversation, Finished, Warning
 from obis.core.models import Effort
 from obis.core.providers import Provider
@@ -321,3 +321,12 @@ def test_shortening_the_conversation_is_kept_with_its_new_size(env, tmp_path_fac
     assert Compacted() in events
     assert env.meta().context == ContextUse(tokens=3_000, window=1_000_000)
     assert env.ws.read_transcript(env.session.id) == [User(text="/compact"), Summarized()]
+
+
+def test_a_version_counts_as_named_only_when_the_messages_agree_on_one(env):
+    assert named_version(env.ws, env.session.id) is None
+    env.send("/version-sh-20.0 Write the spec")
+    env.send("Continue")
+    assert named_version(env.ws, env.session.id) == "20.0"
+    env.send("Is it the same in /version-sh-19.0?")
+    assert named_version(env.ws, env.session.id) is None

@@ -186,6 +186,13 @@ class OdooViews(ToolModel):
     )
 
 
+class ReadRfpGap(ToolModel):
+    refs: list[str] = Field(
+        default_factory=list,
+        description="Refs or GAP IDs to read in full, e.g. SAL-02 or SAL-02.1.",
+    )
+
+
 SUMMARY = (
     "List the elements of the diagram (ids, kinds, texts, positions, sizes). Call this before "
     "changing existing elements."
@@ -221,10 +228,11 @@ SCREENSHOTS = (
 )
 VIEWS = (
     "What the screens of each model really hold on the local Odoo, read from Odoo's own views "
-    "in seconds: every field, button, tab and list column, by its anchor and label, the tab it "
-    "is in, when it is hidden (a status, a hidden column) and what only a setting or some users "
-    "show. Call it once, with every model of the spec, before writing notes and links: point "
-    "only at what it lists, never at a name from memory."
+    "in seconds: every field, button, tab and list column, by its anchor and label. What a tab "
+    'holds is indented under it; "optional" is a column shown only when the user adds it; '
+    '"only with" lists what a setting or an access right shows. Call it once, with the models '
+    "whose existing screens the spec shows, before writing notes and links: point only at what "
+    "it lists, never at a name from memory."
 )
 MODEL = (
     "Everything Odoo has on a model, in one step, from the whole source of the session's "
@@ -246,11 +254,30 @@ COMPARE = (
 )
 SPEC_BUILD = (
     "Build the whole spec diagram from one plan: title, need, business context, numbered "
-    "sections (as_is / to_be / config) with real Odoo screens, red notes pointing at what they "
-    "are about, new fields drawn where they will appear, dashed links between screens, and test "
-    "cases. Every screenshot is taken in one go and everything is laid out for you, so nothing "
-    "overlaps. Calling it again replaces what it built before (hand-made elements stay): to "
-    "change the spec, send the corrected plan. Anchors are names on the screen such as "
+    "sections with real Odoo screens, short notes pointing at what they are about, new fields "
+    "and screens shown as they will look, and test cases. Every screenshot is taken in one go "
+    "and everything is laid out for you, so nothing overlaps. Calling it again replaces what "
+    "it built before (hand-made elements stay): to "
+    "correct or change the spec, use spec_change. Anchors are names on the screen such as "
     '"validity_date", "button:action_confirm", "row:validity_date", "column:product_id" or a '
     "visible text."
+)
+SPEC_CHANGE = (
+    "Correct the plan spec_build got last, also one it refused or one from an earlier message, "
+    "and build it again: send only what changes. Screens that stay the same are not taken "
+    "again, so a change of text is quick. Put every correction in one call."
+)
+RFP_GAP_WRITE = (
+    "Fill in the team's RFP & GAP spreadsheet of this session: project info, estimate settings, "
+    "RFP items and GAP lines. The first call makes the file from the team's template; the person "
+    "sees it in the side panel and can type in it too. The template calculates Refs, totals, "
+    "team size and budgets: never work them out yourself. Put many lines in one call. A wrong "
+    "line is refused with the reason, and then nothing of that call is saved. The answer lists "
+    "the Refs, the days calculated and the checks still open."
+)
+RFP_GAP_READ = (
+    "Read the session's RFP & GAP spreadsheet as it is now, with what the person typed: project "
+    "info, settings, every RFP item and GAP line in short, the days calculated and the checks "
+    "still open. Give `refs` to get the full text of some lines. Use it before changing a sheet "
+    "you did not write in this message."
 )

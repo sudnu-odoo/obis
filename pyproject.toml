@@ -31,7 +31,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"*" = ["*.md", "*.py", "*.json", "Dockerfile", "REVISION", "*.png"]
+"*" = ["*.md", "*.py", "*.json", "Dockerfile", "REVISION", "*.png", "*.xlsx"]
 
 [tool.ruff]
 line-length = 100

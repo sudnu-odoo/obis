@@ -2,6 +2,7 @@
 rather than guessed or seen on one screenshot: every field, button, tab and list
 column with its label, the tab it is in, and when it is hidden."""
 
+import contextlib
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Sequence
 from typing import Any
@@ -16,6 +17,11 @@ from .errors import ToolError
 from .shots import Kind
 
 _TIMEOUT_SECONDS = 60
+_EXAMPLES = 6
+_LONGEST_CONDITION = 140
+_INDENT = "  "
+_DEVELOPER_ONLY = "base.group_no_one"
+"""The group of what only Odoo's developer mode shows: never on a user's screen."""
 
 
 def _at(value: Any, *keys: str | int) -> Any:
@@ -78,9 +84,8 @@ def _label(views: Any, model: str, node: ET.Element, name: str) -> str:
     return _str(_at(views, "models", model, "fields", name, "string")) or name
 
 
-def _tab_of(tree: _Tree, node: ET.Element) -> str | None:
-    page = next((a for a in tree.ancestors(node) if _tag(a) == "page"), None)
-    return None if page is None else page.get("string")
+def _in_tab(tree: _Tree, node: ET.Element) -> bool:
+    return any(_tag(a) == "page" for a in tree.ancestors(node))
 
 
 def _in_subview(tree: _Tree, node: ET.Element) -> bool:
@@ -103,19 +108,27 @@ def _anchor(kind: Kind, name: str) -> str:
     return str(OfKind(kind, name))
 
 
-def _columns(views: Any, model: str, table: ET.Element, tab: str | None, out: list[str]) -> None:
+def _hidden_when(expr: str) -> str:
+    """The condition on one line; the end of a long one tells a reader nothing more."""
+    condition = " ".join(expr.split())
+    if len(condition) > _LONGEST_CONDITION:
+        condition = condition[:_LONGEST_CONDITION].rstrip() + "…"
+    return f"hidden when {condition}"
+
+
+def _columns(views: Any, model: str, table: ET.Element) -> list[str]:
+    out = []
     for col in (c for c in table if _tag(c) == "field"):
         name = col.get("name")
         if name is None:
             continue
         if _always(col.get("column_invisible")) or _always(col.get("invisible")):
             continue
-        notes = [] if tab is None else [f"tab {tab}"]
-        if col.get("optional") == "hide":
-            notes.append("hidden column, shown only if the user adds it")
+        notes = ["optional"] if col.get("optional") == "hide" else []
         if (expr := col.get("column_invisible")) is not None:
-            notes.append(f"hidden when {expr}")
+            notes.append(_hidden_when(expr))
         out.append(_line(_anchor(Kind.COLUMN, name), _label(views, model, col, name), notes))
+    return out
 
 
 def _button_text(views: Any, model: str, node: ET.Element) -> str:
@@ -129,26 +142,37 @@ def _button_text(views: Any, model: str, node: ET.Element) -> str:
     return " ".join(words)
 
 
-def _form_node(views: Any, model: str, tree: _Tree, node: ET.Element, out: list[str]) -> None:
+def _form_node(views: Any, model: str, node: ET.Element) -> list[str]:
+    """What the form shows for `node`: its line, and the columns of a table under it."""
     hidden = node.get("invisible")
-    if _always(hidden):
-        return
-    tab = _tab_of(tree, node)
-    notes = [] if tab is None else [f"tab {tab}"]
-    if hidden is not None:
-        notes.append(f"hidden when {hidden}")
+    notes = [] if hidden is None else [_hidden_when(hidden)]
     tag, name = _tag(node), node.get("name")
     if tag == "page":
-        page = node.get("string") or ""
-        out.append(f'tab "{page}"' if hidden is None else f'tab "{page}" (hidden when {hidden})')
-    elif tag == "button" and name is not None:
-        out.append(_line(_anchor(Kind.BUTTON, name), _button_text(views, model, node), notes))
-    elif tag == "field" and name is not None:
-        out.append(_line(_anchor(Kind.FIELD, name), _label(views, model, node, name), notes))
-        sub = next((c for c in node if _tag(c) in ("list", "tree")), None)
-        relation = _str(_at(views, "models", model, "fields", name, "relation"))
-        if sub is not None and relation is not None:
-            _columns(views, relation, sub, tab, out)
+        return [_line("tab", node.get("string") or "", notes)]
+    if tag == "button" and name is not None:
+        return [_line(_anchor(Kind.BUTTON, name), _button_text(views, model, node), notes)]
+    if tag != "field" or name is None:
+        return []
+    line = _line(_anchor(Kind.FIELD, name), _label(views, model, node, name), notes)
+    table = next((c for c in node if _tag(c) in ("list", "tree")), None)
+    relation = _str(_at(views, "models", model, "fields", name, "relation"))
+    if table is None or relation is None:
+        return [line]
+    return [line, *(_INDENT + column for column in _columns(views, relation, table))]
+
+
+def _form(views: Any, model: str, tree: _Tree) -> list[str]:
+    """The form in its own order; what a tab holds is indented under it."""
+    out: list[str] = []
+    for node in tree.root.iter():
+        if not isinstance(node.tag, str) or _in_subview(tree, node):
+            continue
+        if any(_always(a.get("invisible")) for a in tree.ancestors(node)):
+            continue
+        indent = _INDENT if _tag(node) != "page" and _in_tab(tree, node) else ""
+        lines = [indent + line for line in _form_node(views, model, node)]
+        out += [line for line in lines if line not in out]
+    return out
 
 
 def catalog(model: str, views: Any, gated: Sequence[tuple[str, str]]) -> str:
@@ -162,15 +186,13 @@ def catalog(model: str, views: Any, gated: Sequence[tuple[str, str]]) -> str:
         if tree is None:
             continue
         out.append(f"{model} {kind}:")
-        if kind == "list":
-            _columns(views, model, tree.root, None, out)
-            continue
-        for node in tree.root.iter():
-            if isinstance(node.tag, str) and not _in_subview(tree, node):
-                _form_node(views, model, tree, node, out)
+        out += _form(views, model, tree) if kind == "form" else _columns(views, model, tree.root)
+    shown = {line.split()[0] for line in out}
+    behind: dict[str, list[str]] = {}
     for anchor, setting in gated:
-        if not any(line.startswith(f"{anchor} ") for line in out):
-            out.append(f'{anchor}: not on the screen until the setting or access "{setting}" is on')
+        if anchor not in shown:
+            behind.setdefault(setting, []).append(anchor)
+    out += [f'only with "{setting}": {", ".join(anchors)}' for setting, anchors in behind.items()]
     return "\n".join(out)
 
 
@@ -237,10 +259,35 @@ def read(rpc: Rpc, model: str, version: str) -> str:
     gated: list[tuple[str, str]] = []
     for arch in archs if isinstance(archs, list) else []:
         for anchor, group in _grouped(_str(_at(arch, "arch_db")) or ""):
-            if all(a != anchor for a, _ in gated):
+            if group != _DEVELOPER_ONLY and all(a != anchor for a, _ in gated):
                 gated.append((anchor, group))
     named = [(anchor, _group_name(rpc, group)) for anchor, group in gated]
-    return catalog(model, views, named)
+    return catalog(model, views, named) + _examples(rpc, model)
+
+
+def _examples(rpc: Rpc, model: str) -> str:
+    """Where the model's screens are and some of its records, for the pages of a spec and
+    the values of its example records."""
+    lines: list[str] = []
+    with contextlib.suppress(Exception):  # No `path` on actions before Odoo 18.
+        found = rpc.execute(
+            "ir.actions.act_window",
+            "search_read",
+            [[["res_model", "=", model], ["path", "!=", False]]],
+            {"fields": ["path"], "limit": _EXAMPLES},
+        )
+        pages = [f"/odoo/{path}/<id>" for a in found if (path := _str(_at(a, "path")))]
+        lines += [f"pages: {', '.join(pages)}"] if pages else []
+    with contextlib.suppress(Exception):
+        found = rpc.execute(
+            model,
+            "search_read",
+            [[]],
+            {"fields": ["display_name"], "limit": _EXAMPLES, "order": "id"},
+        )
+        records = [f'{_at(r, "id")} "{_at(r, "display_name")}"' for r in found]
+        lines += [f"records: {', '.join(records)}"] if records else []
+    return "".join(f"\n{line}" for line in lines)
 
 
 def _group_name(rpc: Rpc, group: str) -> str:

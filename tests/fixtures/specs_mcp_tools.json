@@ -1,1494 +1,2458 @@
 {
- "instructions": "Tools to build the spec diagram of the current session. Elements are referenced by the ids these tools return; call diagram_summary to see what is already there.",
- "name": "odoo-dev-specs",
- "tools": [
-  {
-   "description": "Connect two elements with an arrow, optionally labelled. Returns its id.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "from_id": {
-      "description": "Id of the element the arrow starts from.",
-      "type": "string"
-     },
-     "label": {
-      "description": "Short text on the arrow, e.g. \"creates\".",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "to_id": {
-      "description": "Id of the element the arrow points to.",
-      "type": "string"
-     }
-    },
-    "required": [
-     "from_id",
-     "to_id"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_add_arrow"
-  },
-  {
-   "description": "Add a box with a label, e.g. a model, a screen part or a step. Returns its id.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "color": {
-      "description": "One of: gray, blue, green, yellow, red, purple.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "frame_id": {
-      "description": "Id of the frame (screen) this box belongs to.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "height": {
-      "description": "Height in pixels. Leave out to fit the label.",
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "label": {
-      "description": "Text shown in the box. Use \\n for line breaks.",
-      "type": "string"
-     },
-     "width": {
-      "description": "Width in pixels. Leave out to fit the label.",
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "x": {
-      "description": "Left position. Leave out x and y to place the box below the existing content.",
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "y": {
-      "description": "Top position.",
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     }
-    },
-    "required": [
-     "label"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_add_box"
-  },
-  {
-   "description": "Add a named frame grouping one screen or one part of the spec. Returns its id.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "height": {
-      "format": "double",
-      "type": "number"
-     },
-     "name": {
-      "description": "Name shown above the frame, e.g. \"Sales order form\".",
-      "type": "string"
-     },
-     "width": {
-      "format": "double",
-      "type": "number"
-     },
-     "x": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "y": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     }
-    },
-    "required": [
-     "name",
-     "width",
-     "height"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_add_frame"
-  },
-  {
-   "description": "Outline (no fill) part of a screenshot or of the canvas, to mark what is new, hidden or changed. Give image_id to use the screenshot's own pixel coordinates. Returns its id.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "anchor": {
-      "description": "With image_id: what to outline, as listed by odoo_screenshots (e.g.\n\"validity_date\", \"row:validity_date\" for the field with its label), instead of\nx, y, width and height.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "color": {
-      "description": "Default red.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "height": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "image_id": {
-      "description": "Screenshot the outline is drawn on. With it, x, y, width and height are pixels\nof that PNG file; without it, canvas coordinates.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "width": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "x": {
-      "description": "Left of the outlined area.",
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "y": {
-      "description": "Top of the outlined area.",
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     }
-    },
-    "type": "object"
-   },
-   "name": "diagram_add_highlight"
-  },
-  {
-   "description": "Place a PNG from the session folder (e.g. a screenshot) on the diagram. Returns its id.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "path": {
-      "description": "PNG file inside the session folder, e.g. \"screenshots/sale_order.png\".",
-      "type": "string"
-     },
-     "width": {
-      "description": "Display width; the height follows the image proportions.",
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "x": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "y": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     }
-    },
-    "required": [
-     "path"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_add_image"
-  },
-  {
-   "description": "Draw an annotation arrow from a note to a spot, e.g. the field on a screenshot the note talks about. Give image_id to use the screenshot's own pixel coordinates. Returns its id.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "anchor": {
-      "description": "With image_id: what to point at, as listed by odoo_screenshots (e.g.\n\"validity_date\", \"button:action_confirm\", \"Expiration\"), instead of x and y.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "color": {
-      "description": "Default red.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "from_id": {
-      "description": "Id of the note (usually a red text) the arrow starts from.",
-      "type": "string"
-     },
-     "image_id": {
-      "description": "Screenshot the arrow points into. With it, x and y are pixels of that PNG file\n(as you see the image when you open it); without it, canvas coordinates.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "x": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "y": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     }
-    },
-    "required": [
-     "from_id"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_add_pointer"
-  },
-  {
-   "description": "Add free text such as a title, a short explanation or a red annotation note. Returns its id.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "anchor": {
-      "description": "With image_id: something on the screenshot to place the text by, as listed by\nodoo_screenshots (e.g. \"label:validity_date\"), instead of x and y.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "color": {
-      "description": "One of: gray, blue, green, yellow, red, purple. Use red for annotations\n(what is new or changes); leave out for normal text.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "font_size": {
-      "description": "Default 20. Use 28-36 for titles.",
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "image_id": {
-      "description": "Screenshot to write on (e.g. a new field's label where it will appear). With it,\nx and y are pixels of that PNG file; without it, canvas coordinates.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "place": {
-      "description": "Where the text goes relative to the anchor: \"below\" (default), \"right\" or \"above\".",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "text": {
-      "type": "string"
-     },
-     "x": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     },
-     "y": {
-      "format": "double",
-      "type": [
-       "number",
-       "null"
-      ]
-     }
-    },
-    "required": [
-     "text"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_add_text"
-  },
-  {
-   "description": "Delete elements, with their labels and attached arrows.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "ids": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     }
-    },
-    "required": [
-     "ids"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_delete"
-  },
-  {
-   "description": "Move an element (its label, frame content and arrows follow).",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "id": {
-      "type": "string"
-     },
-     "x": {
-      "format": "double",
-      "type": "number"
-     },
-     "y": {
-      "format": "double",
-      "type": "number"
-     }
-    },
-    "required": [
-     "id",
-     "x",
-     "y"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_move"
-  },
-  {
-   "description": "Change the text of a text, box label, arrow label or frame name.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "id": {
-      "description": "Id of a text, box, arrow or frame.",
-      "type": "string"
-     },
-     "text": {
-      "type": "string"
-     }
-    },
-    "required": [
-     "id",
-     "text"
-    ],
-    "type": "object"
-   },
-   "name": "diagram_set_text"
-  },
-  {
-   "description": "List the elements of the diagram (ids, kinds, texts, positions, sizes). Call this before changing existing elements.",
-   "inputSchema": {
-    "properties": {},
-    "type": "object"
-   },
-   "name": "diagram_summary"
-  },
-  {
-   "description": "What differs between two Odoo versions, read from the source of both: models a module gained or lost, and the fields, types, labels, choices and buttons that differ on a model. Give a `module` for one app, `models` for details, or both. Something listed as gone may have been renamed or moved: check before saying it was removed.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "from_version": {
-      "description": "The older Odoo version, e.g. \"16.0\".",
-      "type": "string"
-     },
-     "to_version": {
-      "description": "The newer Odoo version, e.g. \"20.0\".",
-      "type": "string"
-     },
-     "module": {
-      "default": null,
-      "description": "Technical module name, e.g. \"sale\": only what this module adds.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "models": {
-      "default": [],
-      "description": "Technical model names, e.g. [\"sale.order\"]; without a module, across all.",
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     }
-    },
-    "required": [
-     "from_version",
-     "to_version"
-    ],
-    "type": "object"
-   },
-   "name": "odoo_compare"
-  },
-  {
-   "description": "Everything Odoo has on a model, in one step, from the whole source of the session's version (all modules, Community and Enterprise): the fields each module adds, the statuses, the buttons of its views, and the methods several modules override. Give `fields` to get their full details. Use it instead of searching the source for a model's fields and buttons.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "fields": {
-      "default": [],
-      "description": "Fields to describe fully (type, relation, label, computed, choices, module).",
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
-     "model": {
-      "description": "Technical model name, e.g. \"stock.picking\".",
-      "type": "string"
-     },
-     "version": {
-      "default": null,
-      "description": "Odoo version; the session's version when left out.",
-      "type": [
-       "string",
-       "null"
-      ]
-     }
-    },
-    "required": [
-     "model"
-    ],
-    "type": "object"
-   },
-   "name": "odoo_model"
-  },
-  {
-   "description": "Take screenshots of pages of a fresh local Odoo database (no customer data), logged in as admin, all in one go: ask for every page you need in one call. They are saved in the session's screenshots folder. The answer lists, per screenshot, what is on it (fields, labels, buttons, columns, tabs; texts on reports) with names you can use as `anchor` in diagram_add_highlight, diagram_add_pointer and diagram_add_text. The first call for a version and module set creates the database, which can take several minutes. Place each image with diagram_add_image.",
-   "inputSchema": {
-    "$defs": {
-     "PageShot": {
-      "properties": {
-       "height": {
-        "description": "Browser height in pixels (default 900).",
-        "format": "uint32",
-        "minimum": 0,
-        "type": [
-         "integer",
-         "null"
-        ]
-       },
-       "name": {
-        "description": "Short file name for the screenshot, e.g. \"quotation_form\".",
-        "type": "string"
-       },
-       "page": {
-        "description": "Path on the local Odoo, e.g. \"/odoo/sales/3\" or \"/report/html/sale.report_saleorder/3\".",
-        "type": "string"
-       },
-       "width": {
-        "description": "Browser width in pixels (default 1440).",
-        "format": "uint32",
-        "minimum": 0,
-        "type": [
-         "integer",
-         "null"
-        ]
-       }
-      },
-      "required": [
-       "page",
-       "name"
-      ],
-      "type": "object"
-     }
-    },
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "modules": {
-      "description": "Technical names of the modules the pages need, e.g. [\"sale_management\", \"stock\"];\nmissing ones are installed.",
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
-     "pages": {
-      "description": "Every page you need, taken in one go.",
-      "items": {
-       "$ref": "#/$defs/PageShot"
-      },
-      "type": "array"
-     },
-     "version": {
-      "description": "Odoo version, e.g. \"19.0\". When the session already has a database (the user's\nchoice, or the one its first screenshots used), that database's version is used.",
-      "type": "string"
-     }
-    },
-    "required": [
-     "version",
-     "modules",
-     "pages"
-    ],
-    "type": "object"
-   },
-   "name": "odoo_screenshots"
-  },
-  {
-   "description": "What the screens of each model really hold on the local Odoo, read from Odoo's own views in seconds: every field, button, tab and list column, by its anchor and label, the tab it is in, when it is hidden (a status, a hidden column) and what only a setting or some users show. Call it once, with every model of the spec, before writing notes and links: point only at what it lists, never at a name from memory.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "models": {
-      "description": "Models whose screens you will show or point at, e.g. [\"purchase.order\", \"account.move\"].",
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
-     "modules": {
-      "default": [],
-      "description": "Modules the models need, e.g. [\"purchase\"]; missing ones are installed.",
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
-     "version": {
-      "description": "Odoo version, e.g. \"19.0\" (the session's when left out).",
-      "type": [
-       "string",
-       "null"
-      ]
-     }
-    },
-    "required": [
-     "models"
-    ],
-    "type": "object"
-   },
-   "name": "odoo_views"
-  },
-  {
-   "description": "Where a field or method name is used across all modules of the session's version: the modules defining or overriding it (give `model`), and the code and views using it. Use it to find what else a change touches (impact, edge cases), instead of searching the source.",
-   "inputSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "model": {
-      "default": null,
-      "description": "The model it belongs to, to list the modules defining or overriding it.",
-      "type": [
-       "string",
-       "null"
-      ]
-     },
-     "name": {
-      "description": "A field or method name, e.g. \"scheduled_date\" or \"button_validate\".",
-      "type": "string"
-     },
-     "version": {
-      "default": null,
-      "description": "Odoo version; the session's version when left out.",
-      "type": [
-       "string",
-       "null"
-      ]
-     }
-    },
-    "required": [
-     "name"
-    ],
-    "type": "object"
-   },
-   "name": "odoo_where_used"
-  },
-  {
-   "description": "Build the whole spec diagram from one plan: title, need, business context, numbered sections (as_is / to_be / config) with real Odoo screens, red notes pointing at what they are about, new fields drawn where they will appear, dashed links between screens, and test cases. Every screenshot is taken in one go and everything is laid out for you, so nothing overlaps. Calling it again replaces what it built before (hand-made elements stay): to change the spec, send the corrected plan. Anchors are names on the screen such as \"validity_date\", \"button:action_confirm\", \"row:validity_date\", \"column:product_id\" or a visible text.",
-   "inputSchema": {
-    "$defs": {
-     "FieldPlace": {
-      "description": "Where a new field goes next to its `near` field.",
-      "oneOf": [
-       {
-        "enum": [
-         "below",
-         "right"
-        ],
-        "type": "string"
-       }
-      ]
-     },
-     "Link": {
-      "properties": {
-       "from": {
-        "description": "Screen name the arrow starts from.",
-        "type": "string"
-       },
-       "from_anchor": {
-        "default": null,
-        "description": "Start the arrow on this element of the `from` screen (e.g. the button that is\nclicked) instead of the screen's edge.",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "label": {
-        "description": "The rule it carries, e.g. \"partner_id = the user's partner\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "to": {
-        "description": "Screen name it points to.",
-        "type": "string"
-       },
-       "to_anchor": {
-        "default": null,
-        "description": "End the arrow on this element of the `to` screen.",
-        "type": [
-         "string",
-         "null"
-        ]
-       }
-      },
-      "required": [
-       "from",
-       "to"
-      ],
-      "type": "object"
-     },
-     "NewButton": {
-      "properties": {
-       "action": {
-        "default": null,
-        "description": "What a click does, in plain words, e.g. \"status becomes To Approve, the team leader gets an activity\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "after": {
-        "default": null,
-        "description": "Header button: the existing button it comes after, e.g. \"action_confirm\".\nNot needed on a new model's form.",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "invisible": {
-        "default": null,
-        "description": "When it is hidden, in plain words, e.g. \"except in Draft\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "label": {
-        "description": "Text on the button, e.g. \"Ask Approval\".",
-        "type": "string"
-       },
-       "lines": {
-        "default": [],
-        "description": "More rule lines if needed.",
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       "method": {
-        "default": null,
-        "description": "The method it calls, e.g. \"action_ask_approval\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "smart": {
-        "default": false,
-        "description": "A smart button (top right) instead, with an example count `value`.",
-        "type": "boolean"
-       },
-       "value": {
-        "default": null,
-        "type": [
-         "string",
-         "null"
-        ]
-       }
-      },
-      "required": [
-       "label"
-      ],
-      "type": "object"
-     },
-     "NewField": {
-      "properties": {
-       "compute": {
-        "default": null,
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "default": {
-        "default": null,
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "domain": {
-        "default": null,
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "extra": {
-        "description": "One more short line if really needed, e.g. \"auto fill: from [project_id]\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "invisible": {
-        "default": null,
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "label": {
-        "description": "Label as the user will see it, e.g. \"Delivery Deadline\".",
-        "type": "string"
-       },
-       "near": {
-        "default": "",
-        "description": "Technical name of the existing field it goes next to, e.g. \"validity_date\".",
-        "type": "string"
-       },
-       "place": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/FieldPlace"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "description": "\"below\" (default) or \"right\" of that field."
-       },
-       "readonly": {
-        "default": null,
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "required": {
-        "default": null,
-        "description": "Its rules, each optional, in plain words for consultants and sales (never code\nexpressions): required \"once Submitted\", default \"today\", invisible \"while in\nDraft\", readonly \"once Approved\", domain \"only products that can be purchased\",\ncompute \"unit price x quantity\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "tab": {
-        "default": null,
-        "description": "Or a new tab it goes in, by its label, e.g. \"Approval\" (made after the\nform's last tab, with the other new fields of that tab).",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "technical": {
-        "description": "Technical name, e.g. \"x_delivery_deadline\".",
-        "type": "string"
-       },
-       "type": {
-        "description": "Field type, e.g. \"date\", \"many2one (res.partner)\".",
-        "type": "string"
-       },
-       "value": {
-        "description": "Example value shown as if filled in, e.g. \"12/20/2026\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       }
-      },
-      "required": [
-       "label",
-       "technical",
-       "type"
-      ],
-      "type": "object"
-     },
-     "Note": {
-      "properties": {
-       "anchor": {
-        "description": "What it is about on the screenshot (e.g. \"button:action_confirm\", \"row:validity_date\",\n\"Expiration\"); the note gets an arrow to it. Leave out for a general note.",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "lines": {
-        "description": "The note, one short idea per line.",
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       "outline": {
-        "description": "Outline what the anchor names in red (default true).",
-        "type": [
-         "boolean",
-         "null"
-        ]
-       },
-       "side": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/NoteSide"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null,
-        "description": "\"left\" or \"right\" (default) of the screenshot: put a note on the side of what it\npoints at, so arrows stay short."
-       }
-      },
-      "required": [
-       "lines"
-      ],
-      "type": "object"
-     },
-     "NoteSide": {
-      "description": "The side of the screenshot a note goes on.",
-      "oneOf": [
-       {
-        "enum": [
-         "left",
-         "right"
-        ],
-        "type": "string"
-       }
-      ]
-     },
-     "Popup": {
-      "properties": {
-       "buttons": {
-        "default": [],
-        "description": "Button labels, the main one first, e.g. [\"Confirm\", \"Cancel\"]; none = \"Ok\".",
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       "message": {
-        "description": "The exact message, e.g. \"You cannot confirm this bill: it bills more than received\".",
-        "type": "string"
-       },
-       "title": {
-        "description": "e.g. \"Validation Error\".",
-        "type": "string"
-       }
-      },
-      "required": [
-       "title",
-       "message"
-      ],
-      "type": "object"
-     },
-     "ProtoButton": {
-      "properties": {
-       "after": {
-        "description": "Header button: the existing button it comes after, e.g. \"action_confirm\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "label": {
-        "description": "Text on the button, e.g. \"Revise Quotation\" or, for a smart button, \"Revisions\".",
-        "type": "string"
-       },
-       "model": {
-        "description": "Model of the form, e.g. \"sale.order\".",
-        "type": "string"
-       },
-       "smart": {
-        "default": false,
-        "description": "A smart button (top right of the form) instead of a header button.",
-        "type": "boolean"
-       },
-       "value": {
-        "description": "Smart button: the example count shown, e.g. \"2\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       }
-      },
-      "required": [
-       "model",
-       "label"
-      ],
-      "type": "object"
-     },
-     "ProtoField": {
-      "properties": {
-       "after": {
-        "description": "On an existing model: the field it is shown after on the form, e.g. \"validity_date\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "label": {
-        "description": "Label the user sees, e.g. \"Delivery Deadline\".",
-        "type": "string"
-       },
-       "list_after": {
-        "description": "Also show it as a list column, after this column, e.g. \"date_order\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "model": {
-        "description": "Model it goes on, e.g. \"sale.order\" or a new \"x_...\" model.",
-        "type": "string"
-       },
-       "name": {
-        "description": "Technical name starting with x_, e.g. \"x_delivery_deadline\".",
-        "type": "string"
-       },
-       "relation": {
-        "description": "For many2one / many2many: the model it points to, e.g. \"res.partner\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "selection": {
-        "default": [],
-        "description": "For selection: the choices, e.g. [\"Draft\", \"Approved\"].",
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       "tab": {
-        "default": null,
-        "description": "Or in a new tab of the form, by its label, e.g. \"Approval\": fields with the\nsame tab go together in it, after the form's last tab (as Studio does).",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "type": {
-        "description": "char, text, html, integer, float, monetary, boolean, date, datetime, selection,\nmany2one or many2many.",
-        "type": "string"
-       }
-      },
-      "required": [
-       "model",
-       "name",
-       "label",
-       "type"
-      ],
-      "type": "object"
-     },
-     "ProtoModel": {
-      "properties": {
-       "label": {
-        "description": "Name the user sees, e.g. \"Approval Matrix\".",
-        "type": "string"
-       },
-       "model": {
-        "description": "Technical name starting with x_, e.g. \"x_approval_matrix\". A screen shows its\nlist with page \"model:x_approval_matrix\", a new record with \"model:x_approval_matrix/new\".",
-        "type": "string"
-       },
-       "samples": {
-        "default": [],
-        "description": "Example records, so its list and form are not empty: values by field name, e.g.\n{\"x_name\": \"MR/0001\", \"x_state\": \"Submitted\", \"x_project_id\": \"Office Design\"}.\nA selection takes its choice's label, a many2one the related record's name, a\nmany2many a list of names. Shown with page \"model:x_name/1\" (the first one).",
-        "items": {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        "type": "array"
-       },
-       "technical": {
-        "default": null,
-        "description": "Its real name in the module, written in the spec: e.g. \"material.request\" on\nOdoo.sh. None = the `x_` name above (Odoo Online).",
-        "type": [
-         "string",
-         "null"
-        ]
-       }
-      },
-      "required": [
-       "model",
-       "label"
-      ],
-      "type": "object"
-     },
-     "ProtoMove": {
-      "properties": {
-       "after": {
-        "description": "The form field it now comes after, e.g. \"payment_term_id\".",
-        "type": "string"
-       },
-       "field": {
-        "description": "The existing field that moves, e.g. \"client_order_ref\".",
-        "type": "string"
-       },
-       "model": {
-        "description": "Model of the form, e.g. \"sale.order\".",
-        "type": "string"
-       }
-      },
-      "required": [
-       "model",
-       "field",
-       "after"
-      ],
-      "type": "object"
-     },
-     "ProtoShow": {
-      "properties": {
-       "field": {
-        "description": "The column, e.g. \"discount\".",
-        "type": "string"
-       },
-       "model": {
-        "description": "Model of the form or list that holds the column, e.g. \"sale.order\".",
-        "type": "string"
-       }
-      },
-      "required": [
-       "model",
-       "field"
-      ],
-      "type": "object"
-     },
-     "Prototype": {
-      "properties": {
-       "buttons": {
-        "default": [],
-        "description": "New buttons on an existing form: in the header, or a smart button.",
-        "items": {
-         "$ref": "#/$defs/ProtoButton"
-        },
-        "type": "array"
-       },
-       "fields": {
-        "default": [],
-        "description": "New fields, on existing models or on the new ones.",
-        "items": {
-         "$ref": "#/$defs/ProtoField"
-        },
-        "type": "array"
-       },
-       "models": {
-        "default": [],
-        "description": "New models, e.g. {\"model\": \"x_approval_matrix\", \"label\": \"Approval Matrix\"}.",
-        "items": {
-         "$ref": "#/$defs/ProtoModel"
-        },
-        "type": "array"
-       },
-       "moves": {
-        "default": [],
-        "description": "Existing fields moved to another place on the form.",
-        "items": {
-         "$ref": "#/$defs/ProtoMove"
-        },
-        "type": "array"
-       },
-       "shows": {
-        "default": [],
-        "description": "Existing columns hidden by default (optional), shown for the screenshot, e.g.\n{\"model\": \"sale.order\", \"field\": \"discount\"} for the order lines' Disc.%.",
-        "items": {
-         "$ref": "#/$defs/ProtoShow"
-        },
-        "type": "array"
-       }
-      },
-      "type": "object"
-     },
-     "Scenario": {
-      "properties": {
-       "click": {
-        "default": null,
-        "description": "Once the page is open, click the button with this text, e.g. to show a pop-up\n(\"Mark as Todo\" opening \"Schedule Activity\").",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "open_form": {
-        "default": null,
-        "description": "A wizard: this (new) model's form opened as a pop-up over the page, as Odoo\nopens wizards, e.g. \"x_overbill_reason\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "popup": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/Popup"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null,
-        "description": "A message the change will show (a warning, a blocking error, a question),\nopened as Odoo's own pop-up over the page before the screenshot."
-       },
-       "steps": {
-        "default": [],
-        "description": "Steps on the copy, in order.",
-        "items": {
-         "$ref": "#/$defs/Step"
-        },
-        "type": "array"
-       }
-      },
-      "type": "object"
-     },
-     "Screen": {
-      "properties": {
-       "caption": {
-        "description": "Short caption above it, e.g. \"CURRENT\", \"EXPECTED\", \"Step 2: validate the delivery\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "condition": {
-        "default": null,
-        "description": "The case or condition this screen shows, in orange above it, e.g. \"IF APPROVED\",\n\"CASE 2: created from a purchase order\", \"IF Unlock = TRUE\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "height": {
-        "format": "uint32",
-        "minimum": 0,
-        "type": [
-         "integer",
-         "null"
-        ]
-       },
-       "model": {
-        "description": "Model shown, e.g. \"sale.order\"; written above the screenshot.",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "name": {
-        "description": "Short unique name, e.g. \"quotation_form\"; also the screenshot's file name.",
-        "type": "string"
-       },
-       "new_buttons": {
-        "default": [],
-        "description": "Buttons that do not exist yet: created on the screen's form for the\nscreenshot, then outlined with their note.",
-        "items": {
-         "$ref": "#/$defs/NewButton"
-        },
-        "type": "array"
-       },
-       "new_fields": {
-        "default": [],
-        "description": "Fields, columns or buttons that do not exist yet, drawn where they will appear.",
-        "items": {
-         "$ref": "#/$defs/NewField"
-        },
-        "type": "array"
-       },
-       "notes": {
-        "default": [],
-        "description": "Red notes on existing parts of the screen.",
-        "items": {
-         "$ref": "#/$defs/Note"
-        },
-        "type": "array"
-       },
-       "page": {
-        "description": "Path on the local Odoo, e.g. \"/odoo/sales/3\" or \"/report/html/sale.report_saleorder/3\";\nfor a prototype's new model \"model:x_name\" (its list) or \"model:x_name/new\".",
-        "type": "string"
-       },
-       "scenario": {
-        "anyOf": [
-         {
-          "$ref": "#/$defs/Scenario"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "default": null,
-        "description": "Put a copy of the record in the state this screen shows before taking it (the\noriginal demo record is never changed): call its buttons, set values, schedule\nactivities, open a pop-up. Needs `model` and a page ending with the record id."
-       },
-       "width": {
-        "description": "Browser size in pixels (default 1440 x 900).",
-        "format": "uint32",
-        "minimum": 0,
-        "type": [
-         "integer",
-         "null"
-        ]
-       }
-      },
-      "required": [
-       "name",
-       "page"
-      ],
-      "type": "object"
-     },
-     "Section": {
-      "properties": {
-       "horizontal": {
-        "default": false,
-        "description": "Put the screens next to each other, when that reads better (e.g. before / after).",
-        "type": "boolean"
-       },
-       "note": {
-        "default": null,
-        "description": "A condition for the whole section, shown in orange at its top, e.g. \"NOTE: only\nfor transfers whose operation type has an approver\".",
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "screens": {
-        "default": [],
-        "description": "Real Odoo screens of this requirement, top to bottom.",
-        "items": {
-         "$ref": "#/$defs/Screen"
-        },
-        "type": "array"
-       },
-       "text": {
-        "default": [],
-        "description": "Up to 8 short lines under the heading, in business words; numbered steps are fine.",
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       "title": {
-        "description": "One requirement or business flow, in one plain frame; numbered for you,\ne.g. \"Revise a quotation\".",
-        "type": "string"
-       }
-      },
-      "required": [
-       "title"
-      ],
-      "type": "object"
-     },
-     "Step": {
-      "oneOf": [
-       {
-        "description": "Call one of the record's buttons, e.g. \"action_confirm\", \"action_assign\",\n\"button_validate\", \"action_cancel\".",
+  "instructions": "Tools to build the spec diagram of the current session. Elements are referenced by the ids these tools return; call diagram_summary to see what is already there.",
+  "name": "odoo-dev-specs",
+  "tools": [
+    {
+      "name": "diagram_add_arrow",
+      "description": "Connect two elements with an arrow, optionally labelled. Returns its id.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
         "properties": {
-         "do": {
-          "const": "call",
-          "type": "string"
-         },
-         "method": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "do",
-         "method"
-        ],
-        "type": "object"
-       },
-       {
-        "description": "Set field values, e.g. {\"scheduled_date\": \"2026-12-01 10:00:00\"}.",
-        "properties": {
-         "do": {
-          "const": "write",
-          "type": "string"
-         },
-         "values": {
-          "additionalProperties": true,
-          "type": "object"
-         }
-        },
-        "required": [
-         "do",
-         "values"
-        ],
-        "type": "object"
-       },
-       {
-        "description": "Schedule a to-do activity on the record, for these users (their names; none =\nthe logged-in user), due in `days` days.",
-        "properties": {
-         "days": {
-          "default": null,
-          "format": "int64",
-          "type": [
-           "integer",
-           "null"
-          ]
-         },
-         "do": {
-          "const": "activity",
-          "type": "string"
-         },
-         "summary": {
-          "type": "string"
-         },
-         "users": {
-          "default": [],
-          "items": {
-           "type": "string"
+          "from_id": {
+            "description": "Id of the element the arrow starts from.",
+            "type": "string"
           },
-          "type": "array"
-         }
+          "to_id": {
+            "description": "Id of the element the arrow points to.",
+            "type": "string"
+          },
+          "label": {
+            "description": "Short text on the arrow, e.g. \"creates\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         },
         "required": [
-         "do",
-         "summary"
-        ],
-        "type": "object"
-       },
-       {
-        "description": "Mark the record's activities as done (shown in the chatter).",
+          "from_id",
+          "to_id"
+        ]
+      }
+    },
+    {
+      "name": "diagram_add_box",
+      "description": "Add a box with a label, e.g. a model, a screen part or a step. Returns its id.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
         "properties": {
-         "do": {
-          "const": "activities_done",
-          "type": "string"
-         }
+          "label": {
+            "description": "Text shown in the box. Use \\n for line breaks.",
+            "type": "string"
+          },
+          "x": {
+            "description": "Left position. Leave out x and y to place the box below the existing content.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "description": "Top position.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "width": {
+            "description": "Width in pixels. Leave out to fit the label.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "height": {
+            "description": "Height in pixels. Leave out to fit the label.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "color": {
+            "description": "One of: gray, blue, green, yellow, red, purple.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "frame_id": {
+            "description": "Id of the frame (screen) this box belongs to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         },
         "required": [
-         "do"
-        ],
-        "type": "object"
-       }
-      ]
-     }
+          "label"
+        ]
+      }
     },
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-     "context": {
-      "default": [],
-      "description": "Business context, 3 to 5 short lines (why, hosting, any unusual flow).",
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
-     "links": {
-      "default": [],
-      "description": "Dashed red arrows between two screens (by screen name), carrying a rule.",
-      "items": {
-       "$ref": "#/$defs/Link"
-      },
-      "type": "array"
-     },
-     "modules": {
-      "default": [],
-      "description": "Modules the screens need, e.g. [\"sale_management\"].",
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
-     "need": {
-      "description": "One line: what the client needs.",
-      "type": "string"
-     },
-     "prototype": {
-      "anyOf": [
-       {
-        "$ref": "#/$defs/Prototype"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "description": "New fields and models created for real on the local database just for the\nscreenshots (removed right after), so \"to be\" screens show them in place."
-     },
-     "sections": {
-      "description": "The parts of the spec, top to bottom.",
-      "items": {
-       "$ref": "#/$defs/Section"
-      },
-      "type": "array"
-     },
-     "tests": {
-      "default": [],
-      "description": "Test cases, e.g. \"Salesperson: confirms a quotation without the date -> blocked\".",
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
-     "title": {
-      "description": "The feature in a few words, e.g. \"Delivery deadline on quotations\".",
-      "type": "string"
-     },
-     "version": {
-      "description": "Odoo version for the screenshots, e.g. \"19.0\".",
-      "type": "string"
-     }
+    {
+      "name": "diagram_add_frame",
+      "description": "Add a named frame grouping one screen or one part of the spec. Returns its id.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Name shown above the frame, e.g. \"Sales order form\".",
+            "type": "string"
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "width": {
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "name",
+          "width",
+          "height"
+        ]
+      }
     },
-    "required": [
-     "title",
-     "need",
-     "version",
-     "sections"
-    ],
-    "type": "object"
-   },
-   "name": "spec_build"
-  }
- ],
- "version": "0.1.0"
+    {
+      "name": "diagram_add_highlight",
+      "description": "Outline (no fill) part of a screenshot or of the canvas, to mark what is new, hidden or changed. Give image_id to use the screenshot's own pixel coordinates. Returns its id.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "image_id": {
+            "description": "Screenshot the outline is drawn on. With it, x, y, width and height are pixels\nof that PNG file; without it, canvas coordinates.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "anchor": {
+            "description": "With image_id: what to outline, as listed by odoo_screenshots (e.g.\n\"validity_date\", \"row:validity_date\" for the field with its label), instead of\nx, y, width and height.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "x": {
+            "description": "Left of the outlined area.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "description": "Top of the outlined area.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "width": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "height": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "color": {
+            "description": "Default red.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "diagram_add_image",
+      "description": "Place a PNG from the session folder (e.g. a screenshot) on the diagram. Returns its id.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "PNG file inside the session folder, e.g. \"screenshots/sale_order.png\".",
+            "type": "string"
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "width": {
+            "description": "Display width; the height follows the image proportions.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "diagram_add_pointer",
+      "description": "Draw an annotation arrow from a note to a spot, e.g. the field on a screenshot the note talks about. Give image_id to use the screenshot's own pixel coordinates. Returns its id.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from_id": {
+            "description": "Id of the note (usually a red text) the arrow starts from.",
+            "type": "string"
+          },
+          "image_id": {
+            "description": "Screenshot the arrow points into. With it, x and y are pixels of that PNG file\n(as you see the image when you open it); without it, canvas coordinates.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "anchor": {
+            "description": "With image_id: what to point at, as listed by odoo_screenshots (e.g.\n\"validity_date\", \"button:action_confirm\", \"Expiration\"), instead of x and y.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "color": {
+            "description": "Default red.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from_id"
+        ]
+      }
+    },
+    {
+      "name": "diagram_add_text",
+      "description": "Add free text such as a title, a short explanation or a red annotation note. Returns its id.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "image_id": {
+            "description": "Screenshot to write on (e.g. a new field's label where it will appear). With it,\nx and y are pixels of that PNG file; without it, canvas coordinates.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "anchor": {
+            "description": "With image_id: something on the screenshot to place the text by, as listed by\nodoo_screenshots (e.g. \"label:validity_date\"), instead of x and y.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "description": "Where the text goes relative to the anchor: \"below\" (default), \"right\" or \"above\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "font_size": {
+            "description": "Default 20. Use 28-36 for titles.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "color": {
+            "description": "One of: gray, blue, green, yellow, red, purple. Use red for annotations\n(what is new or changes); leave out for normal text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "diagram_delete",
+      "description": "Delete elements, with their labels and attached arrows.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      }
+    },
+    {
+      "name": "diagram_move",
+      "description": "Move an element (its label, frame content and arrows follow).",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "name": "diagram_set_text",
+      "description": "Change the text of a text, box label, arrow label or frame name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Id of a text, box, arrow or frame.",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "diagram_summary",
+      "description": "List the elements of the diagram (ids, kinds, texts, positions, sizes). Call this before changing existing elements.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "odoo_compare",
+      "description": "What differs between two Odoo versions, read from the source of both: models a module gained or lost, and the fields, types, labels, choices and buttons that differ on a model. Give a `module` for one app, `models` for details, or both. Something listed as gone may have been renamed or moved: check before saying it was removed.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from_version": {
+            "description": "The older Odoo version, e.g. \"16.0\".",
+            "type": "string"
+          },
+          "to_version": {
+            "description": "The newer Odoo version, e.g. \"20.0\".",
+            "type": "string"
+          },
+          "module": {
+            "default": null,
+            "description": "Technical module name, e.g. \"sale\": only what this module adds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "default": [],
+            "description": "Technical model names, e.g. [\"sale.order\"]; without a module, across all.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from_version",
+          "to_version"
+        ]
+      }
+    },
+    {
+      "name": "odoo_model",
+      "description": "Everything Odoo has on a model, in one step, from the whole source of the session's version (all modules, Community and Enterprise): the fields each module adds, the statuses, the buttons of its views, and the methods several modules override. Give `fields` to get their full details. Use it instead of searching the source for a model's fields and buttons.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "model": {
+            "description": "Technical model name, e.g. \"stock.picking\".",
+            "type": "string"
+          },
+          "fields": {
+            "default": [],
+            "description": "Fields to describe fully (type, relation, label, computed, choices, module).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "default": null,
+            "description": "Odoo version; the session's version when left out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "model"
+        ]
+      }
+    },
+    {
+      "name": "odoo_screenshots",
+      "description": "Take screenshots of pages of a fresh local Odoo database (no customer data), logged in as admin, all in one go: ask for every page you need in one call. They are saved in the session's screenshots folder. The answer lists, per screenshot, what is on it (fields, labels, buttons, columns, tabs; texts on reports) with names you can use as `anchor` in diagram_add_highlight, diagram_add_pointer and diagram_add_text. The first call for a version and module set creates the database, which can take several minutes. Place each image with diagram_add_image.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "$defs": {
+          "PageShot": {
+            "properties": {
+              "page": {
+                "description": "Path on the local Odoo, e.g. \"/odoo/sales/3\" or \"/report/html/sale.report_saleorder/3\".",
+                "type": "string"
+              },
+              "name": {
+                "description": "Short file name for the screenshot, e.g. \"quotation_form\".",
+                "type": "string"
+              },
+              "width": {
+                "description": "Browser width in pixels (default 1440).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "height": {
+                "description": "Browser height in pixels (default 900).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "page",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "properties": {
+          "version": {
+            "description": "Odoo version, e.g. \"19.0\". When the session already has a database (the user's\nchoice, or the one its first screenshots used), that database's version is used.",
+            "type": "string"
+          },
+          "modules": {
+            "description": "Technical names of the modules the pages need, e.g. [\"sale_management\", \"stock\"];\nmissing ones are installed.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pages": {
+            "description": "Every page you need, taken in one go.",
+            "items": {
+              "$ref": "#/$defs/PageShot"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "version",
+          "modules",
+          "pages"
+        ]
+      }
+    },
+    {
+      "name": "odoo_views",
+      "description": "What the screens of each model really hold on the local Odoo, read from Odoo's own views in seconds: every field, button, tab and list column, by its anchor and label. What a tab holds is indented under it; \"optional\" is a column shown only when the user adds it; \"only with\" lists what a setting or an access right shows. Call it once, with the models whose existing screens the spec shows, before writing notes and links: point only at what it lists, never at a name from memory.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "models": {
+            "description": "Models whose screens you will show or point at, e.g. [\"purchase.order\", \"account.move\"].",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "Odoo version, e.g. \"19.0\" (the session's when left out).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "modules": {
+            "default": [],
+            "description": "Modules the models need, e.g. [\"purchase\"]; missing ones are installed.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ]
+      }
+    },
+    {
+      "name": "odoo_where_used",
+      "description": "Where a field or method name is used across all modules of the session's version: the modules defining or overriding it (give `model`), and the code and views using it. Use it to find what else a change touches (impact, edge cases), instead of searching the source.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "A field or method name, e.g. \"scheduled_date\" or \"button_validate\".",
+            "type": "string"
+          },
+          "model": {
+            "default": null,
+            "description": "The model it belongs to, to list the modules defining or overriding it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "default": null,
+            "description": "Odoo version; the session's version when left out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "spec_build",
+      "description": "Build the whole spec diagram from one plan: title, need, business context, numbered sections with real Odoo screens, short notes pointing at what they are about, new fields and screens shown as they will look, and test cases. Every screenshot is taken in one go and everything is laid out for you, so nothing overlaps. Calling it again replaces what it built before (hand-made elements stay): to correct or change the spec, use spec_change. Anchors are names on the screen such as \"validity_date\", \"button:action_confirm\", \"row:validity_date\", \"column:product_id\" or a visible text.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "$defs": {
+          "AccessRule": {
+            "properties": {
+              "role": {
+                "description": "Who, e.g. \"Site team\".",
+                "type": "string"
+              },
+              "can": {
+                "default": [],
+                "description": "E.g. \"Create and submit progress\".",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "cannot": {
+                "default": [],
+                "description": "E.g. \"See purchase orders\".",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "role"
+            ],
+            "type": "object"
+          },
+          "Added": {
+            "description": "Something new that is neither a field nor a button.",
+            "properties": {
+              "like": {
+                "description": "A text on the existing thing it looks like and comes after, e.g. the last total, \"Configuration\" in a menu bar, a choice of an opened filter list.",
+                "type": "string"
+              },
+              "text": {
+                "description": "Its own text, e.g. \"Dept Review\".",
+                "type": "string"
+              },
+              "value": {
+                "description": "Its number or amount, when the existing one has one: \"$ 750.00\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "like",
+              "text"
+            ],
+            "type": "object"
+          },
+          "Asked": {
+            "properties": {
+              "point": {
+                "description": "One point of the request, in a few words: \"wrong PIN blocks\".",
+                "type": "string"
+              },
+              "where": {
+                "description": "What shows it: a screen's name, a section's title (several with commas), \"tests\",\n\"access\", \"context\", \"flow\", or \"chat\" for a question or something left out.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "where"
+            ],
+            "type": "object"
+          },
+          "Changed": {
+            "description": "Something existing as it will look after the change.",
+            "properties": {
+              "what": {
+                "description": "A text on it, a field or button by its technical name, \"dialog\" for the open pop-up,\n\"column:Taxes\" for a whole column of a table, by its title, or \"whole:Chair\" for the whole card, line or\nrow with that text on it, e.g. to grey it out.",
+                "type": "string"
+              },
+              "text": {
+                "description": "Its new text.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "below": {
+                "description": "A small text added under it, which it keeps: \"Stock: 12\" on a card, \"9 available\" on a line. Note it\nas \"item:<that text>\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "style": {
+                "description": "Its new look: Bootstrap classes (\"modal-fullscreen\", \"fw-bold text-center\") or CSS (\"color: #0000ee\").",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "remove": {
+                "default": false,
+                "description": "It is gone.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "what"
+            ],
+            "type": "object"
+          },
+          "Dropdown": {
+            "description": "The choices of a field, opened under it.",
+            "properties": {
+              "field": {
+                "description": "The field whose list is open, e.g. \"partner_id\".",
+                "type": "string"
+              },
+              "choices": {
+                "default": [],
+                "description": "What the user can choose, 2 to 5 examples.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "blocked": {
+                "default": [],
+                "description": "What is no longer offered: shown crossed out.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "field"
+            ],
+            "type": "object"
+          },
+          "FieldPlace": {
+            "description": "Where a new field goes next to its `near` field.",
+            "oneOf": [
+              {
+                "enum": [
+                  "below",
+                  "right"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "FlowStep": {
+            "properties": {
+              "title": {
+                "description": "A document or step, e.g. \"Equipment Loan\".",
+                "type": "string"
+              },
+              "lines": {
+                "default": [],
+                "description": "What happens there, one or two short lines.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "type": "object"
+          },
+          "Link": {
+            "properties": {
+              "from": {
+                "description": "Screen name the arrow starts from.",
+                "type": "string"
+              },
+              "to": {
+                "description": "Screen name it points to.",
+                "type": "string"
+              },
+              "label": {
+                "description": "The rule it carries, e.g. \"partner_id = the user's partner\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "from_anchor": {
+                "default": null,
+                "description": "Start the arrow on this element of the `from` screen (e.g. the button that is\nclicked) instead of the screen's edge.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to_anchor": {
+                "default": null,
+                "description": "End the arrow on this element of the `to` screen.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "NewButton": {
+            "properties": {
+              "label": {
+                "description": "Text on the button, e.g. \"Ask Approval\". On a screen showing a list it is a bulk\nbutton, seen over the list once rows are ticked: the tool ticks them.",
+                "type": "string"
+              },
+              "after": {
+                "default": null,
+                "description": "Header button: the existing button it comes after, e.g. \"action_confirm\".\nNot needed on a new model's form.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "smart": {
+                "default": false,
+                "description": "A smart button (top right) instead, with an example count `value`.",
+                "type": "boolean"
+              },
+              "value": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "states": {
+                "default": [],
+                "description": "On a new model with a status: the statuses it is seen in, e.g. [\"Draft\"].\nThe other screens then do not show it, and the note says it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "method": {
+                "default": null,
+                "description": "The method it calls, e.g. \"action_ask_approval\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "invisible": {
+                "default": null,
+                "description": "When it is hidden, in plain words, e.g. \"except in Draft\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "action": {
+                "default": null,
+                "description": "What a click does, in plain words, e.g. \"status becomes To Approve, the team leader gets an activity\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "default": [],
+                "description": "More rule lines if needed.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "type": "object"
+          },
+          "NewField": {
+            "properties": {
+              "near": {
+                "default": "",
+                "description": "Technical name of the existing field it goes next to, e.g. \"validity_date\".",
+                "type": "string"
+              },
+              "tab": {
+                "default": null,
+                "description": "Or a new tab it goes in, by its label, e.g. \"Approval\" (made after the\nform's last tab, with the other new fields of that tab).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "place": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/FieldPlace"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "\"below\" (default) or \"right\" of that field."
+              },
+              "label": {
+                "description": "Label as the user will see it, e.g. \"Delivery Deadline\".",
+                "type": "string"
+              },
+              "value": {
+                "description": "Always give it: the example value it shows, e.g. \"12/20/2026\"; in a list one per row,\ne.g. \"Low | High | Low\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "technical": {
+                "description": "Technical name, e.g. \"x_delivery_deadline\".",
+                "type": "string"
+              },
+              "type": {
+                "description": "Field type, e.g. \"date\", \"many2one (res.partner)\", \n\"one2many (loan.line)\", \"selection (Draft, Approved)\"; a column of the screen's\nlines: \"float on x_loan_line\".",
+                "type": "string"
+              },
+              "required": {
+                "default": null,
+                "description": "Its rules, each optional, in plain words for consultants and sales (never code\nexpressions): required \"once Submitted\", default \"today\", invisible \"while in\nDraft\", readonly \"once Approved\", domain \"only products that can be purchased\",\ncompute \"unit price x quantity\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "default": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "invisible": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "readonly": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "domain": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "compute": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "extra": {
+                "description": "More short lines if really needed, e.g. \"Auto fill from [Purchase Order].[Vendor]\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "label",
+              "technical",
+              "type"
+            ],
+            "type": "object"
+          },
+          "Note": {
+            "properties": {
+              "side": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NoteSide"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "\"left\" or \"right\" (default) of the screenshot: put a note on the side of what it\npoints at, so arrows stay short."
+              },
+              "lines": {
+                "description": "The note, one short idea per line.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "anchor": {
+                "description": "What it is about on the screenshot (e.g. \"button:action_confirm\", \"row:validity_date\",\n\"Expiration\", \"item:Office B\" for a choice of an opened list or something crossed out);\nthe note gets an arrow to it. Leave out for a general note.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "outline": {
+                "description": "Outline what the anchor names in red (default true).",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "lines"
+            ],
+            "type": "object"
+          },
+          "NoteSide": {
+            "description": "The side of the screenshot a note goes on.",
+            "oneOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "Popup": {
+            "properties": {
+              "title": {
+                "description": "e.g. \"Validation Error\".",
+                "type": "string"
+              },
+              "message": {
+                "description": "The exact message, e.g. \"You cannot confirm this bill: it bills more than received\". For more than words (a list to choose\nfrom, a table, a field or a PIN pad): its content as simple HTML with Bootstrap classes, e.g.\n<ul class=\"list-group\"><li class=\"list-group-item\">Anna</li></ul>.",
+                "type": "string"
+              },
+              "buttons": {
+                "default": [],
+                "description": "Button labels, the main one first, e.g. [\"Confirm\", \"Cancel\"]; none = \"Ok\".",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "title",
+              "message"
+            ],
+            "type": "object"
+          },
+          "ProtoButton": {
+            "properties": {
+              "model": {
+                "description": "Model of the form, e.g. \"sale.order\".",
+                "type": "string"
+              },
+              "label": {
+                "description": "Text on the button, e.g. \"Revise Quotation\" or, for a smart button, \"Revisions\".",
+                "type": "string"
+              },
+              "after": {
+                "description": "Header button: the existing button it comes after, e.g. \"action_confirm\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "smart": {
+                "default": false,
+                "description": "A smart button (top right of the form) instead of a header button.",
+                "type": "boolean"
+              },
+              "bulk": {
+                "default": false,
+                "description": "A button over the list, seen once rows are ticked.",
+                "type": "boolean"
+              },
+              "value": {
+                "description": "Smart button: the example count shown, e.g. \"2\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "states": {
+                "default": [],
+                "description": "On a new model: the statuses it is seen in, e.g. [\"Draft\"]; empty = all.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "model",
+              "label"
+            ],
+            "type": "object"
+          },
+          "ProtoField": {
+            "properties": {
+              "model": {
+                "description": "Model it goes on, e.g. \"sale.order\" or a new \"x_...\" model.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Technical name starting with x_, e.g. \"x_delivery_deadline\".",
+                "type": "string"
+              },
+              "label": {
+                "description": "Label the user sees, e.g. \"Delivery Deadline\".",
+                "type": "string"
+              },
+              "type": {
+                "description": "char, text, html, integer, float, monetary, boolean, date, datetime, selection,\nmany2one, many2many (tags), one2many (lines, shown as a table) or signature.",
+                "type": "string"
+              },
+              "relation": {
+                "description": "For many2one / many2many / one2many: the model it points to, e.g. \"res.partner\"; for a\none2many a new model, e.g. \"x_loan_line\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "inverse": {
+                "description": "For one2many: the many2one of the lines that points back. Found, or made, for you.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "selection": {
+                "default": [],
+                "description": "For selection: the choices, e.g. [\"Draft\", \"Approved\"].",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "after": {
+                "description": "On an existing model: the field it is shown after on the form, e.g. \"validity_date\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rules": {
+                "default": [],
+                "description": "On a new model: its rules, at most 2 lines of 8 words; the tool writes the note, with the\ntype, beside the field. E.g. [\"Required\", \"Read only once approved\", \"Only confirmed POs\",\n\"Auto fill from [Purchase Order].[Vendor]\", \"Compute => Total - Cost\"]. None when the type\nsays it all.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "list_after": {
+                "description": "Also show it as a list column, after this column, e.g. \"date_order\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tab": {
+                "default": null,
+                "description": "Or in a new tab of the form, by its label, e.g. \"Approval\": fields with the\nsame tab go together in it, after the form's last tab (as Studio does). On a new\nmodel too: its form gets these tabs, in this order.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "model",
+              "name",
+              "label",
+              "type"
+            ],
+            "type": "object"
+          },
+          "ProtoModel": {
+            "properties": {
+              "model": {
+                "description": "Technical name starting with x_, e.g. \"x_approval_matrix\". A screen shows its\nlist with page \"model:x_approval_matrix\", a new record with \"model:x_approval_matrix/new\".",
+                "type": "string"
+              },
+              "label": {
+                "description": "Name the user sees, e.g. \"Approval Matrix\".",
+                "type": "string"
+              },
+              "technical": {
+                "default": null,
+                "description": "Its real name in the module, written in the spec: e.g. \"material.request\" on\nOdoo.sh. None = the `x_` name above (Odoo Online).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "menu": {
+                "description": "Where people open it, from the app down, e.g. \"Equipment > Configuration >\nEquipment Categories\": made for real, so its screens show the new app's menu bar. Leave\nit out for lines, seen only inside their document.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name_label": {
+                "description": "Label of its `x_name`, e.g. \"Loan Number\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name_rules": {
+                "default": [],
+                "description": "The rules of that name, e.g. [\"Read only\", \"Sequence: LOAN/YYYY/0001\"].",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "samples": {
+                "default": [],
+                "description": "Example records, so its list and form are not empty: values by field name, e.g.\n{\"x_name\": \"MR/0001\", \"x_state\": \"Submitted\", \"x_project_id\": \"Office Design\"}.\nA selection takes its choice's label, a many2one the related record's name, a\nmany2many a list of names, a one2many its lines as records:\n{\"x_line_ids\": [{\"x_name\": \"Drill\", \"x_days\": 3}]}. Shown with page\n\"model:x_name/1\" (the first one). A signature takes the name of who signs.",
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "chatter": {
+                "default": false,
+                "description": "Its form has a chatter (messages, activities): set by itself when a screen's scenario\nposts one.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "model",
+              "label"
+            ],
+            "type": "object"
+          },
+          "ProtoMove": {
+            "properties": {
+              "model": {
+                "description": "Model of the form, e.g. \"sale.order\".",
+                "type": "string"
+              },
+              "field": {
+                "description": "The existing field that moves, e.g. \"client_order_ref\".",
+                "type": "string"
+              },
+              "after": {
+                "description": "The form field it now comes after, e.g. \"payment_term_id\".",
+                "type": "string"
+              }
+            },
+            "required": [
+              "model",
+              "field",
+              "after"
+            ],
+            "type": "object"
+          },
+          "ProtoShow": {
+            "properties": {
+              "model": {
+                "description": "Model of the form or list that holds the column, e.g. \"sale.order\".",
+                "type": "string"
+              },
+              "field": {
+                "description": "The column, e.g. \"discount\".",
+                "type": "string"
+              }
+            },
+            "required": [
+              "model",
+              "field"
+            ],
+            "type": "object"
+          },
+          "Prototype": {
+            "properties": {
+              "models": {
+                "default": [],
+                "description": "New models, e.g. {\"model\": \"x_approval_matrix\", \"label\": \"Approval Matrix\"}.",
+                "items": {
+                  "$ref": "#/$defs/ProtoModel"
+                },
+                "type": "array"
+              },
+              "fields": {
+                "default": [],
+                "description": "New fields, on existing models or on the new ones.",
+                "items": {
+                  "$ref": "#/$defs/ProtoField"
+                },
+                "type": "array"
+              },
+              "buttons": {
+                "default": [],
+                "description": "New buttons on an existing form: in the header, or a smart button.",
+                "items": {
+                  "$ref": "#/$defs/ProtoButton"
+                },
+                "type": "array"
+              },
+              "moves": {
+                "default": [],
+                "description": "Existing fields moved to another place on the form.",
+                "items": {
+                  "$ref": "#/$defs/ProtoMove"
+                },
+                "type": "array"
+              },
+              "shows": {
+                "default": [],
+                "description": "Existing columns hidden by default (optional), shown for the screenshot, e.g.\n{\"model\": \"sale.order\", \"field\": \"discount\"} for the order lines' Disc.%.",
+                "items": {
+                  "$ref": "#/$defs/ProtoShow"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "Scenario": {
+            "properties": {
+              "view": {
+                "description": "On a page with several views: the one to show, e.g. a report as `pivot`.",
+                "enum": [
+                  "list",
+                  "kanban",
+                  "pivot",
+                  "graph",
+                  "calendar",
+                  "activity"
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "select": {
+                "description": "On a list: tick this many rows, so its bulk buttons are seen (2 by itself when the screen\nhas `new_buttons` on a list).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "fill": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "description": "Example values shown in existing fields, by technical name, when the record's own do\nnot tell the story; in a table one value per row: {\"discount\": \"15.00 | 5.00\"}.\nNew fields: their `value`.",
+                "type": "object"
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/StatusBar"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "New statuses in the status bar of an existing form."
+              },
+              "dropdown": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Dropdown"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "A field's list opened: what can and cannot be chosen."
+              },
+              "added": {
+                "default": [],
+                "description": "New totals, menus, filters or cards: made for the picture after an existing one, to\nnote as \"item:<its text>\". Never only write that something is added: show it.",
+                "items": {
+                  "$ref": "#/$defs/Added"
+                },
+                "type": "array"
+              },
+              "changed": {
+                "default": [],
+                "description": "Existing things as they will look: other words, another size or place, gone. For the TO-BE\npicture beside the one of today.",
+                "items": {
+                  "$ref": "#/$defs/Changed"
+                },
+                "type": "array"
+              },
+              "document": {
+                "description": "On a report page: the new printed document, everything between the company's header and footer,\nas simple HTML with Bootstrap classes and made-up data. It takes the place of today's content, in\nOdoo's own layout; notes then point at its texts. Never draw a document with boxes.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "crossed": {
+                "default": [],
+                "description": "Rows, cards, menus or buttons the user no longer sees, by a text on them: crossed out.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "hide": {
+                "default": [],
+                "description": "Buttons (by label) or fields (by technical name) that are not there in this case.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "steps": {
+                "default": [],
+                "description": "Steps on the copy, in order.",
+                "items": {
+                  "$ref": "#/$defs/Step"
+                },
+                "type": "array"
+              },
+              "click": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Once the page is open, click what shows this text, really, as a person: a button, tab,\nmenu, choice, card, or a field or list cell by its technical name. Several, in order, to get\nsomewhere: [\"product_id\", \"Search more...\"] opens the search of a line's product."
+              },
+              "popup": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Popup"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "A message the change will show (a warning, a blocking error, a question),\nopened as Odoo's own pop-up over the page before the screenshot."
+              },
+              "open_form": {
+                "default": null,
+                "description": "A wizard: this (new) model's form opened as a pop-up over the page, as Odoo\nopens wizards, e.g. \"x_overbill_reason\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "Screen": {
+            "properties": {
+              "condition": {
+                "default": null,
+                "description": "The case or condition this screen shows, in orange above it, e.g. \"IF APPROVED\",\n\"CASE 2: created from a purchase order\", \"IF Unlock = TRUE\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scenario": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Scenario"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Put a copy of the record in the state this screen shows before taking it (the\noriginal demo record is never changed): call its buttons, set values, schedule\nactivities, open a pop-up. Needs `model` and a page ending with the record id."
+              },
+              "tab": {
+                "description": "Show only this tab of the form, by its label, cut out with its whole table; notes and new\nfields are then those of the tab. A new model's tabs get their pictures by themselves.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "Short unique name, e.g. \"quotation_form\"; also the screenshot's file name.",
+                "type": "string"
+              },
+              "page": {
+                "description": "Path on the local Odoo, e.g. \"/odoo/sales/3\" or \"/report/html/sale.report_saleorder/3\";\nfor a prototype's new model \"model:x_name\" (its list) or \"model:x_name/new\".",
+                "type": "string"
+              },
+              "model": {
+                "description": "Model shown, e.g. \"sale.order\"; written above the screenshot.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "caption": {
+                "description": "Short caption above it, e.g. \"CURRENT\", \"EXPECTED\", \"Step 2: validate the delivery\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "width": {
+                "description": "Browser size in pixels (default 1440 x 900).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "height": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "notes": {
+                "default": [],
+                "description": "Red notes on existing parts of the screen.",
+                "items": {
+                  "$ref": "#/$defs/Note"
+                },
+                "type": "array"
+              },
+              "new_fields": {
+                "default": [],
+                "description": "Fields, columns or buttons that do not exist yet, drawn where they will appear.",
+                "items": {
+                  "$ref": "#/$defs/NewField"
+                },
+                "type": "array"
+              },
+              "new_buttons": {
+                "default": [],
+                "description": "Buttons that do not exist yet: created on the screen's form for the\nscreenshot, then outlined with their note.",
+                "items": {
+                  "$ref": "#/$defs/NewButton"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "page"
+            ],
+            "type": "object"
+          },
+          "Section": {
+            "properties": {
+              "title": {
+                "description": "One requirement or business flow, in one plain frame; numbered for you,\ne.g. \"Revise a quotation\".",
+                "type": "string"
+              },
+              "menu": {
+                "description": "The menu or separate flow it belongs to, e.g. \"Loan\", \"Return\". Sections of the\nsame one go down the page; each other one starts a new column beside it, with this as\nits big title. Leave out in a spec about one flow.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "default": [],
+                "description": "Usually none: the pictures and their notes say it. At most one short line.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "note": {
+                "default": null,
+                "description": "A condition for the whole section, shown in orange at its top, e.g. \"NOTE: only\nfor transfers whose operation type has an approver\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "screens": {
+                "default": [],
+                "description": "Real Odoo screens of this requirement, top to bottom.",
+                "items": {
+                  "$ref": "#/$defs/Screen"
+                },
+                "type": "array"
+              },
+              "horizontal": {
+                "default": false,
+                "description": "Put the screens next to each other, when that reads better (e.g. before / after).",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "type": "object"
+          },
+          "StatusBar": {
+            "description": "The status bar of an existing form with the statuses it will have.",
+            "properties": {
+              "steps": {
+                "description": "Every status in order, by its label.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "current": {
+                "description": "The one the record is in.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "steps",
+              "current"
+            ],
+            "type": "object"
+          },
+          "Step": {
+            "oneOf": [
+              {
+                "description": "Call one of the record's buttons, e.g. \"action_confirm\", \"action_assign\",\n\"button_validate\", \"action_cancel\".",
+                "properties": {
+                  "do": {
+                    "const": "call",
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "do",
+                  "method"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Set field values, e.g. {\"scheduled_date\": \"2026-12-01 10:00:00\"}.",
+                "properties": {
+                  "do": {
+                    "const": "write",
+                    "type": "string"
+                  },
+                  "values": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "do",
+                  "values"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Schedule a to-do activity on the record, for these users (their names; none =\nthe logged-in user), due in `days` days.",
+                "properties": {
+                  "do": {
+                    "const": "activity",
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "users": {
+                    "default": [],
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "days": {
+                    "default": null,
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "do",
+                  "summary"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Mark the record's activities as done (shown in the chatter).",
+                "properties": {
+                  "do": {
+                    "const": "activities_done",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "do"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "A message logged in the record's chatter, e.g. what was sent to another system and\nwhat it answered. Line breaks are kept.",
+                "properties": {
+                  "do": {
+                    "const": "message",
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "do",
+                  "body"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "properties": {
+          "asked": {
+            "default": [],
+            "description": "First of all, every point of the request: each rule, label, message, exception and\ncase it names, one by one. Only a check: it is not drawn.",
+            "items": {
+              "$ref": "#/$defs/Asked"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "The feature in a few words, e.g. \"Delivery deadline on quotations\".",
+            "type": "string"
+          },
+          "need": {
+            "description": "One line: what the client needs.",
+            "type": "string"
+          },
+          "context": {
+            "default": [],
+            "description": "Business context, at most 3 short lines: why, and any unusual flow.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "flow": {
+            "default": [],
+            "description": "The big picture, in order: only when several documents depend on each other and the\nscreens alone do not show it. Leave out for a simple change.",
+            "items": {
+              "$ref": "#/$defs/FlowStep"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "Odoo version for the screenshots, e.g. \"19.0\".",
+            "type": "string"
+          },
+          "modules": {
+            "default": [],
+            "description": "Modules the screens need, e.g. [\"sale_management\"].",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "prototype": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Prototype"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New fields and models created for real on the local database just for the\nscreenshots (removed right after), so \"to be\" screens show them in place."
+          },
+          "sections": {
+            "description": "The parts of the spec, top to bottom.",
+            "items": {
+              "$ref": "#/$defs/Section"
+            },
+            "type": "array"
+          },
+          "links": {
+            "default": [],
+            "description": "Dashed red arrows between two screens (by screen name), carrying a rule.",
+            "items": {
+              "$ref": "#/$defs/Link"
+            },
+            "type": "array"
+          },
+          "access": {
+            "default": [],
+            "description": "Who can do what, as a small table at the end: only when the change brings new roles or\nlimits. Who may click one button goes in that button's note.",
+            "items": {
+              "$ref": "#/$defs/AccessRule"
+            },
+            "type": "array"
+          },
+          "tests": {
+            "default": [],
+            "description": "Test cases, e.g. \"Salesperson: confirms a quotation without the date -> blocked\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "need",
+          "version",
+          "sections"
+        ]
+      }
+    },
+    {
+      "name": "spec_change",
+      "description": "Correct the plan spec_build got last, also one it refused or one from an earlier message, and build it again: send only what changes. Screens that stay the same are not taken again, so a change of text is quick. Put every correction in one call.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "$defs": {
+          "Change": {
+            "properties": {
+              "at": {
+                "description": "Where in the plan, parts joined by /: a key, an item's place (0 is the first) or its\nname, technical name, label or title, \"+\" to add an item at the end. \"screens/<name>\"\nfinds a screen in any section. E.g. \"screens/loan_form/notes/0/lines\",\n\"screens/loan_form/new_fields/partner_id/type\", \"prototype/fields/+\", \"tests/2\".",
+                "type": "string"
+              },
+              "value": {
+                "default": null,
+                "description": "What goes there: a text, a list or an object, as in the plan."
+              },
+              "remove": {
+                "default": false,
+                "description": "Take it out instead.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "type": "object"
+          }
+        },
+        "properties": {
+          "changes": {
+            "description": "Every correction, applied in order.",
+            "items": {
+              "$ref": "#/$defs/Change"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes"
+        ]
+      }
+    },
+    {
+      "name": "rfp_gap_read",
+      "description": "Read the session's RFP & GAP spreadsheet as it is now, with what the person typed: project info, settings, every RFP item and GAP line in short, the days calculated and the checks still open. Give `refs` to get the full text of some lines. Use it before changing a sheet you did not write in this message.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "refs": {
+            "default": [],
+            "description": "Refs or GAP IDs to read in full, e.g. SAL-02 or SAL-02.1.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        }
+      }
+    },
+    {
+      "name": "rfp_gap_write",
+      "description": "Fill in the team's RFP & GAP spreadsheet of this session: project info, estimate settings, RFP items and GAP lines. The first call makes the file from the team's template; the person sees it in the side panel and can type in it too. The template calculates Refs, totals, team size and budgets: never work them out yourself. Put many lines in one call. A wrong line is refused with the reason, and then nothing of that call is saved. The answer lists the Refs, the days calculated and the checks still open.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "$defs": {
+          "GapLine": {
+            "additionalProperties": false,
+            "description": "One line of the GAP analysis. With `id` it changes that line; without, it is added.",
+            "properties": {
+              "id": {
+                "default": null,
+                "description": "GAP ID of an existing line to change: SAL-02.1.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rfp_ref": {
+                "default": null,
+                "description": "Ref of the RFP item it details, or NEW for scope not in the RFP.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "group": {
+                "default": null,
+                "description": "Leave out to take the RFP item's group.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "need": {
+                "default": null,
+                "description": "AS-IS: how the client works today.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "solution": {
+                "default": null,
+                "description": "TO-BE: how it will work in Odoo.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "priority": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phase": {
+                "default": null,
+                "description": "Phase 1 to Phase 5.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ba_days": {
+                "default": null,
+                "description": "Analysis, configuration, test support.",
+                "minimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "dev_days": {
+                "default": null,
+                "description": "Development only.",
+                "minimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "lines_of_code": {
+                "default": null,
+                "description": "Custom lines only.",
+                "minimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "validated": {
+                "default": null,
+                "description": "Yes, No or TBD: agreed by the client.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "key_user": {
+                "default": null,
+                "description": "Role or department, never a person's name.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "technical_notes": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "KeyUser": {
+            "additionalProperties": false,
+            "properties": {
+              "area": {
+                "description": "Odoo app or area.",
+                "type": "string"
+              },
+              "key_user": {
+                "default": null,
+                "description": "The role, never a person's name.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pain_points": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "area"
+            ],
+            "type": "object"
+          },
+          "ProjectInfo": {
+            "additionalProperties": false,
+            "properties": {
+              "company": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "entities": {
+                "default": null,
+                "description": "Group, entities and countries.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "overview": {
+                "default": null,
+                "description": "What the company does.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "employees": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "odoo_users": {
+                "default": null,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "current_systems": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "odoo": {
+                "default": null,
+                "description": "Odoo version, edition and hosting.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gap_start": {
+                "default": null,
+                "format": "date",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "decision_by": {
+                "default": null,
+                "format": "date",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "implementation_start": {
+                "default": null,
+                "format": "date",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "go_live": {
+                "default": null,
+                "format": "date",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "products": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "transactions": {
+                "default": null,
+                "description": "Transactions per month.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "history": {
+                "default": null,
+                "description": "Historical data to migrate.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "objectives": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "key_users": {
+                "default": null,
+                "description": "Replaces the whole list.",
+                "items": {
+                  "$ref": "#/$defs/KeyUser"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "RfpItem": {
+            "additionalProperties": false,
+            "description": "One requirement. With `ref` it changes that item (only the fields given); without,\nit is added at the end.",
+            "properties": {
+              "ref": {
+                "default": null,
+                "description": "Ref of an existing item to change, e.g. SAL-02. Leave out to add one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "group": {
+                "default": null,
+                "description": "One of the workbook's groups, e.g. Sales.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "need": {
+                "default": null,
+                "description": "The need as a user story: As a <role>, I want <what>, so that <why>.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "acceptance": {
+                "default": null,
+                "description": "Acceptance criteria: how the client sees that it works.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "default": null,
+                "description": "Standard, Studio, Custom, Integration, Data Migration, To Validate, Not Possible or Need More Info.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "priority": {
+                "default": null,
+                "description": "Must or Should (in budget), Nice or Future (optional), Drop.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "min_days": {
+                "default": null,
+                "minimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "max_days": {
+                "default": null,
+                "minimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "solution": {
+                "default": null,
+                "description": "How Odoo covers it, for the client to read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "Settings": {
+            "additionalProperties": false,
+            "description": "What the estimate is calculated with. Prices and day rates are the team's to set.",
+            "properties": {
+              "risk": {
+                "default": null,
+                "description": "Low, Medium or High: contingency on the RFP.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "days_per_week": {
+                "default": null,
+                "description": "Consultant days per week.",
+                "exclusiveMinimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "full_users": {
+                "default": null,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "light_users": {
+                "default": null,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "trips": {
+                "default": null,
+                "description": "On-site trips.",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "consultants_per_trip": {
+                "default": null,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "assumptions": {
+                "default": null,
+                "description": "Assumptions and exclusions; replaces the whole list (10 at most).",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ProjectInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Settings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "rfp": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/RfpItem"
+            },
+            "type": "array"
+          },
+          "gap": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/GapLine"
+            },
+            "type": "array"
+          },
+          "remove": {
+            "default": [],
+            "description": "Refs or GAP IDs written by mistake. For something the client gave up, set priority Drop instead: it stays on record.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        }
+      }
+    }
+  ],
+  "version": "0.1.0"
 }

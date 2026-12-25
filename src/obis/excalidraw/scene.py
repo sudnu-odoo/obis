@@ -7,7 +7,6 @@ merge the assistant's edits with the user's by version.
 
 import base64
 import binascii
-import itertools
 import json
 import math
 import random
@@ -38,6 +37,8 @@ MAX_IMAGE_WIDTH = 800.0
 ARROW_GAP = 8.0
 INK = "#1e1e1e"
 NOTE_GAP = 12.0
+# How long a deleted element is kept, so that an open window learns it is gone.
+TOMBSTONE_MS = 10 * 60 * 1000
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,26 +259,18 @@ class Scene:
         self._bind(start, arrow["id"])
         return arrow["id"]
 
-    def add_flow(
-        self, start: Target, end: Target, color: Color, label: str | None = None
-    ) -> tuple[str, str | None]:
-        """A flow arrow between two spots (e.g. a button on one screenshot and the next
-        screenshot), with an optional label at its middle. Returns the arrow id and the
-        label's."""
-        return self.add_flow_via(start, [], end, color, label)
-
-    def add_flow_via(
-        self, start: Target, via: Path, end: Target, color: Color, label: str | None = None
-    ) -> tuple[str, str | None]:
-        """Like `add_flow`, through these corners on the way (canvas points)."""
-        path = [self.resolve(start), *via, self.resolve(end)]
-        arrow = _arrow_element(path, color.stroke, rounded=False)
+    def add_connector(self, start: str, path: Path, end: str, color: Color) -> str:
+        """An arrow along `path` (canvas points), attached to an element at each end, so
+        it follows when either is moved. Returns the arrow id."""
+        for element in (start, end):
+            self._find_live_or_fail(element)
+        arrow = _arrow_element(path, color.stroke, rounded=len(path) > 2)
+        arrow["startBinding"] = _binding(start)
+        arrow["endBinding"] = _binding(end)
         self._push(arrow)
-        if label is None or not label.strip():
-            return arrow["id"], None
-        a, b = _longest_leg(path)
-        middle = Placement((a[0] + b[0]) / 2.0 + 8.0, (a[1] + b[1]) / 2.0 - 22.0)
-        return arrow["id"], self.add_text(label, middle, 16.0, color)
+        for element in (start, end):
+            self._bind(element, arrow["id"])
+        return arrow["id"]
 
     def add_highlight(
         self, top_left: Target, size: tuple[float, float], color: Color | None = None
@@ -290,6 +283,15 @@ class Scene:
         e = _base("rectangle", x, y, size[0] * scale, size[1] * scale)
         e["strokeColor"] = (color or Color.RED).stroke
         e["roundness"] = {"type": 3}
+        self._push(e)
+        return e["id"]
+
+    def add_mark(self, r: Rect, color: Color, visible: bool) -> str:
+        """A thin sharp-cornered outline around part of the canvas, for an arrow to start
+        from; an invisible one only holds the arrow. Returns its id."""
+        e = _base("rectangle", r.x, r.y, r.w, r.h)
+        e["strokeColor"] = color.stroke if visible else "transparent"
+        e["roughness"] = 0
         self._push(e)
         return e["id"]
 
@@ -409,6 +411,23 @@ class Scene:
             else:
                 _forget(e, doomed)
         return len(doomed)
+
+    def prune(self) -> None:
+        """Forget what nobody can need any more: pictures no element shows, and elements
+        deleted long enough ago for every open window to have seen it. Without this, each
+        rebuild of a drawing leaves all its old pictures in the file."""
+        shown = {_str(e, "fileId") for e in self._live()}
+        files = self._doc["files"]
+        self._doc["files"] = {key: file for key, file in files.items() if key in shown}
+        oldest = _now_ms() - TOMBSTONE_MS
+        self._elements[:] = [
+            e
+            for e in self._elements
+            if e.get("isDeleted") is not True or _num(e.get("updated")) > oldest
+        ]
+        self._by_id.clear()
+        for e in self._elements:
+            self._index(e)
 
     def add_outline(self, r: Rect) -> str:
         """A plain outline around one requirement of a spec, drawn behind everything."""
@@ -733,7 +752,7 @@ def _set_text_fields(
             "text": wrapped,
             "originalText": original,
             "fontSize": float(font_size),
-            "fontFamily": 5,
+            "fontFamily": text.FONT_FAMILY,
             "textAlign": align,
             "verticalAlign": valign,
             "containerId": container,
@@ -763,14 +782,6 @@ def _facing_edges(a: Rect, b: Rect) -> tuple[tuple[float, float], tuple[float, f
         return (ax, ay + s * (a.h / 2.0 + ARROW_GAP)), (bx, by - s * (b.h / 2.0 + ARROW_GAP))
     s = _signum(bx - ax)
     return (ax + s * (a.w / 2.0 + ARROW_GAP), ay), (bx - s * (b.w / 2.0 + ARROW_GAP), by)
-
-
-def _longest_leg(path: Path) -> tuple[tuple[float, float], tuple[float, float]]:
-    """The longest straight part of a path; the last one among equals."""
-    legs = list(itertools.pairwise(path))
-    lengths = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in legs]
-    longest = max(lengths)
-    return legs[len(lengths) - 1 - lengths[::-1].index(longest)]
 
 
 def _arrow_tip(e: Element) -> tuple[float, float] | None:

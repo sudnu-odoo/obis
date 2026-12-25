@@ -34,7 +34,7 @@ import · list / batch actions · mobile and barcode apps · scheduled actions �
 - Edge cases: several records at once, archived or cancelled records, zero quantities, several companies.
 
 ## 4. What only the client's database knows
-Their own Studio views, automation rules, saved filters and custom fields may also use what changes. You cannot see them (never look at client data): list them as **questions to confirm with the client** ("Do any of your automations or reports use the Delivery Date?").
+Their own Studio views, automation rules, saved filters and custom fields may also use what changes. You cannot see them (never look at client data): list them in the chat, not in the drawing, as **questions to confirm with the client** ("Do any of your automations or reports use the Delivery Date?").
 
 ## 5. Revise the proposal
 When the change has side effects, do not just warn: **redesign it** and say why in one or two plain sentences.

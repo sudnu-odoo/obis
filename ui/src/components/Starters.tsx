@@ -33,6 +33,12 @@ function starters(versions: string[]): Starter[] {
       text: "/gap-analysis Score these requirements: ",
     },
     {
+      icon: "sheet",
+      title: "RFP & GAP sheet",
+      detail: "The team's spreadsheet, filled in from a client's request",
+      text: "/rfp-gap Fill in the RFP & GAP sheet for ",
+    },
+    {
       icon: "shapes",
       title: "Draw a process",
       detail: "A flow anyone can read, on a whiteboard",

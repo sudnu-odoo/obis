@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, PrivateAttr
 
 from ..proto import Prototype
 from ..scenario import Scenario
@@ -77,10 +77,16 @@ class NewField(ToolModel):
     )
     place: FieldPlace | None = optional('"below" (default) or "right" of that field.')
     label: str = Field(description='Label as the user will see it, e.g. "Delivery Deadline".')
-    value: str | None = optional('Example value shown as if filled in, e.g. "12/20/2026".')
+    value: str | None = optional(
+        'Always give it: the example value it shows, e.g. "12/20/2026"; in a list one per row,\n'
+        'e.g. "Low | High | Low".'
+    )
     technical: str = Field(description='Technical name, e.g. "x_delivery_deadline".')
     field_type: str = Field(
-        alias="type", description='Field type, e.g. "date", "many2one (res.partner)".'
+        alias="type",
+        description='Field type, e.g. "date", "many2one (res.partner)", \n'
+        '"one2many (loan.line)", "selection (Draft, Approved)"; a column of the screen\'s\n'
+        'lines: "float on x_loan_line".',
     )
     required: str | None = Field(
         default=None,
@@ -95,12 +101,26 @@ class NewField(ToolModel):
     domain: str | None = None
     compute: str | None = None
     extra: str | None = optional(
-        'One more short line if really needed, e.g. "auto fill: from [project_id]".'
+        'More short lines if really needed, e.g. "Auto fill from [Purchase Order].[Vendor]".'
     )
+    _derived: bool = PrivateAttr(default=False)
+
+    @property
+    def derived(self) -> bool:
+        """Told from the prototype by the tool, not written by the assistant: when it is
+        not on the picture that is a warning, not a mistake to correct."""
+        return self._derived
+
+    def as_derived(self) -> "NewField":
+        self._derived = True
+        return self
 
 
 class NewButton(ToolModel):
-    label: str = Field(description='Text on the button, e.g. "Ask Approval".')
+    label: str = Field(
+        description='Text on the button, e.g. "Ask Approval". On a screen showing a list it is a '
+        "bulk\nbutton, seen over the list once rows are ticked: the tool ticks them."
+    )
     after: str | None = Field(
         default=None,
         description='Header button: the existing button it comes after, e.g. "action_confirm".\n'
@@ -111,6 +131,11 @@ class NewButton(ToolModel):
         description="A smart button (top right) instead, with an example count `value`.",
     )
     value: str | None = None
+    states: list[str] = Field(
+        default_factory=list,
+        description='On a new model with a status: the statuses it is seen in, e.g. ["Draft"].\n'
+        "The other screens then do not show it, and the note says it.",
+    )
     method: str | None = Field(
         default=None, description='The method it calls, e.g. "action_ask_approval".'
     )
@@ -134,7 +159,8 @@ class Note(ToolModel):
     lines: list[str] = Field(description="The note, one short idea per line.")
     anchor: str | None = optional(
         'What it is about on the screenshot (e.g. "button:action_confirm", "row:validity_date",\n'
-        '"Expiration"); the note gets an arrow to it. Leave out for a general note.'
+        '"Expiration", "item:Office B" for a choice of an opened list or something crossed out);\n'
+        "the note gets an arrow to it. Leave out for a general note."
     )
     outline: bool | None = optional("Outline what the anchor names in red (default true).")
 
@@ -150,6 +176,11 @@ class Screen(ToolModel):
         description="Put a copy of the record in the state this screen shows before taking it "
         "(the\noriginal demo record is never changed): call its buttons, set values, schedule\n"
         "activities, open a pop-up. Needs `model` and a page ending with the record id.",
+    )
+    tab: str | None = optional(
+        "Show only this tab of the form, by its label, cut out with its whole table; notes "
+        "and new\nfields are then those of the tab. A new model's tabs get their pictures by "
+        "themselves."
     )
     name: str = Field(
         description='Short unique name, e.g. "quotation_form"; also the screenshot\'s file name.'
@@ -185,10 +216,14 @@ class Section(ToolModel):
         description="One requirement or business flow, in one plain frame; numbered for you,\n"
         'e.g. "Revise a quotation".'
     )
+    menu: str | None = optional(
+        'The menu or separate flow it belongs to, e.g. "Loan", "Return". Sections of the\n'
+        "same one go down the page; each other one starts a new column beside it, with this as\n"
+        "its big title. Leave out in a spec about one flow."
+    )
     text: list[str] = Field(
         default_factory=list,
-        description="Up to 8 short lines under the heading, in business words; numbered steps "
-        "are fine.",
+        description="Usually none: the pictures and their notes say it. At most one short line.",
     )
     note: str | None = Field(
         default=None,
@@ -207,14 +242,45 @@ class Section(ToolModel):
     )
 
 
+class FlowStep(ToolModel):
+    title: str = Field(description='A document or step, e.g. "Equipment Loan".')
+    lines: list[str] = Field(
+        default_factory=list, description="What happens there, one or two short lines."
+    )
+
+
+class AccessRule(ToolModel):
+    role: str = Field(description='Who, e.g. "Site team".')
+    can: list[str] = Field(default_factory=list, description='E.g. "Create and submit progress".')
+    cannot: list[str] = Field(default_factory=list, description='E.g. "See purchase orders".')
+
+
+class Asked(ToolModel):
+    point: str = Field(description='One point of the request, in a few words: "wrong PIN blocks".')
+    where: str = Field(
+        description="What shows it: a screen's name, a section's title (several with commas), "
+        '"tests",\n"access", "context", "flow", or "chat" for a question or something left out.'
+    )
+
+
 class SpecPlan(ToolModel):
+    asked: list[Asked] = Field(
+        default_factory=list,
+        description="First of all, every point of the request: each rule, label, message, "
+        "exception and\ncase it names, one by one. Only a check: it is not drawn.",
+    )
     title: str = Field(
         description='The feature in a few words, e.g. "Delivery deadline on quotations".'
     )
     need: str = Field(description="One line: what the client needs.")
     context: list[str] = Field(
         default_factory=list,
-        description="Business context, 3 to 5 short lines (why, hosting, any unusual flow).",
+        description="Business context, at most 3 short lines: why, and any unusual flow.",
+    )
+    flow: list[FlowStep] = Field(
+        default_factory=list,
+        description="The big picture, in order: only when several documents depend on each "
+        "other and the\nscreens alone do not show it. Leave out for a simple change.",
     )
     version: str = Field(description='Odoo version for the screenshots, e.g. "19.0".')
     modules: list[str] = Field(
@@ -228,6 +294,11 @@ class SpecPlan(ToolModel):
     links: list[Link] = Field(
         default_factory=list,
         description="Dashed red arrows between two screens (by screen name), carrying a rule.",
+    )
+    access: list[AccessRule] = Field(
+        default_factory=list,
+        description="Who can do what, as a small table at the end: only when the change brings "
+        "new roles or\nlimits. Who may click one button goes in that button's note.",
     )
     tests: list[str] = Field(
         default_factory=list,

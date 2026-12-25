@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -26,6 +27,7 @@ from obis.runtime.database_names import (
 )
 from obis.runtime.errors import OdooError
 from obis.runtime.models import CamelModel
+from obis.runtime.ready_copies import ReadyCopies
 from obis.runtime.state import edit_json, now_ms, read_json, tail, write_json
 from obis.runtime.version import OdooVersion, validate_version
 
@@ -149,7 +151,7 @@ class Databases:
         with self.setup_lock(new.version):
             name = self._numbered_name(new.version)
             spec = DatabaseSpec(new.version, new.modules, new.demo_data, new.enterprise)
-            self.install(name, spec)
+            self.make_fresh(name, spec)
             info = DatabaseInfo.fresh(name, label, spec, auto=False)
             self._save_info(info)
         return info
@@ -171,7 +173,7 @@ class Databases:
             self.stop_database(name)
             copy = self._numbered_name(source.version)
             try:
-                self.psql("postgres", f'CREATE DATABASE "{copy}" TEMPLATE "{name}"')
+                self.copy_database(name, copy)
             except OdooError as error:
                 raise OdooError(f"Could not copy the database: {error}") from error
             info = source.model_copy(
@@ -184,7 +186,6 @@ class Databases:
                 }
             )
             try:
-                self._copy_files(name, copy)
                 self._save_info(info)
             except (OSError, OdooError):
                 self._drop_quietly(copy)
@@ -196,7 +197,7 @@ class Databases:
         info = self.database_info(name)
         with self.setup_lock(info.version):
             self.drop_database(name)
-            self.install(name, info.spec())
+            self.make_fresh(name, info.spec())
             self._save_info(info.model_copy(update={"created_at": now_ms()}))
 
     def stop_database(self: Runtime, name: str) -> None:
@@ -338,10 +339,39 @@ class Databases:
                 f"Could not create the Odoo {spec.version} database with {modules}: {error}"
             ) from error
 
+    def make_fresh(self: Runtime, name: str, spec: DatabaseSpec) -> None:
+        """A fresh database with the apps of `spec`, from the closest ready copy; what had
+        to be installed is kept as a copy for the next one."""
+        copies = ReadyCopies(self)
+        held = copies.start(name, spec)
+        if held is None:
+            empty = replace(spec, modules=[])
+            self.install(name, empty)
+            copies.keep(name, empty)
+            held = []
+        missing = [m for m in spec.modules if m not in held]
+        if missing:
+            self.install(name, replace(spec, modules=missing))
+            copies.keep(name, spec)
+
+    def copy_database(self: Runtime, source: str, copy: str) -> None:
+        """A copy of a database nobody is connected to, and of its files; a half-made one
+        is removed on failure."""
+        self.psql("postgres", f'CREATE DATABASE "{copy}" TEMPLATE "{source}"')
+        try:
+            self._copy_files(source, copy)
+        except OSError:
+            with contextlib.suppress(OdooError):
+                self.remove_database_files(copy)
+            raise
+
     def drop_database(self: Runtime, name: str) -> None:
         if not name.startswith(DB_PREFIX):
             raise OdooError("Only databases made by this app can be deleted.")
         self.stop_database(name)
+        self.remove_database_files(name)
+
+    def remove_database_files(self: Runtime, name: str) -> None:
         self.psql("postgres", f'DROP DATABASE IF EXISTS "{name}"')
         shutil.rmtree(self.filestore(name), ignore_errors=True)
 

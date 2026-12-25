@@ -1,6 +1,6 @@
-# Gap analysis and RFP
+# Score requirements
 
-For a list of requirements, an RFP or a client's wish list: how well does Odoo cover it?
+For a list of requirements or a client's wish list, answered in the chat: how well does Odoo cover it? For the team's spreadsheet with estimates, follow `guides/rfp-gap.md` instead.
 
 ## 1. Prepare the list
 - Split the text into separate requirements and number them. Keep the client's own numbers when they have them.

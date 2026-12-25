@@ -9,18 +9,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from obis.core.chat import named_version
 from obis.core.fsutil import write_atomic
 from obis.core.project_databases import (
     NEEDS_DATABASE_FILE,
     PROGRESS_FILE,
     NoDatabaseYet,
+    Progress,
+    create_session_database,
     database_for_odoo,
 )
+from obis.core.transcript import User
 from obis.core.workspace import Workspace, session_access
 from obis.runtime.databases import session_database
 from obis.runtime.errors import OdooError
 
-from . import browser, graph
+from . import browser, graph, register
 from .errors import ToolError
 from .shots import Capture, Prepare, Shot, ShotScenario, Viewport, elements_to_json
 
@@ -44,7 +48,12 @@ class Page:
     hide_chatter: bool = False
     """Set by spec_build when no note points into the chatter."""
     want: tuple[str, ...] = field(default=())
+    look_at: tuple[str, ...] = ()
     """Set by spec_build: fields the screen's notes point at, whose tab is opened."""
+    tab: str | None = None
+    """Set by spec_build: only this tab of the form is taken."""
+    model: str | None = None
+    """Set by spec_build: the model the screen shows."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +75,10 @@ class Shooting:
     """The user chose the database (else it was picked for the version)."""
     taken: list[Taken]
 
+    def failures(self) -> list[str]:
+        """The pages there is no picture of, and why."""
+        return [f"{t.shot.out.stem}: {t.capture.failed}" for t in self.taken if t.capture.failed]
+
     def source(self) -> str:
         """Where the screenshots come from, for the answer."""
         whose = (
@@ -84,6 +97,16 @@ def session_version(session_dir: Path) -> str | None:
         return None
     version = meta.get("version") if isinstance(meta, dict) else None
     return version if isinstance(version, str) else None
+
+
+def latest_request(session_dir: Path) -> str:
+    """The longest of the person's messages in the chat: what they asked to draw, rather than
+    the short ones after it. Empty outside a project chat."""
+    try:
+        entries = Workspace(session_dir.parent.parent).read_transcript(session_dir.name)
+    except (ValueError, OSError):
+        return ""
+    return max((e.text for e in entries if isinstance(e, User)), key=len, default="")
 
 
 def file_stem(name: str) -> str:
@@ -105,20 +128,23 @@ class OdooAccess:
 
     session_dir: Path
     runtime: "Runtime | None"
+    demo_data: bool
     graphs: graph.Cache
 
     async def odoo(self, version: str, modules: Sequence[str]) -> tuple["Running", str, bool]:
         """The session's Odoo, started if needed: its database (the one the user chose,
-        else the project's), the version it runs and whether the user chose it. No
-        database is made here: without one, the app is told to ask the user for a
-        version. Read only sessions use their database as it is."""
+        else the project's), the version it runs and whether the user chose it. Without
+        one, it is made in the version the user named in a message; when they named none,
+        the app is told to ask for it. Read only sessions use their database as it is."""
         runtime = self.runtime
         if runtime is None:
             raise ToolError(
                 "Odoo screenshots are not available: the local Odoo runtime is not set up."
             )
         asked = session_version(self.session_dir) or version
-        return await asyncio.to_thread(_start_odoo, self.session_dir, runtime, asked, modules)
+        return await asyncio.to_thread(
+            _start_odoo, self.session_dir, runtime, asked, modules, self.demo_data
+        )
 
     async def shoot(
         self,
@@ -148,10 +174,10 @@ class OdooAccess:
         """A prototype, a record copy put in a state, or a clicked button changes
         records; a pop-up drawn over the page does not."""
         changes_records = prepare is not None or any(
-            p.scenario is not None
-            and (p.scenario.setup is not None or p.scenario.click is not None)
+            p.scenario is not None and (p.scenario.setup is not None or bool(p.scenario.clicks))
             for p in pages
         )
+        changes_records = changes_records or bool(register.to_open(p.page for p in pages))
         if not changes_records:
             return
         access = session_access(self.session_dir)
@@ -177,6 +203,9 @@ class OdooAccess:
             scenario=page.scenario,
             hide_chatter=page.hide_chatter,
             want=page.want,
+            look_at=page.look_at,
+            tab=page.tab,
+            model=page.model,
         )
 
     def _save_maps(self, taken: Sequence[Taken]) -> None:
@@ -227,7 +256,7 @@ def _clamp(value: int, low: int, high: int) -> int:
 
 
 def _start_odoo(
-    session_dir: Path, runtime: "Runtime", asked: str, modules: Sequence[str]
+    session_dir: Path, runtime: "Runtime", asked: str, modules: Sequence[str], demo_data: bool
 ) -> tuple["Running", str, bool]:
     access = session_access(session_dir)
 
@@ -242,7 +271,9 @@ def _start_odoo(
     if access == "readOnly":
         database = existing(session_database(session_dir))
     else:
-        database = project_database(session_dir, runtime) or existing(session_database(session_dir))
+        database = project_database(session_dir, runtime, demo_data, modules) or existing(
+            session_database(session_dir)
+        )
     if database is None:
         if access == "readOnly":
             raise ToolError(
@@ -268,10 +299,12 @@ def _start_odoo(
     return runtime.ensure_running(version, database), version, True
 
 
-def project_database(session_dir: Path, runtime: "Runtime") -> str | None:
-    """In a project chat, the project's database for it, made and set up when needed;
-    `None` outside projects. A chat folder sits at `<workspace>/<project folder>/<chat
-    id>`."""
+def project_database(
+    session_dir: Path, runtime: "Runtime", demo_data: bool, apps: Sequence[str] = ()
+) -> str | None:
+    """In a project chat, the project's database for it, made (with `apps`) when needed;
+    `None` outside projects, or when only the user can say in which version. A chat
+    folder sits at `<workspace>/<project folder>/<chat id>`."""
     chat = session_dir.name
     root = session_dir.parent.parent
     if not chat or root == session_dir.parent:
@@ -290,6 +323,26 @@ def project_database(session_dir: Path, runtime: "Runtime") -> str | None:
     try:
         return database_for_odoo(ws, chat, runtime, progress)
     except NoDatabaseYet:
-        return None
+        return _database_named_in_chat(ws, chat, runtime, demo_data, apps=apps, progress=progress)
     finally:
         progress_file.unlink(missing_ok=True)
+
+
+def _database_named_in_chat(
+    ws: Workspace,
+    chat: str,
+    runtime: "Runtime",
+    demo_data: bool,
+    *,
+    apps: Sequence[str],
+    progress: Progress,
+) -> str | None:
+    """A database in the version the user named, when this computer has it. A session that
+    asks first gets none: making one is a change to agree on."""
+    version = named_version(ws, chat)
+    allowed = session_access(ws.session_dir(chat)) == "auto"
+    if not allowed or version is None or version not in runtime.ready_versions():
+        return None
+    return create_session_database(
+        ws, chat, runtime, version, demo_data, apps=apps, progress=progress
+    )

@@ -49,7 +49,7 @@ import { pickFile } from "./lib/pickFile";
 import { pickFolder } from "./lib/pickFolder";
 import { openExternal } from "./lib/openExternal";
 
-const contextActions: ProjectPageActions & DatabaseCustomizationsActions = {
+const contextActions: ProjectPageActions & DatabaseDetailsActions = {
   overview: api.projectOverview,
   renameProject: api.renameProject,
   setDescription: api.setProjectDescription,
@@ -84,9 +84,7 @@ const contextActions: ProjectPageActions & DatabaseCustomizationsActions = {
   pickFolder,
 };
 import SearchPalette from "./components/SearchPalette";
-import DatabaseCustomizations, {
-  type DatabaseCustomizationsActions,
-} from "./components/DatabaseCustomizations";
+import DatabaseDetails, { type DatabaseDetailsActions } from "./components/DatabaseDetails";
 import { useShortcut } from "./app/useShortcut";
 import { getTextSize, setTextSize, stepTextSize, useAppTextSize } from "./lib/textSize";
 
@@ -113,6 +111,11 @@ const ARTIFACTS: ArtifactSource = {
   overview: (project, sessionId) => (project ? api.projectOverview(project) : api.sessionResults(sessionId)),
   openFile: api.openProjectFile,
   launchFile: api.launchProjectFile,
+  spreadsheet: {
+    open: api.openSpreadsheet,
+    version: api.spreadsheetVersion,
+    edit: api.editSpreadsheet,
+  },
 };
 
 function deletedWith(project: string, sessions: number): string {
@@ -213,7 +216,7 @@ export default function App() {
     () => ({ ...contextActions, renameProject: app.renameProject }),
     [app.renameProject],
   );
-  const [customizing, setCustomizing] = useState<string | null>(null);
+  const [viewedDatabase, setViewedDatabase] = useState<string | null>(null);
   const odooProgress = useOdooProgress(app.selected?.sessionId ?? null, app.chat.running);
   const databaseQuestion = useDatabaseQuestion(app.selected?.sessionId ?? null, app.chat.running);
   const refreshApp = app.refresh;
@@ -340,7 +343,9 @@ export default function App() {
             selected={sessionDatabase}
             disabled={app.chat.running}
             onChange={(name) => app.setSessionDatabase(name)}
-            onCustomize={!chatProject && sessionDatabase ? () => setCustomizing(sessionDatabase) : undefined}
+            onCustomize={
+              !chatProject && sessionDatabase ? () => setViewedDatabase(sessionDatabase) : undefined
+            }
             onCreate={() => setNewDatabaseFor(app.selected)}
             creating={!!creatingFor && sameSession(creatingFor, app.selected)}
             onOpen={() => {
@@ -508,7 +513,7 @@ export default function App() {
             usage={usage}
             defaultVersion={startVersion}
             versions={localVersions}
-            onCustomize={setCustomizing}
+            onShowDetails={setViewedDatabase}
             onAddCustomization={async (names, kind) => {
               const path =
                 kind === "clientModules"
@@ -668,12 +673,14 @@ export default function App() {
           }}
         />
       )}
-      {customizing && (
-        <DatabaseCustomizations
-          database={customizing}
+      {viewedDatabase && (
+        <DatabaseDetails
+          database={viewedDatabase}
+          project={dbs.owners[viewedDatabase] ?? null}
+          sessions={usage[viewedDatabase] ?? 0}
           actions={contextActions}
           onClose={() => {
-            setCustomizing(null);
+            setViewedDatabase(null);
             void dbs.reload();
           }}
         />

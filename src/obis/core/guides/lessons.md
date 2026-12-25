@@ -2,35 +2,30 @@
 
 Short rules learned when the app's specs were compared with the ones the team made.
 
-- A requirement that is a **flow** (states, approvals, automatic documents) is drawn as a
-  storyboard: one real screenshot per state, including where each branch ends (Done, back
-  to Draft), branches side by side (approved / rejected, manual / automatic), arrows
-  labelled with the click or event that causes the next state.
+- A requirement that is a **flow** on existing screens (approvals, automatic documents) shows
+  a real screenshot only of the states that look different: where people click, and where each
+  branch ends. A new model's form is shown once, its buttons saying in which status they are seen.
 - When a rule applies only under a condition (e.g. "only when an approver is set"), say
   it once at the top of the section as an orange NOTE (the section's `note`).
-- Colours carry no meaning: each element gets its own (the tool picks it), and every
-  note has an arrow to what it is about, never a number.
+- Every note has an arrow to what it is about, never a number.
 - A condition with two outcomes gets one screenshot per outcome, each labelled with its
   `condition` ("IF Unlock = FALSE" / "IF Unlock = TRUE"), side by side or one below
   the other.
-- In a storyboard, each state is a real screen (a `scenario` puts a copy of the record
-  in it): the status bar outlined, the chatter showing the activities, the pop-up a click
-  opens. Flow arrows go from the button clicked to what changed on the next screen.
-- For a new model or app: write each new field next to the form with its type and its
-  visible/read-only rule (often "by status"), and list each button with when it shows.
+- When a state is shown, it is a real screen (a `scenario` puts a copy of the record in it):
+  the status bar outlined, the activities in the chatter, the pop-up a click opens.
 - For a new report or list: the closest screen or its menu, with a note listing each
   column and its source or formula; rules, filters and defaults as separate numbered parts.
 - For a printed document (PDF): today's report with a note on each change, and each
   computed value's formula in the note next to its column, not in a separate section.
 - Check each formula with a made-up example before writing it, and say what a return or
   a cancellation does to it; when the sign is a business choice, ask the client.
-- For computations: a worked example with real-looking numbers, step by step.
+- For computations: the example record's numbers add up, so its picture is the worked example.
 - Prefer configuration over hard-coding: a field on the operation type, tax group or
   category that the client can set, instead of naming specific records.
 - Reuse standard features (activities, approvals, stock at date) and say so.
-- Never draw tables: a list of values or rules goes in the note of the element it is
+- No tables, except the access rights at the end: a list of values or rules goes in the note of the element it is
   about (a button's note says in which statuses it shows).
-- For accounting logic, the worked example lists the journal items (account, debit,
+- For accounting logic, a worked example lists the journal items (account, debit,
   credit, matching) as short lines, then the result.
 - A report described in parts (setup, menu, rules, filters, columns, defaults) gets one
   section per part.

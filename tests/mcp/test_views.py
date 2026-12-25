@@ -81,17 +81,16 @@ def sale_order() -> dict[str, Any]:
 def test_every_field_button_tab_and_column_comes_with_its_label_and_where_it_is() -> None:
     text = catalog("sale.order", sale_order(), [])
     for line in [
-        "button:action_confirm \"Confirm\" (hidden when state not in ('draft', 'sent'))",
+        "\nbutton:action_confirm \"Confirm\" (hidden when state not in ('draft', 'sent'))",
         'button:action_cancel "Cancel"',
         'button:action_view_invoice "Invoices"',
         'button:action_preview "Customer Preview"',
         'field:partner_id "Customer"',
         "field:validity_date \"Expiration\" (hidden when state in ('sale', 'cancel'))",
-        'tab "Other Info"',
-        'field:client_order_ref "Customer Reference" (tab Other Info)',
-        'column:product_id "Product" (tab Order Lines)',
-        'column:discount "Disc.%" (tab Order Lines; hidden column, shown only if the user adds it)',
-        "column:qty_invoiced \"Invoiced\" (tab Order Lines; hidden when parent.state != 'sale')",
+        '\ntab "Other Info"\n  field:client_order_ref "Customer Reference"',
+        '\ntab "Order Lines"\n  field:order_line "Order Lines"\n    column:product_id "Product"',
+        '    column:discount "Disc.%" (optional)',
+        "    column:qty_invoiced \"Invoiced\" (hidden when parent.state != 'sale')",
         'column:amount_total "Total"',
     ]:
         assert line in text, f"missing {line!r} in:\n{text}"
@@ -105,10 +104,22 @@ def test_what_only_some_users_or_a_setting_show_is_listed_apart() -> None:
     # As admin without the setting, Odoo leaves the column out of the view.
     views["views"]["form"]["arch"] = FORM.replace('<field name="discount" optional="hide"/>', "")
     text = catalog("sale.order", views, gated)
-    assert (
-        'column:discount: not on the screen until the setting or access "Discount on lines" is on'
-        in text
-    ), text
+    assert 'only with "Discount on lines": column:discount' in text, text
+
+
+def test_a_long_condition_is_cut_and_a_hidden_block_left_out() -> None:
+    views = sale_order()
+    condition = "state != 'sale' or\n        " + " or ".join(f"count_{i} == 0" for i in range(20))
+    views["views"]["form"]["arch"] = f"""<form>
+      <button name="action_cancel" string="Cancel" invisible="{condition}"/>
+      <button name="action_cancel" string="Cancel" invisible="{condition}"/>
+      <group invisible="1"><field name="partner_id"/></group>
+    </form>"""
+    lines = catalog("sale.order", views, []).splitlines()
+    cancel = [line for line in lines if "action_cancel" in line]
+    assert len(cancel) == 1 and len(cancel[0]) < 210, cancel
+    assert "hidden when state != 'sale' or count_0 == 0" in cancel[0]
+    assert not any("partner_id" in line for line in lines)
 
 
 class FakeRpc(Rpc):
@@ -129,6 +140,10 @@ class FakeRpc(Rpc):
             return [{"arch_db": arch}]
         if model == "ir.model.data":
             return [{"res_id": 7}]
+        if model == "ir.actions.act_window":
+            return [{"path": "orders"}]
+        if model == "sale.order":
+            return [{"id": 3, "display_name": "S00003"}]
         return [{"name": "Discount on lines"}]
 
 
@@ -138,6 +153,11 @@ def test_read_names_the_setting_behind_a_gated_column_and_uses_tree_before_18() 
     assert 'column:amount_total "Total"' in text, text
     assert 'column:discount "Disc.%"' in text, text
     assert ("res.groups", "read") in rpc.calls
+
+
+def test_read_ends_with_the_pages_and_some_records() -> None:
+    text = read(FakeRpc(), "sale.order", "20.0")
+    assert text.endswith('pages: /odoo/orders/<id>\nrecords: 3 "S00003"'), text
 
 
 @pytest.mark.live
@@ -150,5 +170,5 @@ def test_real_odoo_views_list_what_the_screens_hold() -> None:
     rpc = Rpc.login(url, db)
     text = "\n\n".join(read(rpc, m, "19.0") for m in ["sale.order", "purchase.order"])
     assert "button:action_confirm" in text, text
-    assert 'field:client_order_ref "Customer Reference" (tab Other Info)' in text, text
+    assert '  field:client_order_ref "Customer Reference"' in text, text
     assert "column:discount" in text, text

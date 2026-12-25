@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import DatabaseCustomizations, { type DatabaseCustomizationsActions } from "./DatabaseCustomizations";
+import DatabaseDetails, { type DatabaseDetailsActions } from "./DatabaseDetails";
 import type { ProjectContext } from "../lib/bindings/ProjectContext";
 import type { ProjectDatabase } from "../lib/bindings/ProjectDatabase";
 
@@ -50,16 +50,20 @@ function actions() {
     ),
     installCustomization: vi.fn(async () => {}),
     openDatabase: vi.fn(async () => {}),
+    stopDatabase: vi.fn(async () => {}),
+    setDefaultDatabase: vi.fn(async () => {}),
     pickFolder: vi.fn(async () => "/home/odoo/acme"),
     pickFile: vi.fn(async () => null),
   };
-  return a as typeof a & DatabaseCustomizationsActions;
+  return a as typeof a & DatabaseDetailsActions;
 }
 
-describe("DatabaseCustomizations", () => {
+describe("DatabaseDetails", () => {
   it("adds custom modules to a database outside projects and installs them on it", async () => {
     const a = actions();
-    render(<DatabaseCustomizations database="specs_sales" actions={a} onClose={() => {}} />);
+    render(
+      <DatabaseDetails database="specs_sales" project={null} sessions={2} actions={a} onClose={() => {}} />,
+    );
 
     expect(await screen.findByRole("button", { name: "View custom modules" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "View instructions" })).toBeNull();
@@ -71,5 +75,27 @@ describe("DatabaseCustomizations", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
     const states = await screen.findByRole("list", { name: "Custom modules" });
     expect(within(states).getByText("acme_sale")).toBeTruthy();
+  });
+
+  it("shows a project's database, its own facts and the project's customizations", async () => {
+    const a = actions();
+    render(
+      <DatabaseDetails database="specs_sales" project="Acme" sessions={2} actions={a} onClose={() => {}} />,
+    );
+    const details = await screen.findByRole("region", { name: "Sales demo details" });
+    expect(details).toHaveTextContent("19.0 Community");
+    expect(details).toHaveTextContent("Sessions2");
+    expect(a.ownCustomizations).not.toHaveBeenCalled();
+    await userEvent.click(within(details).getByRole("button", { name: "Set as default" }));
+    expect(a.setDefaultDatabase).toHaveBeenCalledWith("Acme", "specs_sales");
+  });
+
+  it("says so when the database is gone", async () => {
+    const a = actions();
+    a.projectDatabases.mockResolvedValue([]);
+    render(
+      <DatabaseDetails database="specs_sales" project="Acme" sessions={0} actions={a} onClose={() => {}} />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("no longer there");
   });
 });

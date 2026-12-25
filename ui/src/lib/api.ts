@@ -2,6 +2,7 @@
 // Components never call `invoke` directly.
 import type { Access } from "./bindings/Access";
 import type { Attachment } from "./bindings/Attachment";
+import type { CellEdit } from "./bindings/CellEdit";
 import type { ContextFile } from "./bindings/ContextFile";
 import type { ContextModule } from "./bindings/ContextModule";
 import type { ProjectContext } from "./bindings/ProjectContext";
@@ -29,6 +30,7 @@ import type {
   ProviderStatus,
   Settings,
   DiagramTarget,
+  FileRef,
   ProjectInfo,
   SessionData,
   SessionMeta,
@@ -39,6 +41,7 @@ import type { NewProjectDatabase } from "./bindings/NewProjectDatabase";
 import type { ProjectDatabase } from "./bindings/ProjectDatabase";
 import type { VersionGuess } from "./bindings/VersionGuess";
 import type { ProviderUsage } from "./bindings/ProviderUsage";
+import type { SpreadsheetFile } from "./bindings/SpreadsheetFile";
 import type { Skill } from "./bindings/Skill";
 import type { SkillDraft } from "./bindings/SkillDraft";
 import type { SkillInfo } from "./bindings/SkillInfo";
@@ -95,6 +98,11 @@ export const api = {
   projectOverview: (project: string) => invoke<ProjectOverview>("project_overview", { project }),
   openProjectFile: (project: string, sessionId: string | null, name: string, output = false) =>
     invoke<FileContent>("open_project_file", { project, sessionId, output, name }),
+  openSpreadsheet: (file: FileRef) => invoke<SpreadsheetFile>("open_spreadsheet", { ...file }),
+  spreadsheetVersion: (file: FileRef) => invoke<string>("spreadsheet_version", { ...file }),
+  /** The new version, or null when the file changed since `version`: nothing was saved. */
+  editSpreadsheet: (file: FileRef, version: string, edits: CellEdit[], results: CellEdit[]) =>
+    invoke<string | null>("edit_spreadsheet", { ...file, version, edits, results }),
   removeProjectModule: (project: string, name: string) =>
     invoke<void>("remove_project_module", { project, name }),
   forgetProjectMemory: (project: string, line: string) =>

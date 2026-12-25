@@ -1,10 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { PanelItem } from "../app/useSpecPanel";
 import type { FileContent } from "../lib/bindings/FileContent";
 import type { ProjectFile } from "../lib/bindings/ProjectFile";
 import type { ProjectOverview } from "../lib/bindings/ProjectOverview";
 import { Icon, type IconName } from "./Icon";
+import type { SpreadsheetSource } from "../spreadsheet/SpreadsheetView";
 import Markdown from "./Markdown";
+
+const SpreadsheetView = lazy(() => import("../spreadsheet/SpreadsheetView"));
 
 export interface ArtifactSource {
   /** What the session and its project hold; only the session's own without a project. */
@@ -16,6 +19,7 @@ export interface ArtifactSource {
     output: boolean,
   ) => Promise<FileContent>;
   launchFile: (project: string, name: string, sessionId: string | null, output: boolean) => Promise<void>;
+  spreadsheet: SpreadsheetSource;
 }
 
 /** How a file kind looks in the list: an icon on a tinted tile, as in Orca. */
@@ -174,16 +178,37 @@ export function ArtifactList({
   );
 }
 
-/** One file, read in the panel: text, a picture, or a PDF's first page. */
-export function ArtifactFile({
-  project,
-  item,
-  source,
-}: {
+interface ArtifactFileProps {
   project: string;
   item: Extract<PanelItem, { kind: "file" }>;
   source: ArtifactSource;
-}) {
+}
+
+/** One file in the panel: a spreadsheet to work in, or a file to read. */
+export function ArtifactFile(props: ArtifactFileProps) {
+  const { project, item, source } = props;
+  const { sessionId, name, output } = item;
+  const [isUnreadable, setUnreadable] = useState(false);
+  const file = useMemo(() => ({ project, sessionId, name, output }), [project, sessionId, name, output]);
+  useEffect(() => setUnreadable(false), [file]);
+  if (!/\.xlsx$/i.test(name) || isUnreadable) return <ReadFile {...props} />;
+  return (
+    <Suspense fallback={<Opening />}>
+      <SpreadsheetView file={file} source={source.spreadsheet} onUnreadable={() => setUnreadable(true)} />
+    </Suspense>
+  );
+}
+
+function Opening() {
+  return (
+    <div className="sheet-loading" role="status">
+      <span className="spinner" aria-hidden="true" /> Opening…
+    </div>
+  );
+}
+
+/** A file to read: text, a picture, or a PDF's first page. */
+function ReadFile({ project, item, source }: ArtifactFileProps) {
   const [content, setContent] = useState<FileContent | { error: string } | null>(null);
   useEffect(() => {
     let current = true;
@@ -197,12 +222,7 @@ export function ArtifactFile({
     };
   }, [project, item.sessionId, item.name, item.output, source]);
 
-  if (!content)
-    return (
-      <div className="sheet-loading" role="status">
-        <span className="spinner" aria-hidden="true" /> Opening…
-      </div>
-    );
+  if (!content) return <Opening />;
   if ("error" in content)
     return (
       <div className="artifact-placeholder">

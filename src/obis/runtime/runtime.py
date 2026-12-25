@@ -164,7 +164,7 @@ class Runtime(Sources, Databases):
             spec = DatabaseSpec(version, modules, demo_data, self.enterprise_available(version))
             name = spec.name()
             if name not in self.databases():
-                self.install(name, spec)
+                self.make_fresh(name, spec)
             self.remember_auto(name, spec)
         return name
 

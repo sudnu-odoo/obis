@@ -116,7 +116,7 @@ def test_two_callers_creating_the_same_database_wait_for_one_creation(env):
     for t in threads:
         t.join()
     assert len(set(names)) == 1
-    assert len(installs(env)) == 1
+    assert [command[command.index("-i") + 1] for command in installs(env)] == ["base", "sale"]
 
 
 def test_an_enterprise_folder_is_added_to_the_addons_path(env):

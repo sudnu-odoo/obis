@@ -34,6 +34,25 @@ def crosses(a: Point, b: Point, r: Rect, margin: float) -> bool:
     return False
 
 
+def enters(a: Point, b: Point, r: Rect, margin: float) -> bool:
+    """Like `crosses`, exact and fast: the part of a-b inside the grown box is found by
+    cutting the line at each of its sides."""
+    start, end = 0.0, 1.0
+    for at, step, low, high in (
+        (a[0], b[0] - a[0], r.x - margin, r.right() + margin),
+        (a[1], b[1] - a[1], r.y - margin, r.bottom() + margin),
+    ):
+        if step == 0.0:
+            if not low < at < high:
+                return False
+            continue
+        one, other = (low - at) / step, (high - at) / step
+        start, end = max(start, min(one, other)), min(end, max(one, other))
+        if start >= end:
+            return False
+    return True
+
+
 def overlapping_arrows(arrows: Sequence[Path]) -> list[tuple[int, int]]:
     """Pairs of arrows (given as their points) that run along each other on the same
     line for a while, so a reader cannot tell them apart. Crossing is fine."""
@@ -86,17 +105,3 @@ def _turn(p: Point, q: Point, r: Point) -> float:
 
 def _cross(a: Point, b: Point, c: Point, d: Point) -> bool:
     return _turn(a, b, c) * _turn(a, b, d) < -1e-6 and _turn(c, d, a) * _turn(c, d, b) < -1e-6
-
-
-def text_width(text: str, size: float) -> float:
-    """About how wide a text is drawn at this size."""
-    return float(max((len(line) for line in lines(text)), default=0)) * size * 0.62
-
-
-def lines(text: str) -> list[str]:
-    """The lines of a text as Rust's `str::lines` gives them: no last empty line after a
-    final line break, and a `\\r` before a line break dropped."""
-    parts = text.split("\n")
-    if parts[-1] == "":
-        parts.pop()
-    return [p.removesuffix("\r") for p in parts]

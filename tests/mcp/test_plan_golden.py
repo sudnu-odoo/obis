@@ -1,11 +1,12 @@
-"""The spec builder lays a plan out exactly as the Rust app did: the drawings under
-tests/fixtures/plan_golden were made by it from the same input."""
+"""Large real-looking plans, recorded with the Rust app. It refuses the same wrong ones; the
+layout is Obis's own, so only what must hold for any drawing is checked."""
 
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
+from plan_helpers import EMPTY, live, of_type, png
 
 from obis.excalidraw import Scene
 from obis.mcp.errors import ToolError, error_text
@@ -13,16 +14,6 @@ from obis.mcp.plan import ShotData, SpecPlan, build, heal
 from obis.mcp.shots import Element, PopupFailed
 
 GOLDEN = Path(__file__).parents[1] / "fixtures" / "plan_golden"
-EMPTY = (
-    '{"type":"excalidraw","version":2,"source":"x","elements":[],'
-    '"appState":{"viewBackgroundColor":"#ffffff"},"files":{}}'
-)
-RANDOM = {"seed", "versionNonce", "updated", "created", "lastRetrieved"}
-
-
-def png(width: int, height: int) -> bytes:
-    head = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
-    return head + width.to_bytes(4, "big") + height.to_bytes(4, "big") + bytes([8, 6, 0, 0, 0])
 
 
 def shots_of(raw: dict[str, Any]) -> dict[str, ShotData]:
@@ -53,36 +44,32 @@ def run(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def normalized(result: dict[str, Any]) -> dict[str, Any]:
-    if not result["ok"]:
-        return result
-    scene = result["scene"]
-    names = {e["id"]: f"e{i}" for i, e in enumerate(scene["elements"])}
-    files = [e["fileId"] for e in scene["elements"] if "fileId" in e]
-    names.update({f: f"f{i}" for i, f in enumerate(files)})
-    warnings = []
-    for warning in result["warnings"]:
-        renamed = warning
-        for real, short in names.items():
-            renamed = renamed.replace(real, short)
-        warnings.append(renamed)
-    return {**result, "warnings": warnings, "scene": _rename(scene, names)}
-
-
-def _rename(node: Any, names: dict[str, str]) -> Any:
-    if isinstance(node, dict):
-        return {names.get(k, k): _rename(v, names) for k, v in node.items() if k not in RANDOM}
-    if isinstance(node, list):
-        return [_rename(v, names) for v in node]
-    if isinstance(node, str):
-        return names.get(node, node)
-    return node
-
-
-@pytest.mark.parametrize("name", ["big", "rich", "missing", "duplicate", "crowded"])
-def test_the_layout_is_the_rust_one(name: str) -> None:
+@pytest.mark.parametrize("name", ["missing", "duplicate"])
+def test_a_wrong_plan_is_refused_like_the_rust_app_does(name: str) -> None:
     case = json.loads((GOLDEN / f"{name}.input.json").read_text())
-    expected = json.loads((GOLDEN / f"{name}.rust.json").read_text())
-    if expected["ok"]:
-        expected["scene"] = json.loads(expected.pop("scene_json"))
-    assert normalized(run(case)) == normalized(expected)
+    refused = json.loads((GOLDEN / f"{name}.rust.json").read_text())
+    got = run(case)
+    assert got["ok"] is refused["ok"] is False
+    # The answer may say more than the Rust app's, e.g. which page to use instead.
+    assert got["error"].startswith(refused["error"].removesuffix(")."))
+
+
+@pytest.fixture(params=["big", "rich", "crowded"])
+def drawing(request: pytest.FixtureRequest) -> Scene:
+    case = json.loads((GOLDEN / f"{request.param}.input.json").read_text())
+    return Scene.parse(json.dumps(run(case)["scene"]))
+
+
+def test_no_text_of_a_large_plan_overlaps_anything(drawing: Scene) -> None:
+    for e in live(drawing):
+        if e["type"] == "text" and e.get("containerId") is None:
+            assert drawing.overlapping(e["id"]) == [], e["text"]
+
+
+def test_every_arrow_of_a_large_plan_is_attached_at_both_ends(drawing: Scene) -> None:
+    arrows = of_type(live(drawing), "arrow")
+    assert arrows
+    ids = {e["id"] for e in live(drawing)}
+    for arrow in arrows:
+        assert arrow["startBinding"]["elementId"] in ids
+        assert arrow["endBinding"]["elementId"] in ids

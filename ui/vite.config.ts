@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 1420, strictPort: true, proxy: { "/api": { target: backend, ws: true } } },
+  build: { rollupOptions: { input: ["index.html", "calculate.html"] } },
   define: { "process.env.IS_PREACT": JSON.stringify("false") },
   test: {
     environment: "jsdom",
@@ -16,5 +17,7 @@ export default defineConfig({
     css: false,
     // Excalidraw's ESM build has extension-less imports that Node cannot resolve on its own.
     server: { deps: { inline: ["@excalidraw/excalidraw"] } },
+    // The copy of Owl the spreadsheet engine loads in Node: it must be mounted with the same one.
+    alias: { "@odoo/owl": "@odoo/owl/dist/owl.cjs.js" },
   },
 });

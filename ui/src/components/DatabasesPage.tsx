@@ -1,11 +1,13 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { Databases, DatabaseBusy } from "../app/useDatabases";
+import { useFittedPages } from "../app/useFittedPages";
 import { appsText, sizeText, usedText } from "../lib/odooApps";
 import type { DatabaseInfo } from "../lib/types";
 import ConfirmDialog from "./ConfirmDialog";
 import FacetSearch, { matchesFacets, type Facet } from "./FacetSearch";
 import { Icon } from "./Icon";
 import NewDatabaseDialog, { Dialog } from "./NewDatabaseDialog";
+import Pager from "./Pager";
 import RowMenu from "./RowMenu";
 
 export interface DatabasesPageProps {
@@ -15,13 +17,11 @@ export interface DatabasesPageProps {
   defaultVersion?: string;
   /** The Odoo versions on this computer. */
   versions?: string[];
-  /** Manage the custom modules and Studio export of a database outside projects. */
-  onCustomize?: (database: string) => void;
+  /** Show one database: its facts, custom modules and Studio import. */
+  onShowDetails: (database: string) => void;
   /** Add a module folder or a Studio export to several databases outside projects at once. */
   onAddCustomization?: (databases: string[], kind: "clientModules" | "studio") => void;
 }
-
-const PAGE_SIZE = 20;
 
 const BUSY_TEXT: Record<DatabaseBusy, string> = {
   starting: "Starting…",
@@ -52,16 +52,14 @@ export default function DatabasesPage({
   usage,
   defaultVersion = "19.0",
   versions,
-  onCustomize,
+  onShowDetails,
   onAddCustomization,
 }: DatabasesPageProps) {
   const [selected, setSelected] = useState<string[]>([]);
-  const container = useRef<HTMLElement>(null);
   const [creatingForm, setCreatingForm] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [facets, setFacets] = useState<Facet[]>([]);
   const [sort, setSort] = useState<{ key: SortKey; up: boolean }>({ key: "lastUsed", up: false });
-  const [page, setPage] = useState(0);
 
   const problem = dbs.error ?? dbs.listError;
 
@@ -93,16 +91,11 @@ export default function DatabasesPage({
   const filtered = dbs.databases
     .filter((db) => matchesFacets(facets, (field) => fieldText(db, field)))
     .sort(order);
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
-  const start = currentPage * PAGE_SIZE;
-  const shown = filtered.slice(start, start + PAGE_SIZE);
-  const goTo = (next: number) => {
-    setPage(next);
-    container.current?.scrollTo?.({ top: 0 });
-  };
+  const pages = useFittedPages(filtered);
+  const { shown } = pages;
   const sortBy = (key: SortKey) => {
     setSort((s) => (s.key === key ? { key, up: !s.up } : { key, up: key === "name" }));
-    setPage(0);
+    pages.toFirst();
   };
 
   const chosen = dbs.databases.filter((db) => selected.includes(db.name));
@@ -114,7 +107,7 @@ export default function DatabasesPage({
   const usedBy = (list: DatabaseInfo[]) => list.reduce((n, db) => n + (usage[db.name] ?? 0), 0);
 
   return (
-    <section ref={container} className="databases" aria-labelledby="databases-title">
+    <section className="databases list-page" aria-labelledby="databases-title">
       <header className="databases-header">
         <div>
           <h2 id="databases-title">Databases</h2>
@@ -155,34 +148,10 @@ export default function DatabasesPage({
             facets={facets}
             onChange={(next) => {
               setFacets(next);
-              setPage(0);
+              pages.toFirst();
             }}
           />
-          {filtered.length > 0 && (
-            <nav className="database-pager" aria-label="Database pages">
-              <span>
-                {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} / {filtered.length}
-              </span>
-              <button
-                type="button"
-                className="pager-btn"
-                aria-label="Previous"
-                disabled={currentPage === 0}
-                onClick={() => goTo(currentPage - 1)}
-              >
-                <Icon name="chevron" size={16} />
-              </button>
-              <button
-                type="button"
-                className="pager-btn"
-                aria-label="Next"
-                disabled={start + PAGE_SIZE >= filtered.length}
-                onClick={() => goTo(currentPage + 1)}
-              >
-                <Icon name="chevron" size={16} />
-              </button>
-            </nav>
-          )}
+          <Pager label="Database pages" pages={pages} />
         </div>
 
         <div className="list-control">
@@ -262,54 +231,68 @@ export default function DatabasesPage({
           </button>
         </div>
       ) : (
-        <table className="odoo-list databases-list">
-          <thead>
-            <tr>
-              <th className="odoo-list-check">
-                <input
-                  type="checkbox"
-                  aria-label="Select all databases"
-                  checked={allShownChosen}
-                  onChange={() =>
-                    setSelected(
-                      allShownChosen
-                        ? selected.filter((n) => !shown.some((db) => db.name === n))
-                        : [...new Set([...selected, ...shown.map((db) => db.name)])],
-                    )
-                  }
+        <div ref={pages.area} className="list-rows">
+          <table className="odoo-list databases-list">
+            <thead>
+              <tr>
+                <th className="odoo-list-check">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all databases"
+                    checked={allShownChosen}
+                    onChange={() =>
+                      setSelected(
+                        allShownChosen
+                          ? selected.filter((n) => !shown.some((db) => db.name === n))
+                          : [...new Set([...selected, ...shown.map((db) => db.name)])],
+                      )
+                    }
+                  />
+                </th>
+                <SortHeader label="Name" by="name" sort={sort} onSort={sortBy} />
+                <th className="col-project">Project</th>
+                <SortHeader
+                  label="Version"
+                  by="version"
+                  className="col-version"
+                  sort={sort}
+                  onSort={sortBy}
                 />
-              </th>
-              <SortHeader label="Name" by="name" sort={sort} onSort={sortBy} />
-              <th>Project</th>
-              <SortHeader label="Version" by="version" sort={sort} onSort={sortBy} />
-              <th>Apps</th>
-              <SortHeader label="Last used" by="lastUsed" sort={sort} onSort={sortBy} />
-              <th className="odoo-list-number">Sessions</th>
-              <th className="odoo-list-actions" aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((db) => (
-              <DatabaseRow
-                key={db.name}
-                db={db}
-                usedBy={usage[db.name] ?? 0}
-                project={dbs.owners[db.name] ?? null}
-                busy={dbs.busy[db.name]}
-                checked={selected.includes(db.name)}
-                onToggle={() => toggle(db.name)}
-                onCustomize={onCustomize && !dbs.owners[db.name] ? () => onCustomize(db.name) : undefined}
-                onStart={() => dbs.start(db)}
-                onOpen={() => dbs.open(db)}
-                onStop={() => dbs.stop(db)}
-                onRename={() => setAsking({ kind: "rename", db })}
-                onDuplicate={() => setAsking({ kind: "duplicate", db })}
-                onReset={() => setAsking({ kind: "reset", db })}
-                onDelete={() => setAsking({ kind: "delete", dbs: [db] })}
-              />
-            ))}
-          </tbody>
-        </table>
+                <th className="col-apps">Apps</th>
+                <SortHeader
+                  label="Last used"
+                  by="lastUsed"
+                  className="col-used"
+                  sort={sort}
+                  onSort={sortBy}
+                />
+                <th className="odoo-list-number">Sessions</th>
+                <th className="odoo-list-actions" aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((db) => (
+                <DatabaseRow
+                  key={db.name}
+                  db={db}
+                  usedBy={usage[db.name] ?? 0}
+                  project={dbs.owners[db.name] ?? null}
+                  busy={dbs.busy[db.name]}
+                  checked={selected.includes(db.name)}
+                  onToggle={() => toggle(db.name)}
+                  onShowDetails={() => onShowDetails(db.name)}
+                  onStart={() => dbs.start(db)}
+                  onOpen={() => dbs.open(db)}
+                  onStop={() => dbs.stop(db)}
+                  onRename={() => setAsking({ kind: "rename", db })}
+                  onDuplicate={() => setAsking({ kind: "duplicate", db })}
+                  onReset={() => setAsking({ kind: "reset", db })}
+                  onDelete={() => setAsking({ kind: "delete", dbs: [db] })}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {creatingForm && (
@@ -384,15 +367,17 @@ function SortHeader({
   by,
   sort,
   onSort,
+  className,
 }: {
   label: string;
   by: SortKey;
   sort: { key: SortKey; up: boolean };
   onSort: (key: SortKey) => void;
+  className?: string;
 }) {
   const active = sort.key === by;
   return (
-    <th aria-sort={active ? (sort.up ? "ascending" : "descending") : undefined}>
+    <th className={className} aria-sort={active ? (sort.up ? "ascending" : "descending") : undefined}>
       <button type="button" className="odoo-list-sort" onClick={() => onSort(by)}>
         {label}
         <span className="odoo-list-sort-arrow" data-up={active && sort.up} aria-hidden="true">
@@ -411,7 +396,7 @@ interface RowProps {
   busy?: DatabaseBusy;
   checked: boolean;
   onToggle: () => void;
-  onCustomize?: () => void;
+  onShowDetails: () => void;
   onStart: () => void;
   onOpen: () => void;
   onStop: () => void;
@@ -428,7 +413,7 @@ function DatabaseRow({
   busy,
   checked,
   onToggle,
-  onCustomize,
+  onShowDetails,
   onStart,
   onOpen,
   onStop,
@@ -439,18 +424,25 @@ function DatabaseRow({
 }: RowProps) {
   const label = displayLabel(db);
   return (
-    <tr aria-label={label} aria-busy={!!busy || undefined} className={checked ? "selected" : undefined}>
-      <td className="odoo-list-check">
+    <tr
+      aria-label={label}
+      aria-busy={!!busy || undefined}
+      className={checked ? "selected" : undefined}
+      onClick={onShowDetails}
+    >
+      <td className="odoo-list-check" onClick={(e) => e.stopPropagation()}>
         <input type="checkbox" aria-label={`Select ${label}`} checked={checked} onChange={onToggle} />
       </td>
       <td>
         <span className="odoo-list-name-cell">
-          <span className="database-label" title={db.name}>
+          <button type="button" className="odoo-list-name" title={label}>
             {label}
-          </span>
+          </button>
         </span>
       </td>
-      <td>{project ?? <span className="context-hint">—</span>}</td>
+      <td className="col-project" title={project ?? undefined}>
+        {project ?? <span className="context-hint">—</span>}
+      </td>
       <td>
         <span className="odoo-list-version">
           <span
@@ -463,25 +455,23 @@ function DatabaseRow({
           <span className="sr-only">{db.running ? "Running" : "Stopped"}</span>
         </span>
       </td>
-      <td className="database-apps" title={appsText(db.modules)}>
+      <td className="col-apps" title={appsText(db.modules)}>
         {appsText(db.modules) || <span className="context-hint">—</span>}
       </td>
-      <td className="context-hint" title={sizeText(db.sizeBytes)}>
+      <td className="col-used context-hint" title={sizeText(db.sizeBytes)}>
         {usedText(db.lastUsed)}
       </td>
       <td className="odoo-list-number">{usedBy}</td>
-      <td className="odoo-list-actions">
+      <td className="odoo-list-actions" onClick={(e) => e.stopPropagation()}>
         <RowMenu
           label={label}
           disabled={!!busy}
           items={[
+            { text: "View details", icon: "eye" as const, run: onShowDetails },
             db.running
               ? { text: "Stop", icon: "stop" as const, run: onStop }
               : { text: "Start", icon: "play" as const, run: onStart },
             { text: "Open in browser", icon: "external" as const, run: onOpen },
-            ...(onCustomize
-              ? [{ text: "Custom modules and Studio…", icon: "code" as const, run: onCustomize }]
-              : []),
             { text: "Rename", icon: "pencil" as const, run: onRename },
             { text: "Duplicate", icon: "copy" as const, run: onDuplicate },
             { text: "Reset to fresh", icon: "reset" as const, run: onReset },

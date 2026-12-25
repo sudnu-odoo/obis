@@ -110,6 +110,14 @@ def mentioned_versions(text: str) -> list[tuple[str, Hosting]]:
     return found
 
 
+def named_version(workspace: Workspace, session_id: str) -> str | None:
+    """The one Odoo version the person named in the session's messages with a
+    `/version-…` token; `None` when they named none, or several to choose from."""
+    typed = [e.text for e in workspace.read_transcript(session_id) if isinstance(e, User)]
+    named = {branch for text in typed for branch, _ in mentioned_versions(text)}
+    return named.pop() if len(named) == 1 else None
+
+
 def _compare_line(text: str) -> str | None:
     versions = mentioned_versions(text)
     if not versions:
@@ -117,7 +125,7 @@ def _compare_line(text: str) -> str | None:
     named = " and ".join(f"{branch} ({_HOSTING_NAMES[hosting]})" for branch, hosting in versions)
     return (
         f"[Odoo source to use: {named}. Read it by passing each as `version` to odoo_model "
-        "and odoo_where_used, or two of them to odoo_compare. No database is needed for this.]"
+        "and odoo_where_used, or two of them to odoo_compare; reading it needs no database.]"
     )
 
 

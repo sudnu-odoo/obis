@@ -7,13 +7,12 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from obis.excalidraw import Color, OnImage, Point, Rect
+from obis.excalidraw import Color, OnImage, Rect, measure
 from obis.mcp import anchors
 from obis.mcp.errors import ToolError
 
-from .geometry import CLEARANCE, any_cross, crosses, text_width
+from .geometry import CLEARANCE, any_cross, crosses
 from .geometry import Point as Spot
-from .notes import Side
 from .schema import Link, ShotData
 from .style import SMALL, at
 
@@ -159,7 +158,7 @@ class LinkRouting:
         """The points of every arrow made so far, on the canvas."""
         return [path for _, path in self.made_arrows()]
 
-    def link(self: "Builder", index: int, link: Link, shots: Mapping[str, ShotData]) -> None:
+    def link(self: "Builder", link: Link, shots: Mapping[str, ShotData]) -> None:
         source = self.images.get(link.from_)
         target = self.images.get(link.to)
         if source is None or target is None:
@@ -190,10 +189,9 @@ class LinkRouting:
                 "`horizontal`)."
             )
             return
-        route = self._gap_route(ends, p, q) if beside else self._margin_route(index, link, ends)
-        arrow, _ = self.scene.add_flow_via(
-            Point(*route.start), route.via, Point(*route.end), color, None
-        )
+        route = self._gap_route(ends, p, q) if beside else self._margin_route(link, ends)
+        path = [route.start, *route.via, route.end]
+        arrow = self.scene.add_connector(source, path, target, color)
         label = None
         if link.label is not None:
             label = self.scene.add_text(link.label, at(*route.label), SMALL, color)
@@ -275,12 +273,7 @@ class LinkRouting:
             ex, ey = r.x - 4.0, mid(r)[1]
         sx, sy = self.free_port((sx, sy), Toward.of(sy, ey))
         ex, ey = self.free_port((ex, ey), Toward.of(ey, sy))
-        self._learn_leg(link.from_, Side.RIGHT, sy - f.y)
-        self._learn_leg(link.to, Side.LEFT, ey - t.y)
         return (sx, sy), (ex, ey)
-
-    def _learn_leg(self: "Builder", screen: str, side: Side, y: float) -> None:
-        self.learnt.legs.setdefault(screen, []).append((side, y))
 
     def _gap_route(self: "Builder", ends: Ends, p: Spot, q: Spot) -> Route:
         """Out of the first screen into the gap between the two, along it, then into the
@@ -292,28 +285,21 @@ class LinkRouting:
             start=p, end=q, via=[(gx, p[1]), (gx, q[1])], label=(gx + 8.0, (p[1] + q[1]) / 2.0)
         )
 
-    def _margin_route(self: "Builder", index: int, link: Link, ends: Ends) -> Route:
+    def _margin_route(self: "Builder", link: Link, ends: Ends) -> Route:
         """One below the other: out sideways to a margin, down it, and in sideways to
         the target, as in the team's specs; it never runs through the middle of a
         screenshot. The margin and lane are the ones crossing the fewest notes and
-        arrows, decided in the first pass and kept in the next."""
+        arrows."""
         texts = self.text_rects()
-        way = self.hints.sides.get(index)
-        if way is None:
-            way = self._best_way(ends, texts)
-        margin, lane = way
-        self.learnt.sides[index] = way
+        margin, lane = self._best_way(ends, texts)
         sp, ep, _ = self._margin_path(ends, texts, margin, lane)
         sp = self.free_port(sp, Toward.of(sp[1], ep[1]))
         ep = self.free_port(ep, Toward.of(ep[1], sp[1]))
-        side = Side.LEFT if margin is Margin.LEFT else Side.RIGHT
-        self._learn_leg(link.from_, side, sp[1] - ends.from_.y)
-        self._learn_leg(link.to, side, ep[1] - ends.to.y)
         mx = self.free_lane(
             lane_start(ends, texts, margin, lane, (sp[1], ep[1])), margin.step(), sp[1], ep[1], None
         )
         self.lanes.append((mx, min(sp[1], ep[1]), max(sp[1], ep[1])))
-        text_w = 0.0 if link.label is None else text_width(link.label, SMALL)
+        text_w = 0.0 if link.label is None else measure(link.label, SMALL)[0]
         lx = mx - 10.0 - text_w if margin is Margin.LEFT else mx + 10.0
         return Route(
             start=sp, end=ep, via=[(mx, sp[1]), (mx, ep[1])], label=(lx, (sp[1] + ep[1]) / 2.0)

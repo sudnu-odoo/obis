@@ -1,7 +1,9 @@
 """Projects: the sidebar's groups, and each project's context and files."""
 
+import base64
 from pathlib import Path
 
+from obis import spreadsheet
 from obis.app.context import AppContext
 from obis.app.registry import CommandError, command
 from obis.core import project_context, project_databases
@@ -15,6 +17,17 @@ from obis.core.project_context import (
 )
 from obis.core.running import Reservation
 from obis.core.workspace import ProjectInfo
+from obis.runtime.models import CamelModel
+from obis.spreadsheet import CellEdit
+
+
+class SpreadsheetFile(CamelModel):
+    """A spreadsheet for the side panel."""
+
+    version: str
+    """Changes whenever the file does."""
+    contents: str
+    """The .xlsx file, in base64."""
 
 
 @command()
@@ -157,6 +170,40 @@ def open_project_file(
 ) -> FileContent:
     """A project's file, or a session's (`session_id`), for the viewer."""
     return project_context.open_file(ctx.workspace, project, session_id, bool(output), name)
+
+
+@command()
+def open_spreadsheet(
+    ctx: AppContext, project: str, name: str, session_id: str | None, output: bool
+) -> SpreadsheetFile:
+    path = project_context.file_path(ctx.workspace, project, session_id, output, name)
+    version = spreadsheet.version_of(path)
+    return SpreadsheetFile(version=version, contents=base64.b64encode(path.read_bytes()).decode())
+
+
+@command()
+def spreadsheet_version(
+    ctx: AppContext, project: str, name: str, session_id: str | None, output: bool
+) -> str:
+    """Tells the panel when the AI, or another program, changed the file."""
+    path = project_context.file_path(ctx.workspace, project, session_id, output, name)
+    return spreadsheet.version_of(path)
+
+
+@command()
+def edit_spreadsheet(  # noqa: PLR0917 - the names are the command's arguments
+    ctx: AppContext,
+    project: str,
+    name: str,
+    session_id: str | None,
+    output: bool,
+    version: str,
+    edits: list[CellEdit],
+    results: list[CellEdit],
+) -> str | None:
+    """Save cells typed in the panel; None when the file changed in the meantime."""
+    path = project_context.file_path(ctx.workspace, project, session_id, output, name)
+    return spreadsheet.edit_cells(path, version, edits, results)
 
 
 @command()

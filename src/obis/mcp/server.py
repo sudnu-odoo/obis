@@ -18,13 +18,15 @@ from pydantic import BaseModel, ValidationError
 from obis.core.fsutil import write_atomic
 from obis.excalidraw import COLOR_NAMES, Color, OnImage, Placement, Point, Rect, Scene, Target
 from obis.runtime.runtime import Runtime
+from obis.spreadsheet import RfpGapChange
 
-from . import anchors, compare, graph, plan, proto, scenario, tools, views
+from . import anchors, compare, graph, plan, proto, rfp_gap, scenario, tools, views
 from .errors import ToolError, error_text
-from .odoo_session import OdooAccess, Page, session_version
+from .odoo_session import OdooAccess, Page, Taken, latest_request, session_version
 from .options import parse_args
+from .proto_views import list_width
 from .schema import tool_schema
-from .shots import Element, Prepare, elements_from_json
+from .shots import ClickFailed, Element, Prepare, Viewport, elements_from_json
 
 NAME = "odoo-dev-specs"
 VERSION = "0.1.0"
@@ -33,6 +35,11 @@ INSTRUCTIONS = (
     "ids these tools return; call diagram_summary to see what is already there."
 )
 SCENE_FILE = "spec.excalidraw"
+PLAN_FILE = "spec-plan.json"
+"""The plan built last, as the assistant wrote it: `spec_change` corrects it."""
+
+_NEW_FORM_HEIGHT = 1600
+"""A new model's form is shown whole; the picture stops at its last field."""
 
 T = TypeVar("T")
 
@@ -51,6 +58,15 @@ class Tool:
             else tool_schema(self.input)
         )
         return mcp_types.Tool(name=self.name, description=self.description, input_schema=schema)
+
+
+@dataclass(frozen=True, slots=True)
+class _ShotKey:
+    """What a plan's screenshot depends on."""
+
+    version: str
+    prototype: str
+    page: Page
 
 
 class DiagramServer(OdooAccess):
@@ -73,6 +89,9 @@ class DiagramServer(OdooAccess):
         """The title of the last plan built and how many times in a row: from its second
         build, small issues are listed without asking for another build (each one
         re-takes every screenshot). Another plan starts again at one."""
+        self.shots: dict[_ShotKey, plan.ShotData] = {}
+        """Screens taken for the plans of this turn, to take only what changed."""
+        self.shots_source: str | None = None
 
     async def call(
         self, name: str, arguments: Mapping[str, Any] | None
@@ -220,7 +239,9 @@ class DiagramServer(OdooAccess):
             f"{shooting.source()}. Place each with diagram_add_image; point at what is on it "
             "with `anchor`.\n"
         )
-        for taken in shooting.taken:
+        for failure in shooting.failures():
+            answer += f"\nNo picture of {failure}\n"
+        for taken in (t for t in shooting.taken if t.capture.failed is None):
             v = taken.shot.viewport
             answer += (
                 f"\nscreenshots/{taken.stem}.png ({v.width}x{v.height}) of {taken.shot.page}:\n"
@@ -253,61 +274,101 @@ class DiagramServer(OdooAccess):
     async def odoo_where_used(self, p: tools.WhereUsed) -> str:
         return graph.uses_text(await self.graph(p.version), p.name, p.model)
 
+    async def rfp_gap_read(self, p: tools.ReadRfpGap) -> str:
+        return await self.locked(lambda: rfp_gap.read(self.session_dir, p.refs))
+
+    async def rfp_gap_write(self, p: RfpGapChange) -> str:
+        async with self.lock:
+            return await rfp_gap.write(self.session_dir, p)
+
     async def spec_build(self, p: plan.SpecPlan) -> str:
         """Take every screen of the plan in one go, then lay the whole spec out."""
+        written = p.model_dump_json(by_alias=True, exclude_defaults=True)
+        await self.locked(lambda: write_atomic(self.session_dir / PLAN_FILE, written))
+        try:
+            return await self._build(p)
+        except ToolError as e:
+            raise ToolError(
+                f"{error_text(e)}\nThe plan is kept: correct only what is wrong with spec_change."
+            ) from e
+
+    async def spec_change(self, p: plan.SpecChange) -> str:
+        """Correct the plan built last and build it again."""
+
+        def corrected() -> dict[str, Any]:
+            try:
+                kept = json.loads((self.session_dir / PLAN_FILE).read_text())
+            except (OSError, ValueError) as e:
+                raise ToolError("No plan was built in this session yet: use spec_build.") from e
+            plan.apply_changes(kept, p.changes)
+            return kept
+
+        try:
+            changed = plan.SpecPlan.model_validate(await self.locked(corrected))
+        except ValidationError as e:
+            raise ToolError(f"Nothing was changed, the plan would no longer be valid: {e}") from e
+        return await self.spec_build(changed)
+
+    async def _build(self, p: plan.SpecPlan) -> str:
         plan.heal(p)
         plan.auto_prototype(p)
         plan.validate(p)
+        plan.hide_absent_buttons(p)
+        plan.tell_new_models(p)
         shots, source = await self.shoot_plan(p)
+        moved = plan.place_in_sight(p, shots)
+        if moved:
+            shots, source = await self.shoot_plan(p)
+
+        # What was asked before was checked when its drawing was made.
+        request = latest_request(self.session_dir) if self.builds[0] != p.title else ""
 
         def lay_out() -> plan.Report:
             scene = self.load()
             report = plan.build(scene, p, shots)
-            for shot in shots.values():
-                report.warnings.extend(str(problem) for problem in shot.problems)
+            report.warnings = [
+                *shot_warnings(shots),
+                *(w for w in report.warnings if not about_missed_click(w, shots)),
+                *moved,
+            ]
+            report.warnings.extend(plan.contradictions(p, shots))
+            drawn = [e.text for e in scene.summary() if e.text]
+            report.warnings.extend(plan.forgotten(p, shots, drawn, request))
             write_atomic(self.scene_path(), scene.to_json())
             return report
 
         report = await self.locked(lay_out)
         title, count = self.builds
         self.builds = (p.title, count + 1 if title == p.title else 1)
-        return build_answer(report, source, self.builds[1], shots)
+        return build_answer(report, source, self.builds[1])
 
     async def shoot_plan(self, p: plan.SpecPlan) -> tuple[dict[str, plan.ShotData], str | None]:
         """Every screen of the plan, taken in one go with its prototype: the shots by
-        screen name, and where they come from (`None` for a plan without screens)."""
+        screen name, and where they come from (`None` for a plan without screens). A
+        screen that did not change since an earlier build is not taken again."""
         screens = plan.screens(p)
         if not screens:
             return {}, None
-        pages = [
-            Page(
-                page=s.page,
-                name=s.name,
-                width=s.width,
-                height=s.height,
-                scenario=scenario.for_screen(s),
-                hide_chatter=not plan.needs_chatter(p, s),
-                want=tuple(plan.wanted_fields(s)),
-            )
-            for s in screens
-        ]
         prepare = None
         if p.prototype is not None and not p.prototype.is_empty():
             prepare = Prepare(setup=proto.setup_js(p.prototype), undo=proto.undo_js)
-        shooting = await self.shoot(p.version, p.modules, pages, prepare)
-        shots = {}
-        for taken, screen in zip(shooting.taken, screens, strict=True):
-            try:
-                png = await asyncio.to_thread(taken.shot.out.read_bytes)
-            except OSError as e:
-                raise ToolError("The screenshot was not saved.") from e
-            shots[screen.name] = plan.ShotData(
-                path=f"screenshots/{taken.stem}.png",
-                png=png,
-                map=taken.capture.map,
-                problems=taken.capture.problems,
-            )
-        return shots, shooting.source()
+        kept = plan.values_so_far(p)
+        pages = {s.name: _page_of(p, s, kept[s.name]) for s in screens}
+        setup = prepare.setup if prepare is not None else ""
+        keys = {name: _ShotKey(p.version, setup, page) for name, page in pages.items()}
+        changed = [name for name, key in keys.items() if key not in self.shots]
+        if changed:
+            shooting = await self.shoot(p.version, p.modules, [pages[n] for n in changed], prepare)
+            self.shots_source = shooting.source()
+            for name, taken in zip(changed, shooting.taken, strict=True):
+                if taken.capture.failed is None:
+                    self.shots[keys[name]] = await asyncio.to_thread(_shot_data, taken)
+            if failures := shooting.failures():
+                raise ToolError(
+                    f"No picture of {' '.join(failures)} The other pictures are kept: "
+                    "correct only these screens."
+                )
+        return {name: self.shots[key] for name, key in keys.items()}, self.shots_source
 
     def anchor_spot(self, scene: Scene, image: str | None, anchor: str | None) -> Rect | None:
         """Where a tool's `anchor` is on its `image_id` screenshot; `None` without an
@@ -382,6 +443,48 @@ class DiagramServer(OdooAccess):
         return path
 
 
+PRINTED_WIDTH = 1000
+"""A printed document in pixels: wider, its lines are longer than on paper."""
+
+
+def _page_of(p: plan.SpecPlan, screen: plan.Screen, kept: Mapping[str, str]) -> Page:
+    return Page(
+        page=screen.page,
+        name=screen.name,
+        width=screen.width or _width_of(p, screen),
+        height=screen.height or (_NEW_FORM_HEIGHT if screen.page.startswith("model:") else None),
+        scenario=scenario.for_screen(screen, plan.example_values(screen), kept),
+        hide_chatter=not plan.needs_chatter(p, screen),
+        want=tuple(plan.wanted_fields(screen)),
+        look_at=tuple(plan.noted_names(screen)),
+        tab=screen.tab,
+        model=screen.model,
+    )
+
+
+def _width_of(p: plan.SpecPlan, screen: plan.Screen) -> int | None:
+    """A new model's list with many columns needs more than the usual window."""
+    if screen.page.startswith("/report/"):
+        return PRINTED_WIDTH
+    model = screen.page.removeprefix("model:")
+    if p.prototype is None or all(m.model != model for m in p.prototype.models):
+        return None
+    return max(list_width(p.prototype, model), Viewport().width)
+
+
+def _shot_data(taken: Taken) -> plan.ShotData:
+    try:
+        png = taken.shot.out.read_bytes()
+    except OSError as e:
+        raise ToolError("The screenshot was not saved.") from e
+    return plan.ShotData(
+        path=f"screenshots/{taken.stem}.png",
+        png=png,
+        map=taken.capture.map,
+        problems=taken.capture.problems,
+    )
+
+
 def _views_of(rpc: views.Rpc, model: str, version: str) -> str:
     try:
         return views.read(rpc, model, version)
@@ -400,31 +503,42 @@ def _beside(area: Rect, place: str) -> tuple[float, float]:
     raise ToolError(f'place must be below, right or above, not "{place}".')
 
 
-def build_answer(
-    report: plan.Report,
-    source: str | None,
-    builds: int,
-    shots: Mapping[str, plan.ShotData],
-) -> str:
+BLANK_EXAMPLE = "Example record: no "
+"""How the prototype's setup script starts telling that a value was not found."""
+
+
+def shot_warnings(shots: dict[str, plan.ShotData]) -> list[str]:
+    """What the pictures could not show, each problem once."""
+    return list(dict.fromkeys(str(problem) for shot in shots.values() for problem in shot.problems))
+
+
+def about_missed_click(warning: str, shots: dict[str, plan.ShotData]) -> bool:
+    """Whether the note finds nothing only because its screen was never reached: the click
+    is what to correct, and a list of what the wrong page shows hides that."""
+    return any(
+        warning.startswith(f"{name}: Nothing called")
+        and any(isinstance(problem, ClickFailed) for problem in shot.problems)
+        for name, shot in shots.items()
+    )
+
+
+def build_answer(report: plan.Report, source: str | None, builds: int) -> str:
     """The answer to spec_build. From the second build of the same plan, warnings are
-    listed as done (each build re-takes every screenshot); before, they are to fix, with
-    what each screen has to point at."""
+    listed as done; before, they are to fix. A blank value in an example record is never
+    worth taking every screen again."""
     answer = f"Built the spec: {report.elements} elements."
     if source is not None:
         answer += f" Screens from {source}."
     if not report.warnings:
         return answer + " Nothing overlaps and every note found its target."
-    if builds >= 2:
+    if builds >= 2 or all(w.startswith(BLANK_EXAMPLE) for w in report.warnings):
         answer += (
             "\nDone: no need to build again. Small things left, for your answer to mention if "
             "they matter:\n"
         )
-        return answer + "".join(f"- {w}\n" for w in report.warnings)
-    answer += "\nFix these, then call spec_build again with the corrected plan:\n"
-    answer += "".join(f"- {w}\n" for w in report.warnings)
-    for name, shot in shots.items():
-        answer += f"\n{name}:\n{describe(shot.map)}\n"
-    return answer
+    else:
+        answer += "\nFix these in one spec_change call (only what changes, never the whole plan):\n"
+    return answer + "".join(f"- {w}\n" for w in report.warnings)
 
 
 def describe(shot_map: Sequence[Element]) -> str:
@@ -513,7 +627,10 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool("odoo_views", tools.VIEWS, tools.OdooViews, DiagramServer.odoo_views),
         Tool("odoo_where_used", tools.WHERE_USED, tools.WhereUsed, DiagramServer.odoo_where_used),
+        Tool("rfp_gap_read", tools.RFP_GAP_READ, tools.ReadRfpGap, DiagramServer.rfp_gap_read),
+        Tool("rfp_gap_write", tools.RFP_GAP_WRITE, RfpGapChange, DiagramServer.rfp_gap_write),
         Tool("spec_build", tools.SPEC_BUILD, plan.SpecBuildParams, DiagramServer.spec_build),
+        Tool("spec_change", tools.SPEC_CHANGE, plan.SpecChange, DiagramServer.spec_change),
     )
 }
 

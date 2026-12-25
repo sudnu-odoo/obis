@@ -57,36 +57,56 @@ def test_builds_the_whole_spec_in_one_go_without_overlaps() -> None:
         "Delivery deadline on quotations",
         "1. Sales > Orders > Quotation",
         "2. Quotation form",
-        "Model: sale.order",
-        "CURRENT",
+        "Model sale.order - CURRENT",
         "Test cases",
     ):
         assert want in t
-    assert any("[ ] 1. Salesperson" in x and "[ ] 2. Manager" in x for x in t)
-    assert any(x.startswith("[NEW] Delivery Deadline (x_delivery_deadline)") for x in t)
+    assert [x[:7] for x in t if x.startswith("[ ]")] == ["[ ] 1. ", "[ ] 2. "]
+    assert any(x.startswith('[New] "Delivery Deadline"') for x in t)
     assert not any(x in ("Delivery Deadline", "12/20/2026") for x in t)
     for e in live(scene):
         if e["type"] == "text" and e.get("containerId") is None:
             assert scene.overlapping(e["id"]) == [], e["text"]
 
 
-def test_each_requirement_gets_a_plain_frame_stacked_top_to_bottom() -> None:
+def test_requirements_of_one_flow_go_down_the_page() -> None:
     scene = new_scene()
     build(scene, sample(), shots("today", "expected"))
     all_ = live(scene)
-    first = find_text(all_, "1. ")["y"]
-    second = find_text(all_, "2. ")["y"]
-    tests = find_text(all_, "Test cases")["y"]
-    assert first < second < tests
-    frames = [
-        e for e in of_type(all_, "rectangle") if (e.get("customData") or {}).get("frame") is True
-    ]
-    assert len(frames) == 2
-    for f in frames:
-        assert f["backgroundColor"] == "transparent"
-        assert f["strokeColor"] != "#e03131"
-    p = next(p for p in frames if p["y"] < first)
-    assert p["y"] + p["height"] < second
+    first, second, tests = (find_text(all_, s) for s in ("1. ", "2. ", "Test cases"))
+    assert first["y"] < second["y"] < tests["y"]
+    assert first["x"] == second["x"]
+
+
+def test_each_menu_gets_its_own_column_side_by_side() -> None:
+    p = sample()
+    p.sections[0].menu, p.sections[1].menu = "Orders", "Deliveries"
+    scene = new_scene()
+    build(scene, p, shots("today", "expected"))
+    all_ = live(scene)
+    orders, deliveries = find_text(all_, "Orders"), find_text(all_, "Deliveries")
+    assert orders["y"] == deliveries["y"]
+    pictures = sorted(of_type(all_, "image"), key=lambda e: e["x"])
+    assert pictures[0]["x"] + pictures[0]["width"] < deliveries["x"]
+    assert pictures[1]["x"] > deliveries["x"]
+
+
+def test_the_flow_is_on_top_and_the_access_rights_at_the_end() -> None:
+    p = sample()
+    raw = p.model_dump(by_alias=True) | {
+        "flow": [{"title": "Quotation", "lines": ["confirmed"]}, {"title": "Delivery"}],
+        "access": [{"role": "Salesperson", "can": ["Create"], "cannot": ["Delete"]}],
+    }
+    scene = new_scene()
+    build(scene, plan(raw), shots("today", "expected"))
+    all_ = live(scene)
+    order = ["1. Quotation", "1. Sales >", "Access rights", "Test cases"]
+    tops = [find_text(all_, s)["y"] for s in order]
+    assert tops == sorted(tops)
+    assert find_text(all_, "1. Quotation")["y"] == find_text(all_, "2. Delivery")["y"]
+    role, can, cannot = (find_text(all_, s) for s in ("Salesperson", "- Create", "- Delete"))
+    assert role["y"] == can["y"] == cannot["y"]
+    assert role["x"] < can["x"] < cannot["x"]
 
 
 def test_a_header_button_gets_its_note_above_the_screenshot() -> None:
@@ -192,23 +212,25 @@ def test_plan_mistakes_are_explained() -> None:
         )
     )
     assert "zz" in validation_error(link)
+    code = plan(base(sections=[{"title": "S", "text": ["Then record.action_cancel()"]}]))
+    validate(code)
+    report = build(new_scene(), code, {})
+    assert any("business words" in w for w in report.warnings)
+
+
+def test_a_long_text_is_told_but_never_refuses_the_plan() -> None:
     long = plan(
         base(
             sections=[
                 {
                     "title": "S",
-                    "screens": [
-                        {"name": "a", "page": "/x", "notes": [{"lines": list("123456789")}]}
-                    ],
+                    "text": list("123456789"),
                 }
             ]
         )
     )
-    assert "5 lines" in validation_error(long)
-    code = plan(base(sections=[{"title": "S", "text": ["Then record.action_cancel()"]}]))
-    validate(code)
-    report = build(new_scene(), code, {})
-    assert any("business words" in w for w in report.warnings)
+    validate(long)
+    assert any("9 lines" in w for w in build(new_scene(), long, {}).warnings)
 
 
 def test_a_prototyped_field_is_outlined_where_it_really_is() -> None:
@@ -255,11 +277,11 @@ def test_a_prototyped_field_is_outlined_where_it_really_is() -> None:
     assert report.warnings == []
     t = texts(scene)
     assert "Delivery Deadline" not in t, "no fake label: the real one is on the screen"
-    assert any(x.startswith("[NEW] Delivery Deadline (x_delivery_deadline)") for x in t)
-    assert any(
-        e["strokeColor"] == "#e03131" and e["opacity"] == 100
-        for e in of_type(live(scene), "rectangle")
-    )
+    assert any(x.startswith('[New] "Delivery Deadline"') for x in t)
+    drawn = live(scene)
+    note = find_text(drawn, '[New] "Delivery Deadline"')
+    outlines = [e for e in of_type(drawn, "rectangle") if e["strokeColor"] == note["strokeColor"]]
+    assert outlines, "the field's outline has its note's colour"
 
 
 def test_a_prototype_page_must_name_a_new_model() -> None:
@@ -271,7 +293,8 @@ def test_notes_follow_the_order_of_what_they_point_at_so_arrows_do_not_cross() -
     scene = new_scene()
     build(scene, sample(), shots("today", "expected"))
     all_ = live(scene)
-    assert find_text(all_, "Blocked if the")["y"] < find_text(all_, "[NEW] Delivery Deadline")["y"]
+    note = find_text(all_, '[New] "Delivery Deadline"')
+    assert find_text(all_, "Blocked if the")["y"] < note["y"]
 
 
 def test_a_single_requirement_needs_no_frame() -> None:
@@ -426,7 +449,7 @@ def test_a_new_button_is_prototyped_and_must_be_on_its_screenshot() -> None:
     shot.map.append(el("button", "42", "Ask Approval", 140, 120, 90, 30))
     scene = new_scene()
     build(scene, p, {"a": shot})
-    assert '[NEW] Button "Ask Approval"\ninvisible unless in Draft' in texts(scene)
+    assert '[New] Button "Ask Approval"\n- Invisible unless in Draft' in texts(scene)
 
 
 def _header_shot():
@@ -625,10 +648,7 @@ def test_notes_spread_around_the_screenshot_without_overlapping() -> None:
     all_ = live(scene)
     image = of_type(all_, "image")[0]
     iy = image["y"]
-    reject = find_text(all_, 'New Button "Reject"')
-    assert reject["x"] > image["x"] + image["width"]
-    assert reject["y"] + reject["height"] < iy + 120.0
-    for t in ("Confirm hidden", 'New Button "Ask"'):
+    for t in ("Confirm hidden", 'New Button "Ask"', 'New Button "Reject"'):
         n = find_text(all_, t)
         assert n["y"] + n["height"] < iy, f"{t} above"
     assert find_text(all_, "Confirm hidden")["x"] < find_text(all_, 'New Button "Ask"')["x"]
@@ -680,7 +700,7 @@ def test_a_popup_odoo_could_not_open_is_drawn_beside_the_screen() -> None:
     )
 
 
-def test_a_crowded_note_goes_in_empty_space_inside_the_screenshot() -> None:
+def test_notes_of_a_crowded_form_stay_beside_the_screenshot_in_order() -> None:
     shot = quotation()
     notes = []
     for i in range(6):
@@ -691,9 +711,10 @@ def test_a_crowded_note_goes_in_empty_space_inside_the_screenshot() -> None:
     assert report.warnings == []
     all_ = live(scene)
     image = of_type(all_, "image")[0]
-    right_edge = image["x"] + image["width"]
-    inside = sum(1 for i in range(6) if find_text(all_, f"Note {i}")["x"] < right_edge)
-    assert inside > 0, "some notes use the empty space inside"
+    drawn = [find_text(all_, f"Note {i}") for i in range(6)]
+    assert all(n["x"] > image["x"] + image["width"] for n in drawn), "never on the picture"
+    tops = [n["y"] for n in drawn]
+    assert tops == sorted(tops)
 
 
 def test_a_new_field_note_lists_its_rules_in_plain_words() -> None:
@@ -739,10 +760,10 @@ def test_a_new_field_note_lists_its_rules_in_plain_words() -> None:
     build(scene, p, {"a": shot})
     all_ = texts(scene)
     assert (
-        "[NEW] Request Date (request_date), date\ndefault today\ninvisible when in Draft\n"
-        "readonly once Approved"
+        '[New] "Request Date"\n- Date\n- Read only once Approved\n- Default => today\n'
+        "- Invisible when in Draft"
     ) in all_
-    assert "[NEW] Material Request (material.request)" in all_
+    assert "New model Material Request (material.request): form view" in all_
 
 
 def test_a_column_a_note_points_at_is_shown_even_when_hidden_by_default() -> None:
@@ -841,7 +862,7 @@ def test_a_new_field_type_is_said_in_plain_words() -> None:
     )
     scene = new_scene()
     build(scene, p, {"a": shot})
-    assert "[NEW] Approver (x_approver), many2one to res.users" in texts(scene)
+    assert '[New] "Approver"\n- Many2one to res.users' in texts(scene)
 
 
 def test_links_down_the_same_margin_take_their_own_lanes() -> None:
@@ -948,15 +969,18 @@ def test_method_report_and_group_names_are_flagged_but_field_names_are_fine() ->
     assert "x_department_id" not in w
 
 
-def test_a_note_about_a_pop_up_points_at_its_border() -> None:
+def test_a_note_about_a_pop_up_s_button_starts_at_that_button() -> None:
     shot = quotation()
     shot.map.append(el("dialog", "dialog", "Approval needed", 300, 250, 840, 300))
     shot.map.append(el("dialog", "", "Ok", 700, 500, 60, 30))
     p = plan(_one_screen([{"anchor": "dialog:Ok", "lines": ["Shown when Confirm is clicked"]}]))
     scene = new_scene()
     build(scene, p, {"a": shot})
-    across = across_image(live(scene))
-    assert all(d < 350.0 for d in across), across
+    drawn = live(scene)
+    image, arrow = of_type(drawn, "image")[0], of_type(drawn, "arrow")[0]
+    scale = image["width"] / 1440
+    assert abs(arrow["x"] - (image["x"] + 760 * scale)) < 12.0
+    assert abs(arrow["y"] - (image["y"] + 515 * scale)) < 12.0
 
 
 def test_a_link_from_deep_inside_a_screen_leaves_from_its_border() -> None:
@@ -1584,3 +1608,74 @@ def test_healing_rewords_prose_but_never_anchors_pages_or_scenario_values() -> N
     assert screen.scenario.steps[0].root.values["note"] == "Total > 5,000"
     assert screen.scenario.popup is not None
     assert screen.scenario.popup.message == "Amount > 5,000 needs approval"
+
+
+def test_two_fields_in_one_row_get_their_notes_on_opposite_sides() -> None:
+    shot = quotation()
+    shot.map.append(el("field", "start", "x", 200, 500, 150, 24))
+    shot.map.append(el("field", "end", "x", 500, 500, 150, 24))
+    notes = [{"lines": [f"about {n}"], "anchor": f"field:{n}"} for n in ("start", "end")]
+    scene = new_scene()
+    report = build(scene, plan(_one_screen(notes)), {"a": shot})
+    assert report.warnings == []
+    all_ = live(scene)
+    image = of_type(all_, "image")[0]
+    assert find_text(all_, "about start")["x"] < image["x"]
+    assert find_text(all_, "about end")["x"] > image["x"]
+
+
+def test_a_field_named_like_one_of_a_new_model_is_still_made_on_the_existing_document() -> None:
+    """Else the invoice's own "Loan" would never be on its picture."""
+    p = plan(
+        _one_screen(
+            [],
+            model="account.move",
+            new_fields=[
+                {
+                    "near": "ref",
+                    "label": "Loan",
+                    "technical": "loan_id",
+                    "type": "many2one (equipment.loan)",
+                }
+            ],
+        )
+        | {
+            "prototype": {
+                "models": [
+                    {"model": "x_loan", "label": "Loan", "technical": "equipment.loan"},
+                    {"model": "x_return", "label": "Return"},
+                ],
+                "fields": [
+                    {
+                        "model": "x_return",
+                        "name": "x_loan_id",
+                        "label": "Loan",
+                        "type": "many2one",
+                        "relation": "x_loan",
+                    }
+                ],
+            }
+        }
+    )
+    auto_prototype(p)
+    assert p.prototype is not None
+    made = [(f.model, f.relation) for f in p.prototype.fields if f.name == "x_loan_id"]
+    assert made == [("x_return", "x_loan"), ("account.move", "x_loan")]
+
+
+def test_columns_copied_from_the_same_table_share_one_note() -> None:
+    shot = quotation()
+    fields = []
+    for n, (name, kind) in enumerate((("unit", "char"), ("rate", "float"))):
+        shot.map.append(el("column", f"x_{name}", name.title(), 300 + 100 * n, 500, 100, 30))
+        fields.append(
+            {
+                "label": name.title(),
+                "technical": f"x_{name}",
+                "type": f"{kind} on x_line",
+                "extra": "Auto fill from [Loan Line]",
+            }
+        )
+    scene = new_scene()
+    build(scene, plan(_one_screen([], new_fields=fields)), {"a": shot})
+    assert '[New] "Unit", "Rate"\n- Auto fill from [Loan Line]' in texts(scene)

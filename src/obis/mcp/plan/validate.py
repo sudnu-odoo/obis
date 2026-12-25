@@ -9,11 +9,9 @@ from obis.mcp.errors import ToolError
 
 from .schema import FieldPlace, NoteSide, Section, SpecPlan
 
-MAX_NOTE_LINES = 5
-"""A note lists the rules of one element (invisible, read-only, domain, auto fill,
-formula...), so it may be longer than a line or two."""
-
-MAX_TEXT_LINES = 2
+MAX_LINES = 8
+"""A note lists the rules of one element and a section's text may hold a worked example,
+so they may be longer than a line or two."""
 
 _CODE = ("()", "record.", "self.", "env[")
 _OPERATORS = ("==", "!=", ">=", "<=", " < ", "[(", "('", "&&", "||")
@@ -28,6 +26,7 @@ _HOW_BUILT = (
 )
 _INTERNAL_PREFIXES = ("action_", "button_", "print_", "group_", "_compute", "_onchange")
 _INTERNAL_PARTS = (".report_", ".action_", ".group_")
+_ASIDE = re.compile(r"\s*\([^)]*\)")
 _WORD_BREAK = re.compile(r"[^A-Za-z0-9_.]")
 
 
@@ -71,22 +70,30 @@ def _validate_screens(plan: SpecPlan) -> list[str]:
 
 
 def _validate_section(section: Section) -> None:
-    if len(section.text) > MAX_TEXT_LINES:
-        raise ToolError(
-            f'Section "{section.title}" has {len(section.text)} lines of text: keep it to '
-            f"{MAX_TEXT_LINES}."
-        )
     for screen in section.screens:
-        for note in screen.notes:
-            if note.side == NoteSide.OTHER:
-                raise ToolError(
-                    f'A note on screen "{screen.name}" has an unknown side: use left or right.'
-                )
-            if len(note.lines) > MAX_NOTE_LINES:
-                raise ToolError(
-                    f'A note on screen "{screen.name}" has {len(note.lines)} lines: keep each '
-                    f"note to {MAX_NOTE_LINES} lines (split it or shorten it)."
-                )
+        if any(note.side == NoteSide.OTHER for note in screen.notes):
+            raise ToolError(
+                f'A note on screen "{screen.name}" has an unknown side: use left or right.'
+            )
+
+
+def too_long(plan: SpecPlan) -> list[str]:
+    """Texts to shorten. Told, never refused: writing a whole plan again costs far more
+    than a long text."""
+    found = [
+        f'Section "{s.title}" has {len(s.text)} lines of text: keep it to {MAX_LINES}.'
+        for s in plan.sections
+        if len(s.text) > MAX_LINES
+    ]
+    found.extend(
+        f'The note on "{n.anchor}" of screen "{sc.name}" has {len(n.lines)} lines: keep it to '
+        f"{MAX_LINES}."
+        for s in plan.sections
+        for sc in s.screens
+        for n in sc.notes
+        if n.anchor is not None and len(n.lines) > MAX_LINES
+    )
+    return found
 
 
 def plain(lines: Sequence[str]) -> None:
@@ -130,7 +137,7 @@ def _is_internal(word: str) -> bool:
 def compares(line: str) -> bool:
     """Whether " > " compares two things rather than walk a menu path such as
     "Employees > Departments" (a capitalised word on both sides)."""
-    parts = line.split(" > ")
+    parts = _ASIDE.sub("", line).split(" > ")
     return any(
         not (_menu(_last_word(before)) and _menu(_first_word(after)))
         for before, after in itertools.pairwise(parts)

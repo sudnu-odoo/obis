@@ -11,6 +11,11 @@ from obis.core.assistant import (
 ALLOWED_TOOLS = "Read,Grep,Glob"
 """Tools the assistant may use: read-only access to the Odoo source and the session."""
 
+LONG_RESULTS = "Read(//**/tool-results/**)"
+"""Where Claude Code saves an answer too long to show. Opened whole, a search result (a full
+path on every line) is sent again with every later step: the assistant searches more
+precisely, or opens the part of the source file it needs."""
+
 
 def args(spec: TurnSpec) -> list[str]:
     """The prompt goes on stdin, so `spec.prompt` is not part of these;
@@ -46,7 +51,7 @@ def args(spec: TurnSpec) -> list[str]:
     # a picture costs tens of thousands of tokens on every later step.
     a += [
         "--disallowedTools",
-        f"Read(./screenshots/**),mcp__{MCP_SERVER_NAME}__odoo_screenshots",
+        f"Read(./screenshots/**),{LONG_RESULTS},mcp__{MCP_SERVER_NAME}__odoo_screenshots",
     ]
     a += ["--resume" if spec.resume else "--session-id", spec.session_id]
     for folder in spec.read_dirs:

@@ -14,6 +14,8 @@ const LABELS: Record<string, string> = {
   odoo_where_used: "Checking where Odoo uses it",
   odoo_compare: "Comparing Odoo versions",
   spec_build: "Drawing the spec",
+  rfp_gap_read: "Reading the RFP & GAP sheet",
+  rfp_gap_write: "Filling in the RFP & GAP sheet",
   diagram_summary: "Checking the layout",
   diagram_add_text: "Adding text",
   diagram_add_image: "Placing a screenshot",
