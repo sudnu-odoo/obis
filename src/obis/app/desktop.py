@@ -14,11 +14,14 @@ from urllib.parse import quote
 
 import webview
 from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtWebEngineCore import QWebEnginePage
 from PyQt6.QtWidgets import QApplication
 from webview.platforms import qt as webview_qt
 
 APP_NAME = "Obis"
+DESKTOP_ENTRY = "obis"
+"""The name of the installed menu entry (packaging/deb/obis.desktop)."""
 ICON = Path(__file__).parent / "assets" / "icon.png"
 DIAGRAM_SESSION_EVENT = "diagram-session"
 DIAGRAM_DOCKED_EVENT = "diagram-docked"
@@ -47,6 +50,7 @@ class Desktop:
         if os.environ.get("WAYLAND_DISPLAY"):
             # Native Wayland first; X11 (which needs libxcb-cursor0) only as a fallback.
             os.environ.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
+        _belong_to_the_menu_entry()
         _answer_permissions_with_qt6_enums()
         _share_one_profile()
         webview.start(gui="qt", private_mode=False, icon=str(ICON))
@@ -157,6 +161,14 @@ def _answer_permission(page: QWebEnginePage, url: Any, feature: QWebEnginePage.F
     page.setFeaturePermission(
         url, feature, policy.PermissionGrantedByUser if granted else policy.PermissionDeniedByUser
     )
+
+
+def _belong_to_the_menu_entry() -> None:
+    """The dock finds the app's name and icon by the window's class: started as
+    `python -m obis.app.main`, the window would be "main.py" and get a blank icon."""
+    os.environ["RESOURCE_NAME"] = DESKTOP_ENTRY
+    QGuiApplication.setDesktopFileName(DESKTOP_ENTRY)
+    QGuiApplication.setApplicationName(APP_NAME)
 
 
 def _answer_permissions_with_qt6_enums() -> None:

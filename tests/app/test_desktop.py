@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import asyncio
+import os
+from pathlib import Path
 
 import pytest
 import webview
+from PyQt6.QtGui import QGuiApplication
 from webview.event import Event
 from webview.platforms import qt as webview_qt
 
-from obis.app.desktop import DIAGRAM_DOCKED_EVENT, Desktop
+from obis.app.desktop import DESKTOP_ENTRY, DIAGRAM_DOCKED_EVENT, Desktop
 from obis.app.events import EventBus
 
 TARGET = {"project": "Acme", "sessionId": "s1", "title": "Returns"}
@@ -73,3 +76,11 @@ def test_events_after_the_server_stopped_are_dropped() -> None:
     loop.close()
 
     bus.emit(DIAGRAM_DOCKED_EVENT)
+
+
+def test_the_window_belongs_to_the_installed_menu_entry(windows: list[FakeWindow]) -> None:
+    Desktop("http://app", lambda *_: None).run(on_closed=lambda: None)
+    entry = Path(__file__).parents[2] / "packaging" / "deb" / f"{DESKTOP_ENTRY}.desktop"
+    assert f"StartupWMClass={DESKTOP_ENTRY}" in entry.read_text()
+    assert QGuiApplication.desktopFileName() == DESKTOP_ENTRY
+    assert os.environ["RESOURCE_NAME"] == DESKTOP_ENTRY
