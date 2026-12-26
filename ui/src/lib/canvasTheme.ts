@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 
 /** The app's theme (the diagram canvas included), chosen in Settings. A per-computer display preference. */
-export type CanvasTheme = "light" | "dark" | "system";
+export const CANVAS_THEMES = ["system", "light", "dark", "plum", "plum-dark", "sand"] as const;
+export type CanvasTheme = (typeof CANVAS_THEMES)[number];
 
 const KEY = "canvasTheme";
 const CHANGED = "canvas-theme-changed";
 
 export function getCanvasTheme(): CanvasTheme {
   try {
-    const v = localStorage.getItem(KEY);
-    return v === "light" || v === "dark" ? v : "system";
+    const saved = localStorage.getItem(KEY);
+    return CANVAS_THEMES.find((theme) => theme === saved) ?? "system";
   } catch {
     return "system";
   }
@@ -42,8 +43,8 @@ export function useCanvasTheme(): CanvasTheme {
   return theme;
 }
 
-/** "light" or "dark" for Excalidraw, resolving "system". */
-export function useResolvedCanvasTheme(): "light" | "dark" {
+/** The chosen theme, with "system" turned into the computer's light or dark. */
+function useShownTheme(): Exclude<CanvasTheme, "system"> {
   const theme = useCanvasTheme();
   const [dark, setDark] = useState(systemDark);
   useEffect(() => {
@@ -56,9 +57,14 @@ export function useResolvedCanvasTheme(): "light" | "dark" {
   return theme === "system" ? (dark ? "dark" : "light") : theme;
 }
 
+/** What Excalidraw knows: "light" or "dark". The other themes have a light canvas. */
+export function useResolvedCanvasTheme(): "light" | "dark" {
+  return ["dark", "plum-dark"].includes(useShownTheme()) ? "dark" : "light";
+}
+
 /** Apply the theme to the whole window (its colours follow `data-theme`). */
 export function useAppTheme() {
-  const theme = useResolvedCanvasTheme();
+  const theme = useShownTheme();
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);

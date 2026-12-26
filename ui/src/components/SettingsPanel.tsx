@@ -8,7 +8,7 @@ import { useSettings } from "../app/useSettings";
 import VersionsPage from "./VersionsPage";
 import { useOdooVersions } from "../app/useOdooVersions";
 import { newestFirst } from "../lib/versions";
-import { setCanvasTheme, useCanvasTheme, type CanvasTheme } from "../lib/canvasTheme";
+import { CANVAS_THEMES, setCanvasTheme, useCanvasTheme } from "../lib/canvasTheme";
 import { setTextSize, stepTextSize, TEXT_SIZES, useTextSize } from "../lib/textSize";
 import type { EnvCheck, ProviderStatus } from "../lib/types";
 
@@ -108,17 +108,18 @@ export default function SettingsPanel({ onClose, onOpenSetup, sourceDownloads }:
                 <div className="settings-card">
                   <Row
                     label="Theme"
-                    hint="The app and the drawings. Screenshots always keep their real colours"
+                    hint="The app and the drawings. Screenshots keep their real colours, a little dimmer in the dark themes"
                   >
-                    <div className="segmented" role="radiogroup" aria-label="Theme">
-                      {(["light", "dark", "system"] as CanvasTheme[]).map((t) => (
+                    <div className="theme-choices" role="radiogroup" aria-label="Theme">
+                      {CANVAS_THEMES.map((t) => (
                         <button
                           key={t}
                           role="radio"
                           aria-checked={canvasTheme === t}
                           onClick={() => setCanvasTheme(t)}
                         >
-                          {t[0].toUpperCase() + t.slice(1)}
+                          <span className="theme-swatch" data-theme={t} aria-hidden="true" />
+                          {(t[0].toUpperCase() + t.slice(1)).replace("-", " ")}
                         </button>
                       ))}
                     </div>

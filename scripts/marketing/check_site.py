@@ -27,7 +27,7 @@ async def check_mobile(page: Page) -> list[str]:
     assert await page.get_by_role("button", name="Open navigation").evaluate(
         "e => document.activeElement === e"
     )
-    await page.locator(".hero .button").click()
+    await page.locator(".hero .button").first.click()
     await page.locator("#release-download").wait_for(state="visible")
     await page.get_by_text("Can the team edit the drawings?", exact=True).click()
     assert await page.locator("details[open]").count() == 1
@@ -42,33 +42,50 @@ async def check_mobile(page: Page) -> list[str]:
 
 async def check_tour(page: Page) -> list[str]:
     results: list[str] = []
-    await page.locator("#tour-toggle").click()
-    await page.wait_for_function("document.querySelector('video').readyState >= 2")
-    assert await page.locator("#product-tour").is_visible()
+    tour = page.locator("#product-tour")
+    assert await tour.evaluate("video => video.paused")
+    await page.get_by_role("button", name="Play the product tour").click()
+    await page.wait_for_function("!document.querySelector('video').paused")
     await page.get_by_role("button", name="Pause the product tour").click()
-    assert await page.locator("#product-tour").evaluate("video => video.paused")
+    assert await tour.evaluate("video => video.paused")
     results.append("Reduced motion starts with a poster; tour can be played and paused")
+    for clip, name in (
+        ("score", "Standard or development?"),
+        ("versions", "What changed?"),
+        ("sheet", "What will it take?"),
+        ("spec", "What do we build?"),
+        ("howto", "How do we do it?"),
+    ):
+        tab = page.get_by_role("tab", name=name)
+        await tab.click()
+        assert await tab.get_attribute("aria-selected") == "true"
+        await page.wait_for_function("document.querySelector('video').readyState >= 1")
+        assert await tour.evaluate(
+            "(video, clip) => video.currentSrc.endsWith(`obis-${clip}.mp4`)"
+            " && video.videoWidth === 1440 && video.paused",
+            clip,
+        )
+    await page.keyboard.press("ArrowDown")
+    assert await page.locator("#tab-score").evaluate("e => document.activeElement === e")
+    results.append("Each tab opens its clip, also with the arrow keys")
     await page.emulate_media(reduced_motion="no-preference")
     await page.reload()
     await page.wait_for_function("!document.querySelector('video').paused")
-    assert await page.locator("#product-tour").evaluate("video => video.muted && video.loop")
-    results.append("Tour autoplays muted and loops with normal motion preferences")
+    assert await tour.evaluate("video => video.muted")
+    await tour.evaluate("video => { video.playbackRate = 16 }")
+    await page.locator('#tab-score[aria-selected="true"]').wait_for()
+    results.append("Tour starts muted and moves on to the next clip by itself")
     return results
 
 
-async def check_media(page: Page) -> list[str]:
-    images = page.locator(".spec-parts a img")
-    assert await images.count() == 3
-    clips = page.locator("video.clip")
-    assert await clips.count() == 3
-    for clip in await clips.all():
-        await clip.scroll_into_view_if_needed()
-        assert await clip.evaluate("video => video.paused && video.controls")
-        await clip.evaluate("video => video.play()")
-        assert await clip.evaluate("video => video.videoWidth === 1440")
-    await page.wait_for_function("document.querySelector('video').readyState >= 1")
-    assert await page.locator("#product-tour").evaluate("video => video.paused")
-    return ["Three spec pictures and three clips load; nothing moves with reduced motion"]
+async def check_pictures(page: Page) -> list[str]:
+    assert await page.locator(".spec-parts a img").count() == 3
+    picture = page.locator("#theme-picture")
+    for theme in ("light", "plum", "plum-dark", "sand", "dark"):
+        await page.locator(f'.theme-picker input[value="{theme}"]').check()
+        await page.locator(f'#theme-picture[src$="obis-theme-{theme}.jpg"]').wait_for()
+        assert await picture.evaluate("image => image.decode().then(() => image.naturalWidth > 0)")
+    return ["Spec pictures load and the picker shows each of the five themes"]
 
 
 async def check(url: str, output: Path) -> None:
@@ -92,9 +109,6 @@ async def check(url: str, output: Path) -> None:
             await page.screenshot(path=str(output / f"site-{width}.png"), full_page=True)
             await page.screenshot(path=str(output / f"site-{width}-hero.png"))
             assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            await page.locator(".feature-row").first.screenshot(
-                path=str(output / f"feature-{width}.png")
-            )
             results.append(f"No horizontal overflow at {width}px")
         results.extend(await check_mobile(page))
         for target in ("privacy.html", "terms.html", "404.html"):
@@ -123,7 +137,7 @@ async def check(url: str, output: Path) -> None:
         assert await page.locator("#release-download").get_attribute("href") == asset_url
         assert "10 MB" in (await page.locator("#release-detail").inner_text())
         results.append("Published Ubuntu asset becomes the direct download, with version and size")
-        results.extend(await check_media(page))
+        results.extend(await check_pictures(page))
         await page.emulate_media(reduced_motion="reduce")
         await page.reload()
         results.extend(await check_tour(page))

@@ -31,6 +31,26 @@ describe("canvas theme", () => {
     expect(result.current).toBe("light");
   });
 
+  it("shows drawings on a light canvas in Plum and Sand", () => {
+    const { result } = renderHook(() => {
+      useAppTheme();
+      return useResolvedCanvasTheme();
+    });
+    for (const theme of ["plum", "sand"] as const) {
+      act(() => setCanvasTheme(theme));
+      expect(document.documentElement.dataset.theme).toBe(theme);
+      expect(result.current).toBe("light");
+    }
+  });
+
+  it("shows drawings on a dark canvas in both dark themes", () => {
+    const { result } = renderHook(() => useResolvedCanvasTheme());
+    for (const theme of ["dark", "plum-dark"] as const) {
+      act(() => setCanvasTheme(theme));
+      expect(result.current).toBe("dark");
+    }
+  });
+
   it("applies to the whole app, not only the diagram", () => {
     renderHook(() => useAppTheme());
     expect(document.documentElement.dataset.theme).toBe("light");

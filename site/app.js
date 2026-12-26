@@ -45,66 +45,141 @@ if (!reducedMotion.matches && "IntersectionObserver" in window) {
     .querySelectorAll(".reveal, .tagline span")
     .forEach((element, index) => {
       if (element.matches(".tagline span"))
-        element.style.setProperty("--word-delay", `${(index % 6) * 60}ms`);
+        element.style.setProperty("--word-delay", `${(index % 8) * 60}ms`);
       observer.observe(element);
     });
 }
 
-const tourToggle = document.querySelector("#tour-toggle");
-const video = document.querySelector("#product-tour");
-const poster = document.querySelector("#tour-poster");
-function showTour() {
-  video.hidden = false;
-  poster.hidden = true;
-  tourToggle.setAttribute("aria-expanded", "true");
+// Obis looks at the pointer, and blinks now and then. The look is measured
+// against the window's edges, so the eyes keep moving wherever the pointer is.
+const EYE_REACH = 40;
+const eyes = document.querySelector(".eyes");
+
+function lookAlong(pointer, centre, edge) {
+  const room = pointer < centre ? centre : edge - centre;
+  return Math.max(-1, Math.min(1, (pointer - centre) / Math.max(room, 1)));
 }
+
+if (eyes && !reducedMotion.matches) {
+  const face = eyes.closest("svg");
+  let waiting = false;
+  window.addEventListener("pointermove", ({ clientX, clientY }) => {
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(() => {
+      waiting = false;
+      const box = face.getBoundingClientRect();
+      const x = lookAlong(clientX, box.left + box.width / 2, innerWidth);
+      const y = lookAlong(clientY, box.top + box.height / 2, innerHeight);
+      const scale = EYE_REACH / Math.max(1, Math.hypot(x, y));
+      eyes.style.translate = `${x * scale}px ${y * scale}px`;
+    });
+  });
+}
+
+const tour = document.querySelector("#product-tour");
+const tourPanel = document.querySelector("#tour");
+const tourToggle = document.querySelector("#tour-toggle");
+const tourTabs = [...document.querySelectorAll('.questions [role="tab"]')];
+// The clips follow each other until the visitor picks one: that one then repeats.
+let picked = false;
+
+const currentTab = () =>
+  tourTabs.find((tab) => tab.getAttribute("aria-selected") === "true");
+
+function showProgress() {
+  const part = tour.duration ? tour.currentTime / tour.duration : 0;
+  currentTab().style.setProperty("--progress", part);
+}
+
 function updateTourControl() {
-  tourToggle.textContent = video.paused
-    ? "▷ Play the product tour"
+  tourToggle.textContent = tour.paused
+    ? "Play the product tour"
     : "Pause the product tour";
 }
-async function playTour() {
-  showTour();
-  try {
-    await video.play();
-  } catch {
-    video.controls = true;
+
+function openTab(tab, play) {
+  for (const other of tourTabs) {
+    const selected = other === tab;
+    other.setAttribute("aria-selected", String(selected));
+    other.tabIndex = selected ? 0 : -1;
+    other.style.setProperty("--progress", 0);
   }
+  tourPanel.setAttribute("aria-labelledby", tab.id);
+  tour.setAttribute("aria-label", tab.dataset.label);
+  tour.poster = `assets/obis-${tab.dataset.clip}-poster.jpg`;
+  tour.src = `assets/obis-${tab.dataset.clip}.mp4`;
+  if (play) tour.play().catch(() => {});
   updateTourControl();
 }
-if (video && tourToggle && poster) {
-  video.addEventListener("play", updateTourControl);
-  video.addEventListener("pause", updateTourControl);
-  tourToggle.addEventListener("click", () => {
-    if (video.paused || video.hidden) playTour();
-    else video.pause();
-  });
-  if (!reducedMotion.matches) playTour();
-  else {
-    video.autoplay = false;
-    video.pause();
-  }
+
+function pickTab(tab) {
+  picked = true;
+  openTab(tab, !reducedMotion.matches);
 }
 
-const clips = document.querySelectorAll(".clip");
-if ("IntersectionObserver" in window) {
-  const watcher = new IntersectionObserver(
-    (entries) => {
-      for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting) target.pause();
-        else if (!reducedMotion.matches) target.play().catch(() => {});
+if (tour && tourToggle && tourTabs.length) {
+  // With the script running, the button below the window plays and pauses.
+  tour.controls = false;
+  tour.addEventListener("play", updateTourControl);
+  tour.addEventListener("pause", updateTourControl);
+  tour.addEventListener("timeupdate", showProgress);
+  tour.addEventListener("ended", () => {
+    const next =
+      tourTabs[(tourTabs.indexOf(currentTab()) + 1) % tourTabs.length];
+    openTab(picked ? currentTab() : next, true);
+  });
+  tourToggle.addEventListener("click", () => {
+    if (tour.paused) tour.play().catch(() => {});
+    else tour.pause();
+  });
+  tourTabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => pickTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[
+        event.key
+      ];
+      if (!step) return;
+      event.preventDefault();
+      const next = tourTabs[(index + step + tourTabs.length) % tourTabs.length];
+      pickTab(next);
+      next.focus();
+    });
+  });
+  // Out of view it only costs battery. A pause by the visitor stays a pause.
+  let resume = !reducedMotion.matches;
+  new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting) {
+        if (resume) tour.play().catch(() => {});
+        resume = false;
+      } else if (!tour.paused) {
+        resume = true;
+        tour.pause();
       }
     },
-    { threshold: 0.5 },
-  );
-  clips.forEach((clip) => watcher.observe(clip));
+    { threshold: 0.2 },
+  ).observe(tour);
+  reducedMotion.addEventListener("change", (event) => {
+    if (event.matches) tour.pause();
+  });
 }
 
-reducedMotion.addEventListener("change", (event) => {
-  if (!event.matches) return;
-  video?.pause();
-  clips.forEach((clip) => clip.pause());
-});
+const themePicture = document.querySelector("#theme-picture");
+async function showTheme(choice) {
+  const picture = new Image();
+  picture.src = `assets/obis-theme-${choice.value}.jpg`;
+  await picture.decode().catch(() => {});
+  if (!choice.checked) return;
+  const name = choice.closest("label").textContent.trim();
+  themePicture.src = picture.src;
+  themePicture.alt = `A discount approval spec open in Obis with the ${name} theme`;
+}
+document
+  .querySelectorAll(".theme-picker input")
+  .forEach((choice) =>
+    choice.addEventListener("change", () => showTheme(choice)),
+  );
 
 async function showRelease() {
   const status = document.querySelector("#release-status");
@@ -154,7 +229,7 @@ async function showRelease() {
       return;
     }
     link.href = installer.browser_download_url;
-    link.textContent = "Download Obis for Ubuntu ↗";
+    link.textContent = "Download Obis for Ubuntu";
     status.textContent =
       typeof release.tag_name === "string"
         ? `Obis ${release.tag_name}`
@@ -164,7 +239,7 @@ async function showRelease() {
       : "";
     detail.textContent = `64 bit Ubuntu installer${size}. Open the downloaded file to install.`;
     document.querySelector(".hero-platform").textContent =
-      "For Ubuntu · 64 bit · Desktop installer";
+      `For 64 bit Ubuntu${size}. Bring your AI account.`;
   } catch {
     status.textContent = "Check the release page for the installer";
     detail.textContent =

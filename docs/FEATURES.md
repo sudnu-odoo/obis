@@ -159,7 +159,7 @@ Backend events the UI listens to: `chat-event` (kinds `text_delta`,
 - [ ] The drawing reloads when the AI changes it. A failed save or load is reported. <sub>`load_scene`</sub>
 - [ ] Text in a box wraps, and the box grows to fit its label. <sub>—</sub>
 - [ ] The drawing can be exported as PNG or `.excalidraw`, through a native save dialog. <sub>`write_file`</sub>
-- [ ] The canvas theme (Light, Dark or System, light by default) is remembered and applies at once. On the dark canvas, screenshots keep about their real colours. <sub>localStorage `canvasTheme`</sub>
+- [ ] The canvas theme (System, Light, Dark, Plum, Plum dark or Sand; System by default) is remembered and applies at once. On the dark canvas, screenshots keep about their real colours. <sub>localStorage `canvasTheme`</sub>
 
 ## 9. Separate diagram window
 
@@ -242,7 +242,7 @@ AI, and mistakes come back as readable tool errors.
 ## 14. Settings and Odoo versions
 
 - [ ] Settings opens and closes from ⚙ in the sidebar. Each change is saved at once, without a Save button. <sub>`get_settings`, `save_settings`</sub>
-- [ ] **General**: the default Odoo version and demo data for new databases, the theme (Light, Dark or System), the text size, and **Open setup**. A broken settings file is moved aside as `settings.json.bad` and the defaults are used. <sub>`get_settings`, `save_settings`</sub>
+- [ ] **General**: the default Odoo version and demo data for new databases, the theme (System, Light, Dark, Plum, Plum dark or Sand), the text size, and **Open setup**. A broken settings file is moved aside as `settings.json.bad` and the defaults are used. <sub>`get_settings`, `save_settings`</sub>
 - [ ] **AI services** lists each service as connected, or with a **Log in** button. <sub>`provider_status`, `login_provider`</sub>
 - [ ] **Odoo versions** lists the versions on this computer at once, with their editions, size, last update and folders. The versions published on GitHub load next to them. The page says when GitHub cannot be reached, and the list scrolls. <sub>`odoo_versions`, `odoo_published_versions`</sub>
 - [ ] A version can be updated now or removed. Versions older than a week are updated quietly at start. Folders the person linked are never changed. <sub>`update_odoo_version`, `remove_odoo_version`, startup</sub>

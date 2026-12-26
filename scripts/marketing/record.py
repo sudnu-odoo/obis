@@ -3,7 +3,7 @@
 Start the app on that workspace first, never on a real one:
 
     OBIS_WORKSPACE=<demo workspace> .venv/bin/obis --server-only --port 1470
-    .venv/bin/python scripts/marketing/record.py [clip ...]
+    .venv/bin/python scripts/marketing/record.py [clip ... | themes]
 
 The conversations, drawings and sheet are real output saved in the workspace; the wait for
 the assistant is cut. Nothing is sent to an assistant while recording.
@@ -17,13 +17,16 @@ import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from playwright.async_api import FloatRect, Page, async_playwright
+from playwright.async_api import Browser, FloatRect, Page, async_playwright
 
 ASSETS = Path(__file__).resolve().parents[2] / "docs/assets"
 FPS = 12
 WIDTH, HEIGHT = 1440, 900
 # Reading clips use a smaller window, so the text stays readable in half a README column.
-WINDOWS = {"versions": (1120, 700), "howto": (1120, 700)}
+WINDOWS = {"versions": (1120, 700), "howto": (1120, 700), "score": (1120, 700)}
+# The website is dark, so its clips are too.
+CLIP_THEME = "dark"
+THEMES = ("light", "dark", "plum", "sand", "plum-dark")
 
 # The plan usage in the corner is the recording person's own account.
 PREPARE = """
@@ -198,6 +201,8 @@ async def _widen_panel(film: Film) -> None:
     await mouse.down()
     await mouse.move(400, 450, steps=6)
     await mouse.up()
+    # Away from the bar, which is coloured while the mouse is on it.
+    await mouse.move(1000, 60)
     await film.page.wait_for_timeout(600)
 
 
@@ -237,26 +242,42 @@ async def spec(film: Film) -> None:
 
 async def versions(film: Film) -> None:
     await film.hold(0.4)
-    await film.write("What changed in Sales between 16.0 and 20.0?")
+    await film.write("What changed for quotations and discounts between Odoo 16 and 20?")
     await film.hold(0.5)
-    await film.open("Odoo 20 upgrade", "Sales: quotations")
+    await film.open("Odoo 20 upgrade", "What changed for quotations")
     await film.read_from_top()
-    await film.hold(2.6)
+    await film.hold(2.0)
     await film.move(700, 350, 0.4)
-    await film.wheel(330, 1.8)
-    await film.hold(2.6)
-    await film.wheel(900, 2.0)
+    await film.wheel(360, 1.8)
+    await film.hold(3.0)
+    await film.wheel(640, 2.0)
     await film.hold(3.0)
 
 
 async def howto(film: Film) -> None:
     await film.hold(0.4)
-    await film.write("How do we ask for a 30% deposit?")
+    await film.write("How do we ask for a 30% deposit on a quotation in Odoo 20?")
     await film.hold(0.5)
-    await film.open("Atelier Rossi", "Deposit of 30%")
-    await film.hold(3.2)
-    await film.open("Bakker Logistics", "Barcode returns")
+    await film.open("Atelier Rossi", "How do we ask")
+    await film.read_from_top()
+    await film.hold(3.0)
+    await film.move(700, 350, 0.4)
+    await film.wheel(330, 1.8)
     await film.hold(3.4)
+
+
+async def score(film: Film) -> None:
+    await film.hold(0.4)
+    await film.write("Which of these needs are standard, configuration or development?")
+    await film.hold(0.5)
+    await film.open("Bakker Logistics", "Which of these needs")
+    await film.read_from_top()
+    await film.hold(2.2)
+    await film.move(700, 350, 0.4)
+    await film.wheel(330, 1.8)
+    await film.hold(3.6)
+    await film.wheel(460, 1.8)
+    await film.hold(2.8)
 
 
 async def sheet(film: Film) -> None:
@@ -280,6 +301,7 @@ CLIPS: dict[str, Callable[[Film], Awaitable[None]]] = {
     "spec": spec,
     "versions": versions,
     "howto": howto,
+    "score": score,
     "sheet": sheet,
 }
 
@@ -290,7 +312,7 @@ def _encode(frames: Path, name: str) -> None:
     # Close-ups are smaller pictures than the whole window.
     video = [
         "-vf",
-        f"scale={WIDTH}:{HEIGHT}:flags=lanczos",
+        f"scale={WIDTH}:{HEIGHT}:flags=lanczos:in_range=full:out_range=tv:out_color_matrix=bt709",
         "-c:v",
         "libx264",
         "-crf",
@@ -299,6 +321,11 @@ def _encode(frames: Path, name: str) -> None:
         "slow",
         "-pix_fmt",
         "yuv420p",
+        # Browsers guess these when they are missing, and then show grey as black.
+        "-color_range",
+        "tv",
+        "-colorspace",
+        "bt709",
     ]
     target = str(ASSETS / f"obis-{name}")
     subprocess.run(
@@ -314,33 +341,67 @@ def _encode(frames: Path, name: str) -> None:
     subprocess.run([*ffmpeg[:4], *still, f"{target}-poster.jpg"], check=True)
 
 
+async def _app(browser: Browser, url: str, size: tuple[int, int], theme: str) -> Page:
+    width, height = size
+    context = await browser.new_context(
+        viewport={"width": width, "height": height}, device_scale_factor=2, color_scheme="light"
+    )
+    await context.add_init_script(f"localStorage.setItem('canvasTheme', '{theme}')")
+    page = await context.new_page()
+    await page.goto(url)
+    await page.get_by_text("What do you need?").wait_for()
+    await page.evaluate(PREPARE)
+    return page
+
+
+async def themes(browser: Browser, url: str) -> None:
+    """The same spec in every theme, as obis-theme-<name>.jpg."""
+
+    async def one(theme: str) -> None:
+        page = await _app(browser, url, (WIDTH, HEIGHT), theme)
+        with tempfile.TemporaryDirectory(prefix="obis-theme-") as folder:
+            film = Film(page, Path(folder))
+            await film.open("Nordwind Tools", "Discount approval")
+            await page.get_by_role("button", name="Open drawing").last.click()
+            await _widen_panel(film)
+            await page.wait_for_timeout(5000)
+            await film.read_from_top()
+            await film.look(0.1, drawing=(-3000, 2950, 5540))
+            await page.evaluate("document.getElementById('demo-cursor').remove()")
+            shot = await page.screenshot(type="jpeg", quality=72)
+            (ASSETS / f"obis-theme-{theme}.jpg").write_bytes(shot)
+
+    await asyncio.gather(*(one(theme) for theme in THEMES))
+    pictures = [part for theme in THEMES[:4] for part in ("-i", f"{ASSETS}/obis-theme-{theme}.jpg")]
+    # The README has no theme picker, so it shows the first four in one picture.
+    grid = "[0][1]hstack[top];[2][3]hstack[bottom];[top][bottom]vstack,scale=1920:-1:flags=lanczos"
+    target = ["-filter_complex", grid, "-frames:v", "1", "-q:v", "4", f"{ASSETS}/obis-themes.jpg"]
+    await asyncio.to_thread(
+        subprocess.run, ["ffmpeg", "-y", "-loglevel", "error", *pictures, *target], check=True
+    )
+    print("themes recorded")
+
+
 async def record(url: str, names: list[str]) -> None:
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(channel="chrome")
 
         async def one(name: str) -> None:
-            width, height = WINDOWS.get(name, (WIDTH, HEIGHT))
-            context = await browser.new_context(
-                viewport={"width": width, "height": height},
-                device_scale_factor=2,
-                color_scheme="light",
-            )
-            page = await context.new_page()
-            await page.goto(url)
-            await page.get_by_text("What do you need?").wait_for()
-            await page.evaluate(PREPARE)
+            page = await _app(browser, url, WINDOWS.get(name, (WIDTH, HEIGHT)), CLIP_THEME)
             with tempfile.TemporaryDirectory(prefix="obis-clip-") as folder:
                 await CLIPS[name](Film(page, Path(folder)))
                 await asyncio.to_thread(_encode, Path(folder), name)
             print(name, "recorded")
 
-        await asyncio.gather(*(one(name) for name in names))
+        await asyncio.gather(*(one(name) for name in names if name in CLIPS))
+        if "themes" in names:
+            await themes(browser, url)
         await browser.close()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("clips", nargs="*", choices=[*CLIPS, []], default=[])
+    parser.add_argument("clips", nargs="*", choices=[*CLIPS, "themes", []], default=[])
     parser.add_argument("--url", default="http://127.0.0.1:1470/?token=dev")
     chosen = parser.parse_args()
-    asyncio.run(record(chosen.url, chosen.clips or list(CLIPS)))
+    asyncio.run(record(chosen.url, chosen.clips or [*CLIPS, "themes"]))

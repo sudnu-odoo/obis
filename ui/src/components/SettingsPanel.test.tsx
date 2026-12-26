@@ -140,6 +140,8 @@ describe("SettingsPanel", () => {
     expect(theme.querySelector('[aria-checked="true"]')).toHaveTextContent("System");
     await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(localStorage.getItem("canvasTheme")).toBe("dark");
+    await userEvent.click(screen.getByRole("radio", { name: "Plum dark" }));
+    expect(localStorage.getItem("canvasTheme")).toBe("plum-dark");
     expect(screen.getByText(/keep their real colours/)).toBeInTheDocument();
   });
 });

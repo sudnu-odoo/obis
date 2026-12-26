@@ -3,26 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#714b67" />
-    <title>Obis: Odoo development specs on real screens</title>
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>Obis: the business assistant for Odoo teams</title>
     <meta
       name="description"
-      content="Describe a change and get a development spec drawn on real Odoo screens. Compare versions, find out how to do it in Odoo and fill in the RFP &amp; GAP sheet."
+      content="Ask how to do something in Odoo, sort a client's needs into standard, configuration and development, estimate the days and get the spec drawn on real screens."
     />
     <link rel="canonical" href="https://sudnu-odoo.github.io/obis/" />
     <meta property="og:type" content="website" />
     <meta
       property="og:title"
-      content="Obis: Odoo development specs on real screens"
+      content="Obis: the business assistant for Odoo teams"
     />
     <meta
       property="og:description"
-      content="Describe a change and get a development spec drawn on real Odoo screens."
+      content="Know what Odoo can do, and what to build."
     />
     <meta property="og:url" content="https://sudnu-odoo.github.io/obis/" />
     <meta
       property="og:image"
-      content="https://sudnu-odoo.github.io/obis/assets/obis-spec-poster.jpg"
+      content="https://sudnu-odoo.github.io/obis/assets/obis-score-poster.jpg"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/obis-icon.svg" type="image/svg+xml" />
@@ -51,77 +51,332 @@
         <span></span><span></span>
       </button>
       <nav id="nav-links" aria-label="Main navigation">
+        <a class="title-4" href="#gap">Estimates</a>
         <a class="title-4" href="#specs">Specs</a>
         <a class="title-4" href="#features">More features</a>
+        <a class="title-4" href="#themes">Themes</a>
         <a class="title-4" href="#getting-started">Getting started</a>
         <a class="title-4" href="https://github.com/sudnu-odoo/obis">GitHub</a>
-        <a class="button button-sm" href="#download">Get Obis for Ubuntu</a>
+        <a class="button button-sm" href="#download">Get Obis</a>
       </nav>
     </header>
     <main id="main">
       <section class="hero container" aria-labelledby="hero-title">
-        <p class="eyebrow caption-1">For Odoo consultants and business analysts</p>
-        <h1 id="hero-title" class="heading-1">
-          Odoo development specs, drawn on real screens.
-        </h1>
-        <p class="hero-description title-2">
-          Describe what the client needs. Obis takes the screens in your Odoo
-          version and marks every new field, button and rule on them, ready for
-          your developers.
-        </p>
-        <a class="button button-md" href="#download"
-          >Get Obis for Ubuntu <span aria-hidden="true">↗</span></a
-        >
-        <p class="caption-2 muted hero-platform">
-          For Ubuntu · 64 bit · Bring your AI account
-        </p>
-        <figure class="product-window">
-          <img
-            id="tour-poster"
-            src="assets/obis-spec-poster.jpg"
-            width="1440"
-            height="900"
-            fetchpriority="high"
-            alt="A discount approval spec open in Obis, with notes and arrows on Odoo quotations"
+        <div class="hero-copy">
+          <h1 id="hero-title" class="display">
+            Know what Odoo can do. <span class="soft">And what to build.</span>
+          </h1>
+          <p class="hero-description title-1">
+            Obis is the business assistant for Odoo teams. It answers how things
+            work, sorts a client's needs into standard, configuration and
+            development, estimates the days and draws the spec.
+          </p>
+          <div class="actions">
+            <a class="button button-md" href="#download"
+              ><svg class="icon" viewBox="0 0 256 256" aria-hidden="true">
+                <path
+                  d="M128 40v112M80 104l48 48 48-48M40 168v40h176v-40"
+                /></svg
+              >Get Obis for Ubuntu</a
+            >
+            <a
+              class="button button-quiet button-md"
+              href="https://github.com/sudnu-odoo/obis"
+              >View on GitHub</a
+            >
+          </div>
+          <p class="caption-2 muted hero-platform">
+            For 64 bit Ubuntu. Bring your AI account.
+          </p>
+        </div>
+        <svg class="face" viewBox="0 0 512 512" aria-hidden="true">
+          <rect width="512" height="512" rx="116" fill="#714B67" />
+          <path
+            fill="#FFFFFF"
+            fill-rule="evenodd"
+            d="M54 256a202 202 0 1 0 404 0a202 202 0 1 0 -404 0ZM124 256a132 132 0 1 0 264 0a132 132 0 1 0 -264 0Z"
           />
-          <video
-            id="product-tour"
-            hidden
-            controls
-            muted
-            playsinline
-            autoplay
-            loop
-            preload="metadata"
-            width="1440"
-            height="900"
-            poster="assets/obis-spec-poster.jpg"
-            aria-label="From a request to a finished spec: fields, a blocked confirmation, the approver's view and test cases"
+          <defs>
+            <clipPath id="face-f1">
+              <circle cx="256" cy="256" r="132" />
+            </clipPath>
+          </defs>
+          <g clip-path="url(#face-f1)">
+            <circle cx="256" cy="256" r="133" fill="#67435D" />
+            <circle cx="247" cy="242" r="132" fill="#714B67" />
+          </g>
+          <g class="eyes">
+            <g transform="translate(-30 4)">
+              <defs>
+                <clipPath id="face-e10">
+                  <path
+                    d="M279.92 209.39C279.51 206.86 279.13 204.28 278.15 201.91C277.16 199.53 275.77 197.29 274.1 195.34C272.43 193.38 270.43 191.66 268.25 190.29C266.08 188.93 263.67 187.89 261.19 187.23C258.72 186.58 256.12 186.3 253.57 186.42C251.02 186.54 248.46 187.050 246.06 187.92C243.65 188.8 241.35 190.06 239.32 191.61C237.27 193.17 235.44 195.06 233.97 197.16C232.49 199.27 231.31 201.62 230.56 204.08C229.8 206.52 229.67 209.13 229.49 211.68C229.24 215.29 229.69 218.91 229.81 222.52C229.94 226.19 230.09 229.85 230.26 233.52C230.43 237.22 230.62 240.92 230.84 244.630C231.05 248.35 230.95 252.11 231.53 255.79C231.95 258.42 232.33 261.11 233.31 263.59C234.3 266.06 235.68 268.41 237.36 270.46C239.02 272.5 241.01 274.3 243.21 275.74C245.38 277.16 247.78 278.27 250.28 278.96C252.74 279.64 255.34 279.94 257.9 279.82C260.45 279.71 263.01 279.17 265.41 278.27C267.83 277.36 270.12 276.03 272.15 274.43C274.21 272.79 276.03 270.81 277.5 268.64C278.99 266.43 280.15 263.98 280.9 261.43C281.66 258.87 281.79 256.16 281.96 253.49C282.21 249.77 281.77 246.04 281.64 242.31C281.51 238.61 281.36 234.9 281.19 231.2C281.02 227.53 280.83 223.87 280.62 220.21C280.41 216.6 280.51 212.95 279.92 209.39Z"
+                  />
+                </clipPath>
+                <clipPath id="face-e11">
+                  <path
+                    d="M362.66 211.68C362.11 209.11 361.54 206.51 360.52 204.08C359.49 201.63 358.15 199.29 356.55 197.16C355.01 195.11 353.22 193.2 351.2 191.61C349.32 190.13 347.25 188.8 345.02 187.92C342.96 187.11 340.77 186.51 338.57 186.42C336.51 186.33 334.38 186.57 332.43 187.23C330.5 187.89 328.68 188.96 327.13 190.29C325.51 191.69 324.19 193.46 323.16 195.34C322.04 197.36 321.35 199.63 320.93 201.91C320.47 204.36 320.66 206.9 320.71 209.39C320.78 213.01 321.42 216.6 321.7 220.21C321.98 223.87 322.21 227.53 322.38 231.2C322.55 234.9 322.66 238.61 322.73 242.31C322.79 246.04 322.49 249.77 322.75 253.49C322.93 256.15 323.02 258.85 323.68 261.43C324.32 263.93 325.26 266.39 326.56 268.64C327.77 270.75 329.24 272.76 331.03 274.43C332.69 275.97 334.57 277.35 336.65 278.27C338.61 279.14 340.75 279.71 342.89 279.82C345.02 279.94 347.2 279.62 349.23 278.96C351.35 278.27 353.34 277.11 355.1 275.74C356.99 274.28 358.59 272.43 359.95 270.46C361.39 268.37 362.48 266.01 363.27 263.59C364.1 261.08 364.39 258.42 364.7 255.79C365.13 252.09 364.98 248.35 364.99 244.63C365 240.92 364.92 237.22 364.74 233.52C364.57 229.85 364.32 226.18 363.97 222.52C363.62 218.9 363.42 215.24 362.66 211.68Z"
+                  />
+                </clipPath>
+              </defs>
+              <path
+                fill="#83DDE2"
+                d="M279.92 209.39C279.51 206.86 279.13 204.28 278.15 201.91C277.16 199.53 275.77 197.29 274.1 195.34C272.43 193.38 270.43 191.66 268.25 190.29C266.08 188.93 263.67 187.89 261.19 187.23C258.72 186.58 256.12 186.3 253.57 186.42C251.02 186.54 248.46 187.05 246.06 187.92C243.65 188.8 241.35 190.06 239.32 191.61C237.27 193.17 235.44 195.06 233.97 197.16C232.49 199.27 231.31 201.62 230.56 204.08C229.8 206.52 229.67 209.13 229.49 211.68C229.24 215.29 229.69 218.91 229.81 222.52C229.94 226.19 230.09 229.85 230.26 233.52C230.43 237.22 230.62 240.92 230.84 244.63C231.05 248.35 230.95 252.11 231.53 255.79C231.95 258.42 232.33 261.11 233.31 263.59C234.3 266.06 235.68 268.41 237.36 270.46C239.02 272.5 241.01 274.3 243.21 275.74C245.38 277.16 247.78 278.27 250.28 278.96C252.74 279.64 255.34 279.94 257.9 279.82C260.45 279.71 263.01 279.17 265.41 278.27C267.83 277.36 270.12 276.03 272.15 274.43C274.21 272.79 276.03 270.81 277.5 268.64C278.99 266.43 280.15 263.98 280.9 261.43C281.66 258.87 281.79 256.16 281.96 253.49C282.21 249.77 281.77 246.04 281.64 242.31C281.51 238.61 281.36 234.9 281.19 231.2C281.02 227.53 280.83 223.87 280.62 220.21C280.41 216.6 280.51 212.95 279.92 209.39Z"
+              />
+              <g clip-path="url(#face-e10)">
+                <path
+                  transform="translate(-5 -6)"
+                  fill="#B5F3F5"
+                  d="M279.92 209.39C279.51 206.86 279.13 204.28 278.15 201.91C277.16 199.53 275.77 197.29 274.1 195.34C272.43 193.38 270.43 191.66 268.25 190.29C266.08 188.93 263.67 187.89 261.19 187.23C258.72 186.58 256.12 186.3 253.57 186.42C251.02 186.54 248.46 187.05 246.06 187.92C243.65 188.8 241.35 190.06 239.32 191.61C237.27 193.17 235.44 195.06 233.97 197.16C232.49 199.27 231.31 201.62 230.56 204.08C229.8 206.52 229.67 209.13 229.49 211.68C229.24 215.29 229.69 218.91 229.81 222.52C229.94 226.19 230.09 229.85 230.26 233.52C230.43 237.22 230.62 240.92 230.84 244.63C231.05 248.35 230.95 252.11 231.53 255.79C231.95 258.42 232.33 261.11 233.31 263.59C234.3 266.06 235.68 268.41 237.36 270.46C239.02 272.5 241.01 274.3 243.21 275.74C245.38 277.16 247.78 278.27 250.28 278.96C252.74 279.64 255.34 279.94 257.9 279.82C260.45 279.71 263.01 279.17 265.41 278.27C267.83 277.36 270.12 276.03 272.15 274.43C274.21 272.79 276.03 270.81 277.5 268.64C278.99 266.43 280.15 263.98 280.9 261.43C281.66 258.87 281.79 256.16 281.96 253.49C282.21 249.77 281.77 246.04 281.64 242.31C281.51 238.61 281.36 234.9 281.19 231.2C281.02 227.53 280.83 223.87 280.62 220.21C280.41 216.6 280.51 212.95 279.92 209.39Z"
+                />
+              </g>
+              <path
+                fill="#83DDE2"
+                d="M362.66 211.68C362.11 209.11 361.54 206.51 360.52 204.08C359.49 201.63 358.15 199.29 356.55 197.16C355.01 195.11 353.22 193.2 351.2 191.61C349.32 190.13 347.25 188.8 345.02 187.92C342.96 187.11 340.77 186.51 338.57 186.42C336.51 186.33 334.38 186.57 332.43 187.23C330.5 187.89 328.68 188.96 327.13 190.29C325.51 191.69 324.19 193.46 323.16 195.34C322.04 197.36 321.35 199.63 320.93 201.91C320.47 204.36 320.66 206.9 320.71 209.39C320.78 213.01 321.42 216.6 321.7 220.21C321.98 223.87 322.21 227.53 322.38 231.2C322.55 234.9 322.66 238.61 322.73 242.31C322.79 246.04 322.49 249.77 322.75 253.49C322.93 256.15 323.02 258.85 323.68 261.43C324.32 263.93 325.26 266.39 326.56 268.64C327.77 270.75 329.24 272.76 331.030 274.43C332.69 275.97 334.57 277.35 336.65 278.27C338.61 279.14 340.75 279.71 342.89 279.82C345.02 279.94 347.2 279.62 349.23 278.96C351.35 278.27 353.34 277.11 355.1 275.74C356.99 274.28 358.59 272.43 359.95 270.46C361.39 268.37 362.48 266.01 363.27 263.59C364.1 261.08 364.39 258.42 364.7 255.79C365.13 252.09 364.98 248.35 364.99 244.63C365 240.92 364.92 237.22 364.74 233.52C364.57 229.85 364.32 226.18 363.97 222.52C363.62 218.9 363.42 215.24 362.66 211.68Z"
+              />
+              <g clip-path="url(#face-e11)">
+                <path
+                  transform="translate(-5 -6)"
+                  fill="#B5F3F5"
+                  d="M362.66 211.68C362.11 209.11 361.54 206.51 360.52 204.08C359.49 201.63 358.15 199.29 356.55 197.16C355.01 195.11 353.22 193.2 351.2 191.61C349.32 190.13 347.25 188.8 345.02 187.92C342.96 187.11 340.77 186.51 338.57 186.42C336.51 186.33 334.38 186.57 332.43 187.23C330.5 187.89 328.68 188.96 327.13 190.29C325.51 191.69 324.19 193.46 323.16 195.34C322.04 197.36 321.35 199.63 320.93 201.91C320.47 204.36 320.66 206.9 320.71 209.39C320.78 213.01 321.42 216.6 321.7 220.21C321.98 223.87 322.21 227.53 322.38 231.2C322.55 234.9 322.66 238.61 322.73 242.31C322.79 246.04 322.49 249.77 322.75 253.49C322.93 256.15 323.02 258.85 323.68 261.43C324.32 263.93 325.26 266.39 326.56 268.64C327.77 270.75 329.24 272.76 331.03 274.43C332.69 275.97 334.57 277.35 336.65 278.27C338.61 279.14 340.75 279.71 342.89 279.82C345.02 279.94 347.2 279.62 349.23 278.96C351.35 278.27 353.34 277.11 355.1 275.74C356.99 274.28 358.59 272.43 359.95 270.46C361.39 268.37 362.48 266.01 363.27 263.59C364.1 261.08 364.39 258.42 364.7 255.79C365.13 252.09 364.98 248.35 364.99 244.63C365 240.92 364.92 237.22 364.74 233.52C364.57 229.85 364.32 226.18 363.97 222.52C363.62 218.9 363.42 215.24 362.66 211.68Z"
+                />
+              </g>
+            </g>
+            <ellipse
+              cx="217"
+              cy="212"
+              rx="5.5"
+              ry="9.5"
+              transform="rotate(3 217 212)"
+              fill="#FFFFFF"
+              fill-opacity=".85"
+            />
+            <ellipse
+              cx="304"
+              cy="210"
+              rx="4"
+              ry="8.5"
+              transform="rotate(-7 304 210)"
+              fill="#FFFFFF"
+              fill-opacity=".85"
+            />
+          </g>
+        </svg>
+      </section>
+
+      <section class="ask container" aria-label="Questions Obis answers">
+        <div
+          class="questions"
+          role="tablist"
+          aria-label="Questions"
+          aria-orientation="vertical"
+        >
+          <button
+            id="tab-howto"
+            class="question"
+            type="button"
+            role="tab"
+            aria-controls="tour"
+            aria-selected="true"
+            data-clip="howto"
+            data-label="Steps and menu paths for asking a 30% deposit in Odoo 20"
           >
-            <source src="assets/obis-spec.mp4" type="video/mp4" />
-            Your browser cannot play this video.
-            <a href="assets/obis-spec.mp4">Download the product tour.</a>
-          </video>
+            <span class="title-3">How do we do it?</span
+            ><span class="caption-2">How do we ask for a 30% deposit?</span
+            ><span class="tab-progress" aria-hidden="true"></span>
+          </button>
+          <button
+            id="tab-score"
+            class="question"
+            type="button"
+            role="tab"
+            aria-controls="tour"
+            aria-selected="false"
+            tabindex="-1"
+            data-clip="score"
+            data-label="Six needs scored as standard, configuration or development, with the days"
+          >
+            <span class="title-3">Standard or development?</span
+            ><span class="caption-2"
+              >Which of these six needs are standard?</span
+            ><span class="tab-progress" aria-hidden="true"></span>
+          </button>
+          <button
+            id="tab-versions"
+            class="question"
+            type="button"
+            role="tab"
+            aria-controls="tour"
+            aria-selected="false"
+            tabindex="-1"
+            data-clip="versions"
+            data-label="Quotations and discounts compared between Odoo 16 and 20"
+          >
+            <span class="title-3">What changed?</span
+            ><span class="caption-2"
+              >What is different between Odoo 16 and 20?</span
+            ><span class="tab-progress" aria-hidden="true"></span>
+          </button>
+          <button
+            id="tab-sheet"
+            class="question"
+            type="button"
+            role="tab"
+            aria-controls="tour"
+            aria-selected="false"
+            tabindex="-1"
+            data-clip="sheet"
+            data-label="An RFP and GAP workbook with one line per client need"
+          >
+            <span class="title-3">What will it take?</span
+            ><span class="caption-2"
+              >Fill in the RFP &amp; GAP sheet for this request.</span
+            ><span class="tab-progress" aria-hidden="true"></span>
+          </button>
+          <button
+            id="tab-spec"
+            class="question"
+            type="button"
+            role="tab"
+            aria-controls="tour"
+            aria-selected="false"
+            tabindex="-1"
+            data-clip="spec"
+            data-label="A finished spec: fields, a blocked confirmation, the approver's view and test cases"
+          >
+            <span class="title-3">What do we build?</span
+            ><span class="caption-2"
+              >Draw the spec for the discount approval.</span
+            ><span class="tab-progress" aria-hidden="true"></span>
+          </button>
+        </div>
+        <figure class="product-window">
+          <div id="tour" role="tabpanel" aria-labelledby="tab-howto">
+            <video
+              id="product-tour"
+              controls
+              muted
+              playsinline
+              preload="metadata"
+              width="1440"
+              height="900"
+              poster="assets/obis-howto-poster.jpg"
+              aria-label="Steps and menu paths for asking a 30% deposit in Odoo 20"
+            >
+              <source src="assets/obis-howto.mp4" type="video/mp4" />
+              Your browser cannot play this video.
+              <a href="assets/obis-howto.mp4">Download the product tour.</a>
+            </video>
+          </div>
           <figcaption class="window-caption">
             <span class="caption-2 muted"
-              >Made-up company, real saved spec. The wait for the assistant is
-              cut.</span
-            ><button
+              >Made-up companies, real answers. The wait is cut.</span
+            >
+            <button
               id="tour-toggle"
               class="text-button button-sm"
               type="button"
               aria-controls="product-tour"
-              aria-expanded="false"
             >
-              <span aria-hidden="true">▷</span> Play the product tour
+              Play the product tour
             </button>
           </figcaption>
         </figure>
-        <p class="provider-line caption-2">
-          Use the assistant you already have
-          <span class="title-4"
-            >Claude Code <b>·</b> Codex <b>·</b> Antigravity</span
-          >
+        <div class="providers">
+          <p class="title-3 muted">Works with the assistant you already have</p>
+          <ul class="title-1">
+            <li>Claude Code</li>
+            <li>Codex</li>
+            <li>Antigravity</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="gap" class="container section" aria-labelledby="gap-title">
+        <div class="split reveal">
+          <h2 id="gap-title" class="heading-2">
+            Six needs, sorted. <br /><span class="soft"
+              >One needs development.</span
+            >
+          </h2>
+          <p class="title-1 muted">
+            A client sends a list. Obis checks each line in your Odoo version
+            and tells you what is there, what to set up and what to build.
+          </p>
+        </div>
+        <div class="card scores reveal">
+          <table>
+            <caption class="sr-only">
+              Needs of a made-up wholesaler, scored for Odoo 20
+            </caption>
+            <thead class="caption-2">
+              <tr>
+                <th scope="col">What the client asks</th>
+                <th scope="col">Score in Odoo 20</th>
+                <th scope="col">Days</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  Purchase orders above 5,000 euros need approval
+                </th>
+                <td>
+                  <span class="score score-configuration">Configuration</span>
+                </td>
+                <td>0.25 to 0.5</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  A second approval by the head of the department
+                </th>
+                <td>
+                  <span class="score score-configuration">Configuration</span>
+                </td>
+                <td>1 to 2</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  A quality score for each vendor on the order
+                </th>
+                <td>
+                  <span class="score score-configuration">Configuration</span>
+                </td>
+                <td>1 to 1.5</td>
+              </tr>
+              <tr>
+                <th scope="row">Delivery slips in Dutch for Dutch customers</th>
+                <td>
+                  <span class="score score-configuration">Configuration</span>
+                </td>
+                <td>0.5 to 1</td>
+              </tr>
+              <tr>
+                <th scope="row">A stock report by mail every Monday</th>
+                <td>
+                  <span class="score score-development">Development</span>
+                </td>
+                <td>2 to 3</td>
+              </tr>
+              <tr>
+                <th scope="row">Returns with the barcode scanner</th>
+                <td><span class="score score-standard">Standard</span></td>
+                <td>0</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colspan="2">
+                  First estimate, for your technical team to confirm
+                </th>
+                <td>5 to 8</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="caption-2 muted scores-note">
+          A real answer from Obis for a made-up wholesaler, shortened. The full
+          one adds the menu paths, points to watch and questions for the client.
         </p>
       </section>
 
@@ -130,56 +385,80 @@
         class="container section"
         aria-labelledby="specs-title"
       >
-        <div class="section-intro reveal">
+        <div class="split reveal">
           <h2 id="specs-title" class="heading-2">
-            A spec your developers can build from.
+            When it needs building, <span class="soft">hand over a spec.</span>
           </h2>
-          <p class="body-3 muted">
-            This one started with a single request: discounts above the
-            customer's limit need the sales manager's approval.
+          <p class="title-1 muted">
+            Every change is marked on screens from your own Odoo version. This
+            one is about discounts that need approval.
           </p>
         </div>
         <ul class="spec-parts">
-          <li class="reveal">
-            <a href="assets/obis-spec-fields.jpg">
-              <img
+          <li class="card reveal">
+            <div class="card-text">
+              <h3 class="heading-6">Every field, in its place</h3>
+              <p class="body-3 muted">
+                The arrow shows where it goes. The note gives its type, when it
+                is visible and how it is filled.
+              </p>
+            </div>
+            <a href="assets/obis-spec-fields.jpg"
+              ><img
                 src="assets/obis-spec-fields.jpg"
                 width="1280"
                 height="800"
                 loading="lazy"
                 alt="Arrows link Customer Class, Max Discount and Discount Approval on a quotation to notes with their type and rules"
-              />
-            </a>
-            <h3 class="heading-6">Every field, in its place</h3>
-            <p class="body-3 muted">The arrow shows where it goes. The note gives its type, when it is visible and how it is filled.</p>
+            /></a>
           </li>
-          <li class="reveal">
-            <a href="assets/obis-spec-blocked.jpg">
-              <img
+          <li class="card reveal">
+            <div class="card-text">
+              <h3 class="heading-6">What happens when it is refused</h3>
+              <p class="body-3 muted">
+                Messages, pop-ups and blocked buttons are drawn too, so nobody
+                has to guess the exceptions.
+              </p>
+            </div>
+            <a href="assets/obis-spec-blocked.jpg"
+              ><img
                 src="assets/obis-spec-blocked.jpg"
                 width="1280"
                 height="800"
                 loading="lazy"
                 alt="A message on the quotation says the discount needs approval before the order can be confirmed"
-              />
-            </a>
-            <h3 class="heading-6">What happens when it is refused</h3>
-            <p class="body-3 muted">Messages, pop-ups and blocked buttons are drawn too, so nobody has to guess the exceptions.</p>
+            /></a>
           </li>
-          <li class="reveal">
-            <a href="assets/obis-spec-tests.jpg">
-              <img
+          <li class="card reveal">
+            <div class="card-text">
+              <h3 class="heading-6">Who may do what, and what to test</h3>
+              <p class="body-3 muted">
+                Access rights per role and a list of checks close the spec. This
+                one has 11.
+              </p>
+            </div>
+            <a href="assets/obis-spec-tests.jpg"
+              ><img
                 src="assets/obis-spec-tests.jpg"
                 width="1280"
                 height="800"
                 loading="lazy"
                 alt="Eleven test cases, each with a role, an action and the expected result"
-              />
-            </a>
-            <h3 class="heading-6">Who may do what, and what to test</h3>
-            <p class="body-3 muted">Access rights per role and a list of checks close the spec. This one has 11.</p>
+            /></a>
           </li>
         </ul>
+      </section>
+
+      <section
+        class="tagline-section container"
+        aria-label="Where the answers come from"
+      >
+        <p class="display tagline">
+          <span>Ask</span> <span>it</span> <span>like</span> <span>a</span>
+          <span>colleague.</span> <span>It</span> <span>checks</span>
+          <span>the</span> <span>Odoo</span> <span>source</span>
+          <span>before</span> <span>it</span> <span>answers.</span>
+        </p>
       </section>
 
       <section
@@ -187,216 +466,193 @@
         class="container section"
         aria-labelledby="features-title"
       >
-        <div class="section-intro reveal">
-          <h2 id="features-title" class="heading-2">
-            And the work around the spec.
-          </h2>
-        </div>
-        <article class="feature-row reveal">
-          <div class="feature-copy">
-            <h3 class="heading-3">Compare Odoo versions</h3>
-            <p class="body-3 muted">Ask what changed between two versions. Obis reads the source of both and tells you what users will notice, what is gone and what to check before an upgrade.</p>
-          </div>
-          <figure class="feature-image">
-            <video
-              class="clip"
-              controls
-              muted
-              loop
-              playsinline
-              preload="none"
-              width="1440"
-              height="900"
-              poster="assets/obis-versions-poster.jpg"
-              aria-label="Quotations and discounts compared between Odoo 16.0 and 20.0"
-            >
-              <source src="assets/obis-versions.mp4" type="video/mp4" />
-              <a href="assets/obis-versions.mp4">Download this clip.</a>
-            </video>
-          </figure>
-        </article>
-        <article class="feature-row reverse reveal">
-          <div class="feature-copy">
-            <h3 class="heading-3">How do I do this in Odoo?</h3>
-            <p class="body-3 muted">Get the menus and settings to use, checked against the source of your version. If standard Odoo cannot do it, ask for a way around it.</p>
-          </div>
-          <figure class="feature-image">
-            <video
-              class="clip"
-              controls
-              muted
-              loop
-              playsinline
-              preload="none"
-              width="1440"
-              height="900"
-              poster="assets/obis-howto-poster.jpg"
-              aria-label="Answers about a 30% deposit and about returning goods with the scanner"
-            >
-              <source src="assets/obis-howto.mp4" type="video/mp4" />
-              <a href="assets/obis-howto.mp4">Download this clip.</a>
-            </video>
-          </figure>
-        </article>
-        <article class="feature-row reveal">
-          <div class="feature-copy">
-            <h3 class="heading-3">Fill in the RFP &amp; GAP sheet</h3>
-            <p class="body-3 muted">Turn a client's request into a spreadsheet: one line per need, with its user story, solution and estimated days.</p>
-            <p class="caption-2 muted feature-note">The day rates are left empty for your team to fill in.</p>
-          </div>
-          <figure class="feature-image">
-            <video
-              class="clip"
-              controls
-              muted
-              loop
-              playsinline
-              preload="none"
-              width="1440"
-              height="900"
-              poster="assets/obis-sheet-poster.jpg"
-              aria-label="An RFP and GAP workbook with one line per client need"
-            >
-              <source src="assets/obis-sheet.mp4" type="video/mp4" />
-              <a href="assets/obis-sheet.mp4">Download this clip.</a>
-            </video>
-          </figure>
-        </article>
-        <ul class="more-features reveal">
-          <li>
-            <h3 class="heading-6">Score requirements</h3>
+        <h2 id="features-title" class="heading-2 reveal">
+          The rest of the project, <br /><span class="soft"
+            >in the same place.</span
+          >
+        </h2>
+        <ul class="features">
+          <li class="card reveal">
+            <h3 class="heading-6">Fill in the RFP &amp; GAP sheet</h3>
             <p class="body-3 muted">
-              Standard, configuration or development, line by line.
+              One line per need, with its user story, solution and estimated
+              days. The day rates stay empty for your team.
             </p>
           </li>
-          <li>
+          <li class="card reveal">
+            <h3 class="heading-6">Prepare an upgrade</h3>
+            <p class="body-3 muted">
+              What users will notice, what is gone and what to check, from the
+              source of both versions.
+            </p>
+          </li>
+          <li class="card reveal">
             <h3 class="heading-6">Draw a process</h3>
             <p class="body-3 muted">
-              A flow the client can read, on the same whiteboard.
+              A flow the client can read. Move the boxes yourself or ask for a
+              revision.
             </p>
           </li>
-          <li>
+          <li class="card reveal">
+            <h3 class="heading-6">Find a way around it</h3>
+            <p class="body-3 muted">
+              When standard Odoo cannot do it, ask for the closest option before
+              you ask for development.
+            </p>
+          </li>
+          <li class="card reveal">
             <h3 class="heading-6">Run a local Odoo</h3>
             <p class="body-3 muted">
               A database per version, for screens and demos.
+            </p>
+          </li>
+          <li class="card reveal">
+            <h3 class="heading-6">Keep each client together</h3>
+            <p class="body-3 muted">
+              Conversations, drawings and files stay in one project per client,
+              on your computer.
             </p>
           </li>
         </ul>
       </section>
 
       <section
-        class="tagline-section container"
-        aria-label="A shared view of the solution"
+        id="themes"
+        class="container section centred"
+        aria-labelledby="themes-title"
       >
-        <p class="heading-1 tagline">
-          <span>Review the drawing.</span><br /><span>Share the spec.</span>
-        </p>
-        <p class="body-3 muted">
-          Move an arrow, edit a rule or ask your assistant to revise the
-          drawing. Download the editable spec for your developers.
-        </p>
+        <div class="reveal">
+          <h2 id="themes-title" class="heading-2">
+            Easy on your eyes, your way
+          </h2>
+          <p class="title-1 muted">
+            Plain light or dark, or a little colour. Pick one to see it.
+          </p>
+        </div>
+        <fieldset class="tabs theme-picker">
+          <legend class="sr-only">Theme</legend>
+          <label class="tab title-4"
+            ><input
+              type="radio"
+              autocomplete="off"
+              name="theme"
+              value="dark"
+              checked
+            /><span class="swatch" data-swatch="dark" aria-hidden="true"></span
+            >Dark</label
+          >
+          <label class="tab title-4"
+            ><input
+              type="radio"
+              autocomplete="off"
+              name="theme"
+              value="light"
+            /><span class="swatch" data-swatch="light" aria-hidden="true"></span
+            >Light</label
+          >
+          <label class="tab title-4"
+            ><input
+              type="radio"
+              autocomplete="off"
+              name="theme"
+              value="plum"
+            /><span class="swatch" data-swatch="plum" aria-hidden="true"></span
+            >Plum</label
+          >
+          <label class="tab title-4"
+            ><input
+              type="radio"
+              autocomplete="off"
+              name="theme"
+              value="plum-dark"
+            /><span
+              class="swatch"
+              data-swatch="plum-dark"
+              aria-hidden="true"
+            ></span
+            >Plum dark</label
+          >
+          <label class="tab title-4"
+            ><input
+              type="radio"
+              autocomplete="off"
+              name="theme"
+              value="sand"
+            /><span class="swatch" data-swatch="sand" aria-hidden="true"></span
+            >Sand</label
+          >
+        </fieldset>
+        <div class="product-window">
+          <img
+            id="theme-picture"
+            src="assets/obis-theme-dark.jpg"
+            width="2880"
+            height="1800"
+            loading="lazy"
+            alt="A discount approval spec open in Obis with the Dark theme"
+          />
+        </div>
       </section>
 
       <section
         id="getting-started"
-        class="getting-started section"
+        class="container section"
         aria-labelledby="getting-started-title"
       >
-        <div class="container">
-          <div class="section-intro reveal">
-            <p class="eyebrow caption-1">Getting started</p>
-            <h2 id="getting-started-title" class="heading-2">
-              From download<br />to your first spec.
-            </h2>
-          </div>
-          <ol class="steps">
-            <li class="reveal">
-              <span class="step-number title-3">01</span>
-              <h3 class="heading-6">Install Obis</h3>
-              <p class="body-3 muted">
-                Download the Ubuntu installer when a release is available. Open
-                the file, choose Install, then launch Obis from your apps.
-              </p>
-            </li>
-            <li class="reveal">
-              <span class="step-number title-3">02</span>
-              <h3 class="heading-6">Connect your assistant</h3>
-              <p class="body-3 muted">
-                Sign in to Claude Code, Codex or Antigravity. Obis prepares the
-                local Odoo environment and guides you through any remaining
-                setup.
-              </p>
-            </li>
-            <li class="reveal">
-              <span class="step-number title-3">03</span>
-              <h3 class="heading-6">Start a project</h3>
-              <p class="body-3 muted">
-                Choose Write a spec and describe a change. Open the drawing to
-                review the annotated screens with your team.
-              </p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section
-        id="download"
-        class="container section download-section"
-        aria-labelledby="download-title"
-      >
-        <div class="download-card reveal">
-          <div>
-            <p class="eyebrow caption-1">Bring Obis to your team</p>
-            <h2 id="download-title" class="heading-2">
-              Create your first<br />Odoo spec.
-            </h2>
+        <h2 id="getting-started-title" class="heading-2 reveal">
+          From download <br /><span class="soft">to your first answer.</span>
+        </h2>
+        <ol class="steps">
+          <li class="reveal">
+            <span class="step-number title-3" aria-hidden="true">1</span>
+            <h3 class="heading-6">Install Obis</h3>
             <p class="body-3 muted">
-              Desktop installer for 64 bit Ubuntu 22.04, 24.04 and 26.04. Your
-              AI provider’s plan and any Odoo Enterprise access are separate.
+              Download the Ubuntu installer. Open the file, choose Install, then
+              launch Obis from your apps.
             </p>
-          </div>
-          <div class="download-action">
-            <p
-              id="release-status"
-              class="title-3"
-              role="status"
-              aria-live="polite"
-            >
-              Ubuntu installer releases
+          </li>
+          <li class="reveal">
+            <span class="step-number title-3" aria-hidden="true">2</span>
+            <h3 class="heading-6">Connect your assistant</h3>
+            <p class="body-3 muted">
+              Sign in to Claude Code, Codex or Antigravity. Obis prepares the
+              local Odoo and guides you through the rest.
             </p>
-            <a
-              id="release-download"
-              class="button button-md"
-              href="https://github.com/sudnu-odoo/obis/releases"
-              >View installer releases <span aria-hidden="true">↗</span></a
-            >
-            <p id="release-detail" class="caption-2 muted">
-              Installers are distributed through GitHub Releases.
+          </li>
+          <li class="reveal">
+            <span class="step-number title-3" aria-hidden="true">3</span>
+            <h3 class="heading-6">Ask your first question</h3>
+            <p class="body-3 muted">
+              Type it, or start from one of the six cards: ask, compare, score,
+              estimate, draw or write a spec.
             </p>
-            <a
-              class="text-link caption-1"
-              href="https://github.com/sudnu-odoo/obis#install"
-              >Read the installation guide</a
-            >
-          </div>
-        </div>
+          </li>
+        </ol>
       </section>
 
       <section
         class="container section faq-section"
         aria-labelledby="faq-title"
       >
-        <div class="section-intro">
-          <p class="eyebrow caption-1">A few practical questions</p>
-          <h2 id="faq-title" class="heading-2">Before you download.</h2>
-        </div>
+        <h2 id="faq-title" class="heading-2">Before you download</h2>
         <div class="faq-list">
           <details>
-            <summary class="title-2">What else can I do in Obis?</summary>
+            <summary class="title-2">
+              Is Obis only for development specs?
+            </summary>
             <p class="body-3 muted">
-              Score requirements, draw a process or prepare a local database for
-              a demo. Conversations, drawings and files stay together in one
-              project per client.
+              No. Most questions never need one. Ask how to do something,
+              whether Odoo covers a need, what changes between versions or how
+              many days a request may take. Ask for a spec only when something
+              has to be built.
+            </p>
+          </details>
+          <details>
+            <summary class="title-2">How sure are the estimates?</summary>
+            <p class="body-3 muted">
+              They are a first estimate for your technical team to confirm. Obis
+              says what the days cover, what it could not check and which
+              answers from the client would change them.
             </p>
           </details>
           <details>
@@ -454,32 +710,71 @@
             <summary class="title-2">Where do I get the installer?</summary>
             <p class="body-3 muted">
               The download area checks GitHub Releases and shows the latest
-              Ubuntu installer when one is available. If no public installer has
-              been published yet, it shows that status clearly. You can inspect
-              the source and follow releases in the meantime.
+              Ubuntu installer. You can also find every version and its notes on
+              the releases page.
             </p>
           </details>
         </div>
       </section>
-    </main>
-    <footer class="container footer">
-      <a class="brand title-2" href="./"
-        ><img src="assets/obis-icon.svg" width="28" height="28" alt="" />Obis</a
+
+      <section
+        id="download"
+        class="container section centred download-section"
+        aria-labelledby="download-title"
       >
-      <p class="caption-2 muted">
-        For the people working out what to build in Odoo.
-      </p>
-      <nav aria-label="Footer">
-        <a class="caption-1" href="https://github.com/sudnu-odoo/obis">Source</a
-        ><a class="caption-1" href="https://github.com/sudnu-odoo/obis/issues"
-          >Feedback</a
-        ><a class="caption-1" href="privacy.html">Privacy</a
-        ><a class="caption-1" href="terms.html">Terms</a>
-      </nav>
-      <p class="caption-5 muted footer-note">
-        Independent project. Odoo and the named AI services belong to their
-        respective owners. Recorded in a local Obis workspace.
-      </p>
+        <img src="assets/obis-icon.svg" width="72" height="72" alt="" />
+        <h2 id="download-title" class="display">Ask your first question.</h2>
+        <p class="title-1 muted">
+          For 64 bit Ubuntu 22.04, 24.04 and 26.04. Your AI provider’s plan and
+          any Odoo Enterprise access are separate.
+        </p>
+        <div class="actions">
+          <a
+            id="release-download"
+            class="button button-md"
+            href="https://github.com/sudnu-odoo/obis/releases"
+            >View installer releases</a
+          >
+          <a
+            class="button button-quiet button-md"
+            href="https://github.com/sudnu-odoo/obis#install"
+            >Read the installation guide</a
+          >
+        </div>
+        <p id="release-status" class="title-4" role="status" aria-live="polite">
+          Ubuntu installer releases
+        </p>
+        <p id="release-detail" class="caption-2 muted">
+          Installers are distributed through GitHub Releases.
+        </p>
+      </section>
+    </main>
+    <footer class="footer">
+      <div class="container footer-inner">
+        <a class="brand title-2" href="./"
+          ><img
+            src="assets/obis-icon.svg"
+            width="28"
+            height="28"
+            alt=""
+          />Obis</a
+        >
+        <p class="caption-2 muted">
+          For the people working out what to build in Odoo.
+        </p>
+        <nav aria-label="Footer">
+          <a class="caption-1" href="https://github.com/sudnu-odoo/obis"
+            >Source</a
+          ><a class="caption-1" href="https://github.com/sudnu-odoo/obis/issues"
+            >Feedback</a
+          ><a class="caption-1" href="privacy.html">Privacy</a
+          ><a class="caption-1" href="terms.html">Terms</a>
+        </nav>
+        <p class="caption-5 footer-note muted">
+          Independent project. Odoo and the named AI services belong to their
+          respective owners. Recorded in a local Obis workspace.
+        </p>
+      </div>
     </footer>
   </body>
 </html>

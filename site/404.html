@@ -5,12 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Page not found · Obis</title>
+    <link rel="icon" href="/obis/assets/obis-icon.svg" type="image/svg+xml" />
     <style>
+      @font-face {
+        font-family: Geist;
+        src: url("/obis/assets/geist-latin.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+      }
       body {
         margin: 0;
-        background: #181818;
-        color: #eee;
-        font: 18px/1.6 system-ui;
+        background: #0a0a0a;
+        color: #fdfbfc;
+        font:
+          18px/1.6 Geist,
+          system-ui,
+          sans-serif;
         display: grid;
         min-height: 100vh;
         place-items: center;
@@ -20,19 +30,20 @@
         padding: 2rem;
       }
       h1 {
-        font-size: 3rem;
-        line-height: 1.1;
-        font-weight: 600;
+        font-size: 4.5rem;
+        letter-spacing: -0.05em;
+        line-height: 1;
+        font-weight: 500;
       }
       p {
-        color: #ababab;
+        color: #999999;
       }
       a {
-        color: #d0b6ca;
+        color: #fdfbfc;
         text-underline-offset: 4px;
       }
       a:focus-visible {
-        outline: 3px solid #d0b6ca;
+        outline: 3px solid #fdfbfc;
         outline-offset: 4px;
       }
     </style>

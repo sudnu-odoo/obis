@@ -2,25 +2,26 @@
   /* About 75 characters a line: comfortable to read. */
   --chat-width: 1040px;
   --motion: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Light and Dark are plain greys. The logo's plum, #714b67, is only the accent. */
   --bg: #ffffff;
   --surface: #f7f7f7;
-  --sidebar-bg: #f3f3f3;
-  --border: #e5e5e5;
-  --text: #202020;
-  --muted: #646464;
+  --sidebar-bg: #f4f4f4;
+  --border: #e4e4e4;
+  --text: #262626;
+  --muted: #616161;
   --accent: #714b67;
   --accent-ink: #714b67; /* the accent as text and icons */
   --accent-text: #ffffff;
-  --active: #efe8ee;
+  --active: #e6e6e6;
   --danger: #b42318;
-  --success: #1e7a33; /* text and icons */
+  --success: #1a6c2e; /* text and icons */
   --success-bg: #237a35; /* with white text */
   --warning-bg: #b35c00; /* with white text */
   --meter-warm: #c48a00;
-  --meter-warm-ink: #855d00; /* the same as text */
+  --meter-warm-ink: #785300; /* the same as text */
   --on-status: #ffffff;
-  --input-border: #b8b8c2; /* 3:1 on the surface: fields stay visible */
-  --scrollbar-thumb: #b8b8c2;
+  --input-border: #858585; /* 3:1 on the surface: fields stay visible */
+  --scrollbar-thumb: #bdbdbd;
   /* One scale for the whole app. Text sizes follow the base size (rem). */
   --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
@@ -34,36 +35,119 @@
   accent-color: var(--accent);
   color-scheme: light;
 }
-/* Dark, as chosen in Settings → Appearance (System follows the computer). */
-:root[data-theme="dark"] {
-  --bg: #1f1f1f;
-  --surface: #272727;
-  --sidebar-bg: #181818;
-  --border: #383838;
-  --text: #eeeeee;
-  --muted: #ababab;
+/* "dark" and "plum-dark" share these. System is light or dark, like the computer. */
+:root[data-theme$="dark"] {
+  /* Not black, and text not white: at full contrast light letters seem to glow. */
+  --bg: #171717;
+  --surface: #212121;
+  --sidebar-bg: #101010;
+  --border: #303030;
+  --text: #dcdcdc;
+  --muted: #a1a1a1;
   --accent: #8b6383;
-  --accent-ink: #cba6c2;
+  --accent-ink: #d0b0c8;
   --accent-text: #ffffff;
-  --active: #2c2530;
-  --danger: #f97066;
-  --success: #51cf66;
+  --active: #2e2e2e;
+  --danger: #ee8f86;
+  --success: #86c494;
   --success-bg: #237a35;
   --warning-bg: #b35c00;
-  --meter-warm: #d4a017;
-  --meter-warm-ink: #d4a017;
-  --input-border: #5a5a66;
-  --scrollbar-thumb: #4a4a55;
+  --meter-warm: #d1b264;
+  --meter-warm-ink: #d1b264;
+  --input-border: #757575;
+  --scrollbar-thumb: #4a4a4a;
   color-scheme: dark;
+}
+/* A row pointed at takes the page's colour, which is too close to the sidebar's here. */
+:root[data-theme="dark"] .sidebar {
+  --bg: #1e1e1e;
+}
+:root[data-theme="plum-dark"] {
+  --bg: #241d22;
+  --surface: #2f262c;
+  --sidebar-bg: #1c161a;
+  --border: #463a43;
+  --text: #e0d6dc;
+  --muted: #b0a2ab;
+  --active: #46343f;
+  --input-border: #8a7784;
+  --scrollbar-thumb: #5e4d58;
+}
+:root[data-theme="plum-dark"] .sidebar {
+  --bg: #30272d;
+}
+/* The drawing turns dark by a filter. A weaker one also dims the white screenshots;
+   the strength turns its white background into the page's grey. */
+:root .excalidraw.theme--dark {
+  --theme-filter: invert(91%) hue-rotate(180deg);
+  --default-bg-color: var(--bg);
+  --island-bg-color: var(--surface);
+  --input-bg-color: var(--bg);
+  --input-border-color: var(--border);
+  --popup-secondary-bg-color: var(--surface);
+  --color-surface-high: var(--active);
+  --color-surface-mid: var(--bg);
+  --color-surface-low: var(--surface);
+  --color-surface-lowest: var(--bg);
+  --color-surface-primary-container: #5b4454;
+  --color-on-primary-container: #f0e2eb;
+  background: var(--bg);
+}
+:root[data-theme="plum-dark"] .excalidraw.theme--dark {
+  --theme-filter: invert(88%) hue-rotate(180deg);
+}
+:root .excalidraw.theme--dark canvas.static {
+  mix-blend-mode: lighten;
+}
+:root[data-theme="sand"] {
+  --bg: #fcf8ef;
+  --surface: #f6efe1;
+  --sidebar-bg: #f1e9da;
+  --border: #e2d7c3;
+  --text: #3a3127;
+  --muted: #6b5f4e;
+  --active: #e8d9d6;
+  --success: #1a6c2e;
+  --input-border: #8a7a5f;
+  --scrollbar-thumb: #c9bba3;
+}
+/* Paper with a touch of plum, and a sidebar in the logo's colour: what is on it turns light. */
+:root[data-theme="plum"] {
+  --bg: #fdfbfc;
+  --surface: #f7f2f5;
+  --border: #e6dce3;
+  --text: #33272f;
+  --muted: #685963;
+  --active: #e9dae5;
+  --input-border: #927d8c;
+  --scrollbar-thumb: #c4b3bf;
+}
+:root[data-theme="plum"] .sidebar {
+  --sidebar-bg: #714b67;
+  --bg: #7d5672;
+  --surface: #7d5672;
+  --border: #8a6480;
+  --text: #ffffff;
+  --muted: #ecdfe8;
+  --accent-ink: #ffffff;
+  --active: #54354c;
+  --danger: #ffd9d4;
+  --success: #c2f0cb;
+  --meter-warm: #f8dc97;
+  --meter-warm-ink: #f8dc97;
+  --input-border: #cdb0c5;
+  --scrollbar-thumb: #9c7891;
 }
 /* The computer asks for more contrast: stronger borders and secondary text. */
 @media (prefers-contrast: more) {
-  :root {
+  :root,
+  :root[data-theme="plum"],
+  :root[data-theme="sand"] {
     --border: #9a9aa6;
     --muted: #45454f;
     --input-border: #6b6b76;
   }
-  :root[data-theme="dark"] {
+  :root[data-theme$="dark"] {
     --border: #6b6b76;
     --muted: #c4c4cc;
     --input-border: #8a8a96;
@@ -126,6 +210,7 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--sidebar-bg);
+  color: var(--text);
   border-right: 1px solid var(--border);
 }
 .brand {
@@ -1463,6 +1548,81 @@ dialog.modal .settings-panel {
   font-size: var(--fs-xs);
   color: var(--muted);
 }
+.theme-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.theme-choices button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  cursor: pointer;
+}
+.theme-choices button:hover,
+.theme-choices button[aria-checked="true"] {
+  color: var(--text);
+}
+.theme-choices button[aria-checked="true"] {
+  font-weight: 600;
+}
+.theme-choices button[aria-checked="true"] .theme-swatch {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+/* A small window: the sidebar, the page and a button. It shows a theme that is not on. */
+.theme-swatch {
+  position: relative;
+  width: 56px;
+  height: 36px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--r-md);
+  background: linear-gradient(to right, var(--side) 32%, var(--page) 32%);
+}
+.theme-swatch::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 14px;
+  height: 6px;
+  border-radius: 3px;
+  background: #714b67;
+}
+.theme-swatch[data-theme="light"] {
+  --side: #ececec;
+  --page: #ffffff;
+}
+.theme-swatch[data-theme="dark"] {
+  --side: #101010;
+  --page: #1f1f1f;
+}
+.theme-swatch[data-theme="plum-dark"] {
+  --side: #1c161a;
+  --page: #3a2e36;
+}
+.theme-swatch[data-theme="dark"]::after,
+.theme-swatch[data-theme="plum-dark"]::after {
+  background: #8b6383;
+}
+.theme-swatch[data-theme="plum"] {
+  --side: #714b67;
+  --page: #fdfbfc;
+}
+.theme-swatch[data-theme="sand"] {
+  --side: #f1e9da;
+  --page: #fcf8ef;
+}
+.theme-swatch[data-theme="system"] {
+  background: linear-gradient(115deg, #ffffff 50%, #1f1f1f 50%);
+}
 .segmented button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -2557,7 +2717,7 @@ dialog.modal[data-place="top"] {
 dialog.modal::backdrop {
   background: rgb(0 0 0 / 0.4);
 }
-:root[data-theme="dark"] dialog.modal::backdrop {
+:root[data-theme$="dark"] dialog.modal::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
 dialog.modal > * {
@@ -3879,7 +4039,7 @@ p {
   padding: 4px 8px;
   cursor: pointer;
 }
-:root[data-theme="dark"] .btn-link {
+:root[data-theme$="dark"] .btn-link {
   color: #c9a3c0;
 }
 .odoo-list {
@@ -3951,13 +4111,13 @@ p {
 .state-act::before {
   background: var(--accent);
 }
-:root[data-theme="dark"] .state-act::before {
+:root[data-theme$="dark"] .state-act::before {
   background: #d7a8cc;
 }
 .state-bad {
   color: var(--warning-bg);
 }
-:root[data-theme="dark"] .state-bad {
+:root[data-theme$="dark"] .state-bad {
   color: #f0a648;
 }
 .state-bad::before {
@@ -4284,7 +4444,7 @@ p {
 :root {
   --lift: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 14px rgb(0 0 0 / 0.12);
 }
-:root[data-theme="dark"] {
+:root[data-theme$="dark"] {
   --lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px rgb(0 0 0 / 0.45);
 }
 .project-row {
@@ -4559,7 +4719,7 @@ p {
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
-:root[data-theme="dark"] .tag {
+:root[data-theme$="dark"] .tag {
   color: #e0b6d6;
 }
 .module-progress {
@@ -4608,7 +4768,7 @@ p {
   border-radius: var(--r-md);
   cursor: pointer;
 }
-:root[data-theme="dark"] .sheet-crumb-link {
+:root[data-theme$="dark"] .sheet-crumb-link {
   color: #e0b6d6;
 }
 .sheet-crumb-link:hover {
