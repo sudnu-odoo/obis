@@ -107,8 +107,9 @@ function openTab(tab, play) {
   }
   tourPanel.setAttribute("aria-labelledby", tab.id);
   tour.setAttribute("aria-label", tab.dataset.label);
-  tour.poster = `assets/obis-${tab.dataset.clip}-poster.jpg`;
-  tour.src = `assets/obis-${tab.dataset.clip}.mp4`;
+  tour.poster = `media/obis-${tab.dataset.clip}-poster.webp`;
+  tour.src = `media/obis-${tab.dataset.clip}.mp4`;
+  tourPanel.classList.add("loading");
   if (play) tour.play().catch(() => {});
   updateTourControl();
 }
@@ -122,6 +123,10 @@ if (tour && tourToggle && tourTabs.length) {
   // With the script running, the button below the window plays and pauses.
   tour.controls = false;
   tour.addEventListener("play", updateTourControl);
+  // Until the clip can play, the poster stays and the window says it is loading.
+  tour.addEventListener("waiting", () => tourPanel.classList.add("loading"));
+  tour.addEventListener("playing", () => tourPanel.classList.remove("loading"));
+  tour.addEventListener("canplay", () => tourPanel.classList.remove("loading"));
   tour.addEventListener("pause", updateTourControl);
   tour.addEventListener("timeupdate", showProgress);
   tour.addEventListener("ended", () => {
@@ -165,21 +170,77 @@ if (tour && tourToggle && tourTabs.length) {
   });
 }
 
+// The theme pictures are fetched once the page is idle, so a click changes it at once.
 const themePicture = document.querySelector("#theme-picture");
-async function showTheme(choice) {
-  const picture = new Image();
-  picture.src = `assets/obis-theme-${choice.value}.jpg`;
-  await picture.decode().catch(() => {});
-  if (!choice.checked) return;
+const themeChoices = [...document.querySelectorAll(".theme-picker input")];
+const themeSource = (choice) => `media/obis-theme-${choice.value}.webp`;
+
+function fetchThemes() {
+  for (const choice of themeChoices) new Image().src = themeSource(choice);
+}
+
+function showTheme(choice) {
   const name = choice.closest("label").textContent.trim();
-  themePicture.src = picture.src;
+  themePicture.src = themeSource(choice);
   themePicture.alt = `A discount approval spec open in Obis with the ${name} theme`;
 }
-document
-  .querySelectorAll(".theme-picker input")
-  .forEach((choice) =>
+
+if (themePicture) {
+  themeChoices.forEach((choice) =>
     choice.addEventListener("change", () => showTheme(choice)),
   );
+  const idle = window.requestIdleCallback ?? ((then) => setTimeout(then, 2000));
+  window.addEventListener("load", () => idle(fetchThemes), { once: true });
+}
+
+// A screenshot opens over the page, not as a file. Without the script the link still works.
+const viewer = document.querySelector(".viewer");
+if (viewer?.showModal) {
+  const big = viewer.querySelector("img");
+  document.querySelectorAll("a.zoom").forEach((link) =>
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const small = link.querySelector("img");
+      big.src = link.href;
+      big.alt = small?.alt ?? "";
+      viewer.showModal();
+    }),
+  );
+  // A click anywhere closes it, the picture included: there is nothing to do inside.
+  viewer.addEventListener("click", () => viewer.close());
+}
+
+// The answers slide open and closed. The browser's own toggle stays for reduced motion.
+const SLIDE = { duration: 400, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+
+function slide(details) {
+  const summary = details.querySelector("summary");
+  const closed = summary.offsetHeight;
+  const opening = !details.open;
+  details.open = true;
+  const open = details.scrollHeight;
+  details.classList.toggle("closing", !opening);
+  const frames = opening ? [closed, open] : [open, closed];
+  const animation = details.animate(
+    { height: frames.map((height) => `${height}px`) },
+    SLIDE,
+  );
+  details.style.overflow = "hidden";
+  animation.onfinish = () => {
+    details.style.overflow = "";
+    details.open = opening;
+    details.classList.remove("closing");
+  };
+}
+
+if (!reducedMotion.matches) {
+  document.querySelectorAll(".faq-list details").forEach((details) =>
+    details.querySelector("summary").addEventListener("click", (event) => {
+      event.preventDefault();
+      slide(details);
+    }),
+  );
+}
 
 async function showRelease() {
   const status = document.querySelector("#release-status");
@@ -238,8 +299,6 @@ async function showRelease() {
       ? ` · ${Math.round(installer.size / 1048576)} MB`
       : "";
     detail.textContent = `64 bit Ubuntu installer${size}. Open the downloaded file to install.`;
-    document.querySelector(".hero-platform").textContent =
-      `For 64 bit Ubuntu${size}. Bring your AI account.`;
   } catch {
     status.textContent = "Check the release page for the installer";
     detail.textContent =

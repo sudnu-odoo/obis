@@ -62,7 +62,7 @@ async def check_tour(page: Page) -> list[str]:
         await page.wait_for_function("document.querySelector('video').readyState >= 1")
         assert await tour.evaluate(
             "(video, clip) => video.currentSrc.endsWith(`obis-${clip}.mp4`)"
-            " && video.videoWidth === 1440 && video.paused",
+            " && video.videoWidth === 1280 && video.paused",
             clip,
         )
     await page.keyboard.press("ArrowDown")
@@ -79,13 +79,48 @@ async def check_tour(page: Page) -> list[str]:
 
 
 async def check_pictures(page: Page) -> list[str]:
+    results: list[str] = []
     assert await page.locator(".spec-parts a img").count() == 3
+    address = page.url
+    await page.locator("a.zoom").last.click()
+    viewer = page.locator("dialog.viewer")
+    await viewer.wait_for(state="visible")
+    assert page.url == address
+    assert await viewer.locator("img").evaluate("image => image.src.endsWith('spec-tests.webp')")
+    await page.keyboard.press("Escape")
+    await viewer.wait_for(state="hidden")
+    results.append("A screenshot opens over the page and Escape closes it")
+    # Fetched while the page was idle: each theme shows on the click, from the cache.
+    await page.wait_for_function(
+        "performance.getEntriesByType('resource')"
+        ".filter(entry => entry.name.includes('obis-theme-')).length >= 5"
+    )
     picture = page.locator("#theme-picture")
     for theme in ("light", "plum", "plum-dark", "sand", "dark"):
         await page.locator(f'.theme-picker input[value="{theme}"]').check()
-        await page.locator(f'#theme-picture[src$="obis-theme-{theme}.jpg"]').wait_for()
+        assert (await picture.get_attribute("src") or "").endswith(f"obis-theme-{theme}.webp")
         assert await picture.evaluate("image => image.decode().then(() => image.naturalWidth > 0)")
-    return ["Spec pictures load and the picker shows each of the five themes"]
+    results.append("Theme pictures are fetched ahead and each theme shows on the click")
+    return results
+
+
+async def check_answers_slide(page: Page) -> list[str]:
+    await page.emulate_media(reduced_motion="no-preference")
+    await page.reload()
+    question = page.get_by_text("Do I need Odoo Enterprise?", exact=True)
+    details = page.locator("details", has=question)
+    await question.click()
+    assert await details.evaluate("d => d.getAnimations().length === 1")
+    await page.wait_for_function(
+        "d => !d.getAnimations().length", arg=await details.element_handle()
+    )
+    assert await details.evaluate("d => d.open")
+    await question.click()
+    await page.wait_for_function(
+        "d => !d.getAnimations().length", arg=await details.element_handle()
+    )
+    assert not await details.evaluate("d => d.open")
+    return ["An answer slides open and closed"]
 
 
 async def check(url: str, output: Path) -> None:
@@ -102,7 +137,8 @@ async def check(url: str, output: Path) -> None:
             "document.querySelectorAll('img').forEach(image => image.loading = 'eager')"
         )
         await page.wait_for_function(
-            "Array.from(document.images).every(image => image.complete && image.naturalWidth > 0)"
+            "Array.from(document.images).filter(image => image.getAttribute('src'))"
+            ".every(image => image.complete && image.naturalWidth > 0)"
         )
         for width in (390, 768, 1440):
             await page.set_viewport_size({"width": width, "height": 900})
@@ -138,6 +174,7 @@ async def check(url: str, output: Path) -> None:
         assert "10 MB" in (await page.locator("#release-detail").inner_text())
         results.append("Published Ubuntu asset becomes the direct download, with version and size")
         results.extend(await check_pictures(page))
+        results.extend(await check_answers_slide(page))
         await page.emulate_media(reduced_motion="reduce")
         await page.reload()
         results.extend(await check_tour(page))
