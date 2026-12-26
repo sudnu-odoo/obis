@@ -25,10 +25,10 @@ from obis.core.workspace import Workspace
 from obis.runtime.databases import session_database
 from obis.runtime.errors import OdooError
 
-from . import browser, graph, look_up, register, sources
+from . import browser, graph, read_ahead, register
 from .customizations import Customizations
 from .errors import ToolError
-from .knowledge import Index
+from .knowledge import Index, Search, Wanted
 from .shots import Capture, Prepare, Shot, ShotScenario, Viewport, elements_to_json
 
 if TYPE_CHECKING:
@@ -224,7 +224,7 @@ class OdooAccess:
         wanted = self.asked_version(version)
 
         def load() -> Any:
-            return self.graphs.get(sources.graph_file(self._runtime(), wanted))
+            return self.graphs.get(read_ahead.graph_file(self._runtime(), wanted))
 
         return await asyncio.to_thread(load)
 
@@ -232,13 +232,13 @@ class OdooAccess:
         """The labels and the code of `version`, indexed from its source when needed."""
 
         def load() -> Index:
-            return Index.open(sources.knowledge_file(self._runtime(), version))
+            return Index.open(read_ahead.knowledge_file(self._runtime(), version))
 
         if version not in self.indexes:
             self.indexes[version] = await asyncio.to_thread(load)
         return self.indexes[version]
 
-    def customizations_text(self, wanted: look_up.Wanted) -> str:
+    def customizations_text(self, wanted: Wanted) -> str:
         """What the session's own database already has on the subject; empty without one."""
         if self.runtime is None:
             return ""
@@ -248,7 +248,7 @@ class OdooAccess:
                 return ""
             if self.customizations is None:
                 self.customizations = Customizations(self.runtime, database)
-            return look_up.custom_text(self.customizations, wanted)
+            return self.customizations.text([Search(wanted.screen_words), *wanted.searches])
         except (OdooError, OSError, ValueError) as error:
             return (
                 f"CLIENT'S OWN SETUP could not be read ({error}). Say that custom modules and "

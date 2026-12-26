@@ -1,5 +1,6 @@
-"""What differs between two Odoo versions, read from their knowledge graphs (`graph.py`):
-the models a module defines or extends, and the fields, statuses and buttons of a model."""
+"""What differs between two Odoo versions: from their knowledge graphs (`graph.py`), the
+models a module defines or extends and the fields, statuses and buttons of a model; from
+their indexes (`knowledge`), the menus, settings, buttons and tabs people see."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -7,6 +8,7 @@ from typing import Any
 
 from .errors import ToolError
 from .graph import Graph
+from .knowledge import Index, Label
 
 MAX_NAMES = 40
 """Names listed for one kind of difference; the rest is a count."""
@@ -157,3 +159,53 @@ def _listed(names: set[str]) -> str:
     shown = sorted(names)[:MAX_NAMES]
     rest = len(names) - len(shown)
     return "; ".join(shown) + (f"; and {rest} more" if rest else "")
+
+
+def screen_changes(old: Index, new: Index, modules: Sequence[str]) -> str:
+    """What these modules show in one version only. A menu, setting, button or tab that has
+    another label or place in the other version, or sits in another module, is said to have
+    changed: never gone, nor new."""
+    before, after = (_by_name(index.screen(modules)) for index in (old, new))
+    old_labels, new_labels = ({_words(one) for one in shown.values()} for shown in (before, after))
+    changed, gone, added = [], [], []
+    for key, one in before.items():
+        now = after.get(key) or new.with_name(*key)
+        if now is None:
+            if _words(one) not in new_labels:
+                gone.append(_short(one))
+        elif _place(one) != _place(now):
+            changed.append(f"{_short(one)} -> {_place(now)}")
+    for key, one in after.items():
+        known = key in before or _words(one) in old_labels or old.with_name(*key) is not None
+        if not known:
+            added.append(_short(one))
+    return "".join(
+        f"{title}:\n{''.join(f'- {line}\n' for line in lines)}"
+        for title, lines in (
+            ("Not in the new version under this name (look for what replaced it)", gone),
+            ("Other label or place", changed),
+            ("New", added),
+        )
+        if lines
+    )
+
+
+def _by_name(labels: Sequence[Label]) -> dict[tuple[str, str], Label]:
+    order = ["setting", "menu", "button", "tab"]
+    shown = [one for one in labels if one.kind in order and one.label.strip("? ")]
+    shown.sort(key=lambda one: (order.index(one.kind), one.path, one.label))
+    return {(one.kind, one.name): one for one in shown}
+
+
+def _words(label: Label) -> tuple[str, str]:
+    return label.kind, label.label.strip().lower()
+
+
+def _place(label: Label) -> str:
+    where = f" ({label.path})" if label.path else ""
+    return f'"{label.label.strip()}"{where}'
+
+
+def _short(label: Label) -> str:
+    info = f": {label.info[:140]}" if label.kind == "setting" and label.info else ""
+    return f"{label.kind} {_place(label)}{info}"

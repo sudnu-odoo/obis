@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 LISTED = 40
 """Fields and automations named when nothing in them fits the question."""
 _LONGEST_CODE = 900
+_BUDGET = 9_000
+"""Characters of what the client's setup adds to one look-up."""
 
 # Odoo itself adds an `x_plan…` field for each analytic plan: not the client's doing.
 _SETUP = """
@@ -96,7 +98,7 @@ class Customizations:
         self._modules = sorted(installed & _modules_in(folders))
         self._code: Index | None = in_memory(folders) if self._modules else None
 
-    def text(self, searches: Sequence[Search], budget: int) -> str:
+    def text(self, searches: Sequence[Search]) -> str:
         """What the client already has on these subjects, then what else there is by name."""
         head = f"CLIENT'S OWN SETUP of the session's database ({self.label}, Odoo {self.version})\n"
         if not (self._fields or self._models or self._views or self._actions or self._modules):
@@ -107,7 +109,7 @@ class Customizations:
         if self._modules:
             parts.append(f"Custom modules installed: {', '.join(self._modules)}\n")
         text = "".join(parts)
-        return text + self._code_pieces(searches, budget - len(text))
+        return text + self._code_pieces(searches, _BUDGET - len(text))
 
     def _field_lines(self, searches: Sequence[Search]) -> str:
         fitting = [f for f in self._fields if _fits(f"{f.label} {f.name}", searches)]

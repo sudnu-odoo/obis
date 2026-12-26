@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from obis.mcp import look_up
+from obis.mcp import compare
 from obis.mcp.customizations import Customizations
-from obis.mcp.knowledge import Index, Label, Search, in_memory
+from obis.mcp.knowledge import Index, Label, Search, in_memory, look_up
 from obis.mcp.knowledge.pieces import LINES
 
 SHOP = {
@@ -204,17 +204,28 @@ def test_an_answer_stays_short_enough_to_be_read_at_once(tmp_path: Path) -> None
     assert len(answer) < 14_000
 
 
-def test_the_last_look_up_says_to_answer() -> None:
-    assert "one more look-up" in look_up.next_step("balanced", 1)
-    assert "Answer now" in look_up.next_step("balanced", 2)
-    assert "one more look-up" in look_up.next_step("deeper", 2)
-    assert "Answer now" in look_up.next_step("deeper", 3)
+def test_the_last_look_up_says_to_answer(index: Index) -> None:
+    def after(depth: str, done: int) -> str:
+        return look_up.answer(look_up.Wanted("date"), depth, {"20.0": index}, "", done)
+
+    assert "one more look-up" in after("balanced", 1)
+    assert "Answer now" in after("balanced", 2)
+    assert "one more look-up" in after("deeper", 2)
+    assert "Answer now" in after("deeper", 3)
+
+
+def test_the_client_s_setup_comes_first_and_the_answer_stays_short(index: Index) -> None:
+    wanted = look_up.Wanted("date", [Search("date")])
+    text = look_up.answer(wanted, "deeper", {"16.0": index, "20.0": index}, "OWN SETUP", 1)
+    assert text.startswith("OWN SETUP")
+    assert text.index("ODOO 16.0") < text.index("ODOO 20.0")
+    assert len(text) <= look_up.LONGEST_ANSWER + 400
 
 
 def test_a_moved_or_renamed_setting_is_not_called_gone(tmp_path: Path, index: Index) -> None:
     renamed = SHOP["views/order.xml"].replace('title="Orders"', 'title="Sales Orders"')
     write_module(tmp_path / "new", "shop", SHOP | {"views/order.xml": renamed})
-    changes = look_up.screen_changes(index, in_memory([tmp_path / "new"]), ["shop"])
+    changes = compare.screen_changes(index, in_memory([tmp_path / "new"]), ["shop"])
     assert 'setting "Lock Orders" (Shop > Orders)' in changes
     assert '-> "Lock Orders" (Shop > Sales Orders)' in changes
     assert "Not in the new version" not in changes
@@ -252,8 +263,8 @@ class _ClientDatabase:
 
 def test_the_client_s_own_setup_says_what_uses_a_field(source: Path) -> None:
     database = _ClientDatabase(source)
-    wanted = look_up.Wanted("requested delivery", [Search("button_validate")])
-    text = look_up.custom_text(Customizations(database, "specs_x"), wanted)  # type: ignore[arg-type]
+    searches = [Search("requested delivery"), Search("button_validate")]
+    text = Customizations(database, "specs_x").text(searches)  # type: ignore[arg-type]
     assert '"Requested Delivery" (shop.order.x_studio_requested, date)' in text
     assert "filled in on 3 records; on the screens: Studio: order" in text
     assert "used by the automations: Copy date" in text
@@ -263,10 +274,7 @@ def test_the_client_s_own_setup_says_what_uses_a_field(source: Path) -> None:
 
 def test_only_counts_are_read_of_records(source: Path) -> None:
     database = _ClientDatabase(source)
-    look_up.custom_text(
-        Customizations(database, "specs_x"),  # type: ignore[arg-type]
-        look_up.Wanted("requested delivery"),
-    )
+    Customizations(database, "specs_x").text([Search("requested delivery")])  # type: ignore[arg-type]
     assert all("ir_model_fields" in sql or "count(*)" in sql for sql in database.asked)
 
 

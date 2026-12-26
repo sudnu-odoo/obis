@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from obis.mcp import sources
+from obis.mcp import read_ahead
 from obis.mcp.errors import ToolError
 from obis.mcp.knowledge import Index
 
@@ -32,15 +32,15 @@ def runtime(tmp_path: Path) -> SimpleNamespace:
 
 def test_reading_ahead_writes_beside_the_source_never_in_it(runtime: SimpleNamespace) -> None:
     before = sorted(runtime.checkout.rglob("*"))
-    sources.read_ahead(runtime, "20.0")  # type: ignore[arg-type]
+    read_ahead.read_ahead(runtime, "20.0")  # type: ignore[arg-type]
     assert sorted(runtime.checkout.rglob("*")) == before
-    file = sources.knowledge_file(runtime, "20.0")  # type: ignore[arg-type]
+    file = read_ahead.knowledge_file(runtime, "20.0")  # type: ignore[arg-type]
     assert file.parent == runtime.source_dir("20.0").parent
     assert Index.open(file).named("shop.order.go")
     made = file.stat().st_mtime_ns
-    assert sources.knowledge_file(runtime, "20.0").stat().st_mtime_ns == made  # type: ignore[arg-type]
+    assert read_ahead.knowledge_file(runtime, "20.0").stat().st_mtime_ns == made  # type: ignore[arg-type]
 
 
 def test_a_version_not_here_says_which_are(runtime: SimpleNamespace) -> None:
     with pytest.raises(ToolError, match=r"Odoo 17.0 is not on this computer. Versions here: 20.0"):
-        sources.knowledge_file(runtime, "17.0")  # type: ignore[arg-type]
+        read_ahead.knowledge_file(runtime, "17.0")  # type: ignore[arg-type]

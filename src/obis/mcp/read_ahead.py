@@ -1,4 +1,5 @@
-"""Reads the source of an Odoo version ahead of the first question about it."""
+"""The files made from an Odoo version's source (its index and its graph): made ahead of
+the first question about it, beside the source, and again when the source changes."""
 
 from pathlib import Path
 from typing import TYPE_CHECKING

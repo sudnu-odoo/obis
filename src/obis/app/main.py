@@ -20,7 +20,7 @@ from obis.core import project_databases
 from obis.core.assistants import Assistants
 from obis.core.settings import SettingsStore
 from obis.core.workspace import Workspace
-from obis.mcp.sources import read_ahead
+from obis.mcp.read_ahead import read_ahead
 from obis.runtime.runtime import Runtime
 from obis.runtime.setup import Setup
 

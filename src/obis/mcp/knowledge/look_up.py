@@ -1,16 +1,15 @@
-"""The answer to one look-up: what the screens call it, the code behind it, and what the
-client's own database already has, in one step."""
+"""The answer to one look-up: what the screens call it, the code behind it, what can refuse
+a change, and what was not shown, for one or more versions, in one step."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from .customizations import Customizations
-from .knowledge import Hit, Index, Label, Search
+from .index import Hit, Index, Label, Search
 
 LONGEST_ANSWER = 43_000
 """An AI gets a longer answer as a file, which costs it another step to open."""
-BUDGET = {"balanced": 30_000, "deeper": LONGEST_ANSWER}
+_BUDGET = {"balanced": 30_000, "deeper": LONGEST_ANSWER}
 """Characters of one answer, by how far the message is checked."""
 _LOOK_UPS = {"balanced": 2, "deeper": 3}
 _LEAST_CODE = 8_000
@@ -24,7 +23,6 @@ _LABELS = (
     ("action", 4),
     ("filter", 3),
 )
-_CUSTOM_BUDGET = 9_000
 _USES_BUDGET = 9_000
 _REFUSALS_BUDGET = 5_000
 _PIECES = 12
@@ -48,6 +46,17 @@ class Wanted:
     """Fields or methods of which every use is listed."""
 
 
+def answer(
+    wanted: Wanted, depth: str, indexes: Mapping[str, Index], own_setup: str, done: int
+) -> str:
+    """The answer to the `done`th look-up for one message, checked as far as `depth` says,
+    in each version of `indexes`; the client's own setup, when there is one, comes first."""
+    budget = _budget(depth, len(indexes)) - len(own_setup)
+    found = [version_text(version, index, wanted, budget) for version, index in indexes.items()]
+    shown = cut("\n\n".join(part for part in (own_setup, *found) if part))
+    return f"{shown}\n\n{_next_step(depth, done)}"
+
+
 def version_text(version: str, index: Index, wanted: Wanted, budget: int) -> str:
     """One version's labels, its uses of a name and its code, in `budget` characters."""
     parts = [f"ODOO {version}\n"]
@@ -62,18 +71,19 @@ def version_text(version: str, index: Index, wanted: Wanted, budget: int) -> str
     return "\n".join(parts)
 
 
-def answer_budget(depth: str, versions: int) -> int:
+def _budget(depth: str, versions: int) -> int:
     """For each version; a comparison is given all the room there is."""
-    return (LONGEST_ANSWER if versions > 1 else BUDGET[depth]) // versions
+    return (LONGEST_ANSWER if versions > 1 else _BUDGET[depth]) // versions
 
 
 def cut(text: str) -> str:
+    """At most what an AI reads at once."""
     if len(text) <= LONGEST_ANSWER:
         return text
     return f"{text[:LONGEST_ANSWER]}\n(cut here: ask for less at once)"
 
 
-def next_step(depth: str, done: int) -> str:
+def _next_step(depth: str, done: int) -> str:
     """What to do with the answer to the look-up that was the `done`th for a message. Said
     here, beside the facts, it is followed; far away in the instructions it is not."""
     if done >= _LOOK_UPS[depth]:
@@ -87,10 +97,6 @@ def next_step(depth: str, done: int) -> str:
         "all of them together: exact names in `code` (a method, a field, a view's id), names in "
         "`uses` for who calls or reads it. Do not open files.]"
     )
-
-
-def custom_text(customizations: Customizations, wanted: Wanted) -> str:
-    return customizations.text([Search(wanted.screen_words), *wanted.searches], _CUSTOM_BUDGET)
 
 
 def _labels(index: Index, words: Search) -> str:
@@ -210,53 +216,3 @@ def _pieces(index: Index, search: Search, budget: int, seen: dict[Hit, None]) ->
 
 def _in(search: Search) -> str:
     return f" in {', '.join(search.modules)}" if search.modules else ""
-
-
-def screen_changes(old: Index, new: Index, modules: Sequence[str]) -> str:
-    """What these modules show in one version only. A menu, setting, button or tab that has
-    another label or place in the other version, or sits in another module, is said to have
-    changed: never gone, nor new."""
-    before, after = (_by_name(index.screen(modules)) for index in (old, new))
-    old_labels, new_labels = ({_words(one) for one in shown.values()} for shown in (before, after))
-    changed, gone, added = [], [], []
-    for key, one in before.items():
-        now = after.get(key) or new.with_name(*key)
-        if now is None:
-            if _words(one) not in new_labels:
-                gone.append(_short(one))
-        elif _place(one) != _place(now):
-            changed.append(f"{_short(one)} -> {_place(now)}")
-    for key, one in after.items():
-        known = key in before or _words(one) in old_labels or old.with_name(*key) is not None
-        if not known:
-            added.append(_short(one))
-    return "".join(
-        f"{title}:\n{''.join(f'- {line}\n' for line in lines)}"
-        for title, lines in (
-            ("Not in the new version under this name (look for what replaced it)", gone),
-            ("Other label or place", changed),
-            ("New", added),
-        )
-        if lines
-    )
-
-
-def _by_name(labels: Sequence[Label]) -> dict[tuple[str, str], Label]:
-    order = ["setting", "menu", "button", "tab"]
-    shown = [one for one in labels if one.kind in order and one.label.strip("? ")]
-    shown.sort(key=lambda one: (order.index(one.kind), one.path, one.label))
-    return {(one.kind, one.name): one for one in shown}
-
-
-def _words(label: Label) -> tuple[str, str]:
-    return label.kind, label.label.strip().lower()
-
-
-def _place(label: Label) -> str:
-    where = f" ({label.path})" if label.path else ""
-    return f'"{label.label.strip()}"{where}'
-
-
-def _short(label: Label) -> str:
-    info = f": {label.info[:140]}" if label.kind == "setting" and label.info else ""
-    return f"{label.kind} {_place(label)}{info}"

@@ -20,7 +20,7 @@ from obis.excalidraw import COLOR_NAMES, Color, OnImage, Placement, Point, Rect,
 from obis.runtime.runtime import Runtime
 from obis.spreadsheet import RfpGapChange
 
-from . import anchors, compare, graph, look_up, plan, proto, rfp_gap, scenario, tools, views
+from . import anchors, compare, graph, knowledge, plan, proto, rfp_gap, scenario, tools, views
 from .customizations import Customizations
 from .errors import ToolError, error_text
 from .knowledge import Index, Search
@@ -275,15 +275,12 @@ class DiagramServer(OdooAccess):
 
     async def odoo_look_up(self, p: tools.LookUp) -> str:
         searches = [Search(s.words, tuple(s.modules)) for s in p.code]
-        wanted = look_up.Wanted(p.screen_words, searches, p.uses[:3])
+        wanted = knowledge.Wanted(p.screen_words, searches, p.uses[:3])
         versions = p.versions or [self.asked_version(None)]
-        own = await asyncio.to_thread(self.customizations_text, wanted)
-        budget = look_up.answer_budget(p.depth, len(versions)) - len(own)
-        found = [look_up.version_text(v, await self.knowledge(v), wanted, budget) for v in versions]
+        own_setup = await asyncio.to_thread(self.customizations_text, wanted)
+        indexes = {version: await self.knowledge(version) for version in versions}
         self.look_ups += 1
-        step = look_up.next_step(p.depth, self.look_ups)
-        shown = look_up.cut("\n\n".join(part for part in (own, *found) if part))
-        return f"{shown}\n\n{step}"
+        return knowledge.answer(wanted, p.depth, indexes, own_setup, self.look_ups)
 
     async def odoo_compare(self, p: tools.CompareVersions) -> str:
         old = (p.from_version, await self.graph(p.from_version))
@@ -292,7 +289,7 @@ class DiagramServer(OdooAccess):
         if not p.modules:
             return changes
         before, after = [await self.knowledge(v) for v in (p.from_version, p.to_version)]
-        return look_up.cut(f"{look_up.screen_changes(before, after, p.modules)}\n{changes}")
+        return knowledge.cut(f"{compare.screen_changes(before, after, p.modules)}\n{changes}")
 
     async def odoo_where_used(self, p: tools.WhereUsed) -> str:
         return graph.uses_text(await self.graph(p.version), p.name, p.model)
