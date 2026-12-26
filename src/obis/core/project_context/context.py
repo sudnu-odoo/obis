@@ -552,11 +552,12 @@ def prompt(ws: Workspace, project: str) -> str | None:
     else:
         lines.append(f"Project memory: {memory} (empty).")
     lines.append(
-        "Before your final answer, save to the project memory (Edit or Write that file) up "
-        'to 3 short new lines, "- ...", about this project that will help the next sessions: '
-        "a rule from their files or the person's message, a decision taken, what already "
-        "exists in their setup, their words for things. Skip what the memory already says; "
-        "never customer records or personal data."
+        "When the person or their files told you something new about this client that will help "
+        "the next sessions (a rule, a decision taken, their words for things), save it to the "
+        "project memory (Edit or Write that file) before your final answer: up to 3 short new "
+        'lines, "- ...". Not what Odoo does, what you advised, or what a question was about: '
+        "then leave the memory alone, the person is waiting. Skip what it already says; never "
+        "customer records or personal data."
     )
     return "\n".join(lines) + "]"
 

@@ -231,12 +231,12 @@ def test_an_unreadable_project_context_warns_and_user_text_grants_nothing(env):
     assert not any(".context" in a for a in env.args()), "no grants without the context"
 
 
-def test_each_message_tells_the_ai_what_it_may_do_on_the_database(env):
-    env.send("Draw it")
-    assert "[Database access: Auto." in env.session_file("stdin.txt")
-    env.ws.set_access(env.session.id, "readOnly")
+def test_each_message_tells_the_ai_how_far_to_check(env):
+    env.send("How do I set a deposit?")
+    assert "[Mode: Auto." in env.session_file("stdin.txt")
+    env.ws.set_mode(env.session.id, "deeper")
     env.send("And now?")
-    assert "[Database access: Read only." in env.session_file("stdin.txt")
+    assert "[Mode: Deeper." in env.session_file("stdin.txt")
 
 
 def test_version_tokens_name_the_odoo_source_to_use():

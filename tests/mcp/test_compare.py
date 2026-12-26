@@ -54,7 +54,8 @@ NEW = {
 
 
 def compare(module: str | None = None, *models: str) -> str:
-    return compare_text(("16.0", OLD), ("20.0", NEW), module, models)
+    modules = [module] if module else []
+    return compare_text(("16.0", OLD), ("20.0", NEW), modules, models)
 
 
 def test_a_model_lists_new_gone_and_changed_parts() -> None:
@@ -85,7 +86,7 @@ def test_what_exists_in_one_version_only_is_not_called_removed() -> None:
 
 
 def test_a_module_that_did_not_change_says_so() -> None:
-    text = compare_text(("16.0", OLD), ("16.0", OLD), "sale", [])
+    text = compare_text(("16.0", OLD), ("16.0", OLD), ["sale"], [])
     assert "No field, status or button differs" in text
 
 
@@ -99,5 +100,5 @@ def test_long_lists_are_cut_with_a_count() -> None:
     many = {f"f{i:03}": {"type": "char"} for i in range(MAX_NAMES + 5)}
     few_graph = {"models": {"a": model("m", {})}, "uses": {}}
     many_graph = {"models": {"a": model("m", many)}, "uses": {}}
-    text = compare_text(("16.0", few_graph), ("20.0", many_graph), None, ["a"])
+    text = compare_text(("16.0", few_graph), ("20.0", many_graph), [], ["a"])
     assert "and 5 more" in text

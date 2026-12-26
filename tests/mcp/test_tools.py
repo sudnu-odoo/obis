@@ -190,7 +190,7 @@ async def test_screenshots_need_the_runtime(session: Path) -> None:
 
 async def test_the_graph_needs_the_runtime(session: Path) -> None:
     async with connect(session) as client:
-        result = await call(client, "odoo_model", {"model": "sale.order"})
+        result = await call(client, "odoo_model", {"model": "sale.order", "version": "20.0"})
         assert result.is_error
         assert "runtime" in text(result)
 

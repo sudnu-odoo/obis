@@ -15,17 +15,17 @@ MAX_MODELS = 25
 
 
 def compare_text(
-    old: tuple[str, Graph], new: tuple[str, Graph], module: str | None, models: Sequence[str]
+    old: tuple[str, Graph], new: tuple[str, Graph], modules: Sequence[str], models: Sequence[str]
 ) -> str:
     """The differences from `old` to `new`, each a version and its graph: for the parts
-    `module` adds, for whole `models`, or for what `module` adds to those models."""
-    if module is None and not models:
-        raise ToolError("Give a module, one or more models, or both.")
+    `modules` add, for whole `models`, or for what `modules` add to those models."""
+    if not modules and not models:
+        raise ToolError("Give one or more modules, one or more models, or both.")
     out = [f"From Odoo {old[0]} to {new[0]}.\n"]
-    if module is None:
+    if not modules:
         out += [_model_changes(old, new, name, None) for name in models]
-        return "".join(out)
-    out.append(_module_changes(old, new, module, models))
+    for module in modules:
+        out.append(f"\nMODULE {module}\n" + _module_changes(old, new, module, models))
     return "".join(out)
 
 

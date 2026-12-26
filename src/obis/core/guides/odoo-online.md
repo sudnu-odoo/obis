@@ -18,4 +18,4 @@ The client runs on Odoo Online (SaaS): **no custom Python code** and no third-pa
 ## When it gets fragile
 A workaround is fragile when it replaces what one code change would do: a chain of automation rules, a scheduled action that checks what a button should do, a standard button replaced by a server action, standard behaviour rebuilt because it cannot be reached. Then say so plainly: what works and what is fragile. Do not mention what Odoo.sh could do unless the user asks: the hosting is the client's choice.
 
-Do not mention Studio and never use `x_studio_` names.
+Never propose Studio or new `x_studio_` names; one the client already has is named and dealt with.

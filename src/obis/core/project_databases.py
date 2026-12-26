@@ -251,8 +251,23 @@ def database_for_odoo(
     if not project.strip():
         return _loose_chat_database(ws, chat, runtime, progress)
     database = _chat_database(ws, project, chat, runtime)
-    _install_customizations(ws, project, database, runtime, Updates.MISSING_ONLY, progress=progress)
+    if not runtime.is_protected(database.name):
+        _install_customizations(
+            ws, project, database, runtime, Updates.MISSING_ONLY, progress=progress
+        )
     return database.name
+
+
+def database_in_use(ws: Workspace, chat: str, runtime: Runtime) -> str | None:
+    """The database `database_for_odoo` would use, without making or changing anything."""
+    current = ws.session(chat).database
+    project = ws.project_of(chat)
+    existing = runtime.databases()
+    if current in existing or not project.strip():
+        return current if current in existing else None
+    linked = [d for d in project_context.linked_databases(ws, project) if d.name in existing]
+    chosen = next((d for d in linked if d.is_default), linked[0] if linked else None)
+    return chosen.name if chosen else None
 
 
 def list_databases(ws: Workspace, project: str, runtime: Runtime) -> list[ProjectDatabase]:
@@ -550,6 +565,8 @@ def _loose_chat_database(
     )
     if not customized or name not in runtime.databases():
         return None
+    if runtime.is_protected(name):
+        return name
     _install_customizations(
         ws, owner, _linked(ws, owner, name), runtime, Updates.MISSING_ONLY, progress=progress
     )

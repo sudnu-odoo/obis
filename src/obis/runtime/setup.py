@@ -133,12 +133,15 @@ class Setup:
         emit: Emit,
         machine: Machine | None = None,
         spawn: Spawn = _in_thread,
+        read_source: Callable[[str], None] = lambda _: None,
     ) -> None:
+        """`read_source` prepares what the AI looks up in a version's source."""
         self.runtime = runtime
         self.tasks = TaskRegistry()
         self._emit = emit
         self._machine = machine or Machine(system=lambda: system.probe(runtime.engine))
         self._spawn = spawn
+        self._read_source = read_source
 
     def status(self, ai_ready: bool) -> SetupStatus:
         sources = [v for v in self.runtime.downloaded_versions() if v.community != MISSING]
@@ -226,8 +229,19 @@ class Setup:
                 self._update(key, finished("failed", str(error)))
                 return
             self._update(key, finished("done", "Ready."))
+            self._read_ahead(version)
 
         self._spawn(work)
+
+    def source_changed(self, version: str) -> None:
+        self._spawn(lambda: self._read_ahead(version))
+
+    def _read_ahead(self, version: str) -> None:
+        """Without it the first question about the version would wait for the reading."""
+        try:
+            self._read_source(version)
+        except Exception as error:
+            log.warning("could not read the source of Odoo %s: %s", version, error)
 
     def github_connect(
         self, wait_seconds: float = GITHUB_WAIT_SECONDS, every_seconds: float = 4
@@ -292,6 +306,8 @@ class Setup:
             log.warning("could not record the existing databases: %s", error)
         for version, error in self.runtime.update_stale_versions(WEEK):
             log.warning("could not update Odoo %s: %s", version, error)
+        for version in self.runtime.ready_versions():
+            self._read_ahead(version)
 
     def _download_missing_enterprise(self) -> None:
         if not self.runtime.github_access().enterprise:

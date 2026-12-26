@@ -167,6 +167,7 @@ def test_the_json_shape_matches_the_ui(env):
         "enterprise",
         "auto",
         "extraAddons",
+        "protected",
         "createdAt",
         "lastUsed",
         "sizeBytes",
@@ -337,3 +338,23 @@ def test_without_the_engine_the_person_is_told_plainly(env):
         env.runtime.list_databases()
     assert not env.runtime.python_ready("19.0")
     env.runtime.stop_all()
+
+
+def test_a_protected_database_is_kept_as_it_is_and_its_copy_is_not(env):
+    rt = env.runtime
+    name = rt.create_database(new_db("Client copy", ["sale"])).name
+    rt.protect_database(name, True)
+    assert rt.is_protected(name) and rt.database_info(name).protected
+    jobs = len(env.engine.jobs)
+    for change in (
+        lambda: rt.install_missing(name, ["stock"]),
+        lambda: rt.update_modules(name, ["sale"]),
+        lambda: rt.reset_database(name),
+    ):
+        with pytest.raises(OdooError, match="kept as it is"):
+            change()
+    assert len(env.engine.jobs) == jobs
+    assert not rt.duplicate_database(name, "Try-out").protected
+    rt.protect_database(name, False)
+    rt.install_missing(name, ["stock"])
+    assert "stock" in env.engine.dbs[name].modules

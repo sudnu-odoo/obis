@@ -1,4 +1,4 @@
-import type { Access } from "../lib/bindings/Access";
+import type { Mode } from "../lib/bindings/Mode";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { emptyChat } from "../chat/chatState";
 import { EMPTY_DRAFT, changeDraft, draftOf, giveBack, type Draft, type Drafts } from "../chat/drafts";
@@ -38,6 +38,8 @@ export function useSpecsApp() {
   const [drafts, setDrafts] = useState<Drafts>({});
   /** The project a session started from the start screen goes to ("" = none). */
   const [startProject, setStartProject] = useState("");
+  /** The mode of the session the start screen will make. */
+  const [startMode, setStartMode] = useState<Mode>("auto");
   /** The session deleted last, while it can be brought back. */
   const [deleted, setDeleted] = useState<{ ref: SessionRef; title: string; wasOpen: boolean } | null>(null);
   const [diagramDetached, setDiagramDetached] = useState(false);
@@ -165,6 +167,7 @@ export function useSpecsApp() {
     (project = "") => {
       close();
       setStartProject(project);
+      setStartMode("auto");
     },
     [close],
   );
@@ -220,6 +223,7 @@ export function useSpecsApp() {
       let meta: SessionMeta;
       try {
         meta = await api.createSession(project, titleFromMessage(message.text) || DEFAULT_TITLE);
+        if (startMode !== meta.mode) await api.setSessionMode(meta.id, startMode);
       } catch (e) {
         setError(String(e));
         setDrafts((all) => giveBack(all, START, message));
@@ -234,7 +238,7 @@ export function useSpecsApp() {
       void refresh();
       await deliver(ref, message);
     },
-    [deliver, models, openNew, refresh, selectedModel],
+    [deliver, models, openNew, refresh, selectedModel, startMode],
   );
 
   /** Rename a project; an open session of it is closed, since its place changed. */
@@ -384,6 +388,7 @@ export function useSpecsApp() {
     const ref = { project: startProject, sessionId: meta.id };
     let file: Attachment;
     try {
+      if (startMode !== meta.mode) await api.setSessionMode(meta.id, startMode);
       file = await api.attachFile(ref, path);
     } catch (e) {
       await api.deleteSession(ref).catch(() => {});
@@ -397,7 +402,7 @@ export function useSpecsApp() {
     openNew(ref, meta);
     void refresh();
     return null;
-  }, [openNew, refresh, selected, startProject]);
+  }, [openNew, refresh, selected, startMode, startProject]);
 
   const setSessionDatabase = useCallback(
     /** `ref`: the session to change, when it may no longer be the open one. */
@@ -413,11 +418,15 @@ export function useSpecsApp() {
     [refresh, selected],
   );
 
-  const setSessionAccess = useCallback(
-    async (access: Access) => {
-      if (!selected) return;
+  /** On the start screen it is kept for the session the first message makes. */
+  const setMode = useCallback(
+    async (mode: Mode) => {
+      if (!selected) {
+        setStartMode(mode);
+        return;
+      }
       try {
-        await api.setSessionAccess(selected.sessionId, access);
+        await api.setSessionMode(selected.sessionId, mode);
         await refresh();
       } catch (e) {
         setError(String(e));
@@ -491,7 +500,8 @@ export function useSpecsApp() {
     setEffort,
     login,
     setSessionDatabase,
-    setSessionAccess,
+    startMode,
+    setMode,
     sessionProvider,
   };
 }

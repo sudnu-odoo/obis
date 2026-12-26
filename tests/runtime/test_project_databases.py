@@ -321,10 +321,6 @@ def test_naming_the_version_in_the_chat_is_enough_to_get_a_database(project):
     assert database() is None, "nobody said which version"
 
     project.ws.append_transcript(chat, [User(text="/version-sh-19.0 Write the spec")])
-    project.ws.set_access(chat, "askFirst")
-    assert database() is None, "making a database is a change to agree on"
-
-    project.ws.set_access(chat, "auto")
     made = database()
     assert project.runtime.database_info(made).version == "19.0"
     assert database() == made
@@ -337,3 +333,11 @@ def test_the_database_named_in_the_chat_is_made_with_the_apps_asked_for(project)
     folder = project.ws.session_dir(chat)
     made = project_database(folder, project.runtime, demo_data=False, apps=["sale"])
     assert project.runtime.database_info(made).modules == ["sale"]
+
+
+def test_the_database_in_use_is_told_without_making_one(project):
+    chat = project.chat()
+    assert pdb.database_in_use(project.ws, chat, project.runtime) is None
+    assert project.runtime.databases() == []
+    made = project.prepare(chat)
+    assert pdb.database_in_use(project.ws, chat, project.runtime) == made

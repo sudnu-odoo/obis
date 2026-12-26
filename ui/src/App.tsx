@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConfirmDialog from "./components/ConfirmDialog";
 import type { Draft } from "./chat/drafts";
-import { lastQuestion, lastTurnDrew } from "./chat/chatState";
+import { lastArtifact, lastQuestion, CHECK_DEEPER } from "./chat/chatState";
 import { COMPACT } from "./components/WorkingStatus";
 import { useAppTheme } from "./lib/canvasTheme";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
@@ -131,10 +131,7 @@ export default function App() {
   useShortcut("-", () => setTextSize(stepTextSize(getTextSize(), -1)));
   useShortcut("0", () => setTextSize(1));
   const app = useSpecsApp();
-  const spec = useSpecPanel();
-  const shownSession = app.selected?.sessionId;
-  const backToList = spec.back;
-  useEffect(() => backToList(), [shownSession, backToList]);
+  const spec = useSpecPanel(app.selected?.sessionId ?? null);
   const [dialog, setDialog] = useState<"search" | "project" | "startIn" | null>(null);
   const [contextProject, setContextProject] = useState<string | null>(null);
   useShortcut("k", () => setDialog("search"));
@@ -253,20 +250,27 @@ export default function App() {
       }
     : null;
 
-  // A drawing made while its session is open shows by itself, when there is room beside
-  // the chat; its card in the chat opens it otherwise.
+  // What an answer makes shows by itself as soon as it is there, when there is room
+  // beside the chat. Once per answer, so a panel the person closes stays closed.
   const { show } = spec;
-  const answering = useRef<string | null>(null);
+  const answering = useRef<{ sessionId: string; shown: Set<string> } | null>(null);
   useEffect(() => {
-    const id = app.selected?.sessionId ?? null;
-    if (app.chat.running) {
-      answering.current = id;
-      return;
-    }
-    const finished = answering.current === id && id !== null;
-    answering.current = null;
-    if (finished && wide && !app.diagramDetached && lastTurnDrew(app.chat.items))
-      show({ kind: "drawing", sessionId: id, title: app.session?.meta.title ?? "" });
+    const id = app.selected?.sessionId;
+    if (answering.current?.sessionId !== id) answering.current = null;
+    if (id && app.chat.running) answering.current ??= { sessionId: id, shown: new Set() };
+    const answer = answering.current;
+    if (!answer) return;
+    if (!app.chat.running) answering.current = null;
+    const made = lastArtifact(app.chat.items);
+    if (!made || !wide || app.diagramDetached) return;
+    const key = made.kind === "file" ? made.name : "";
+    if (answer.shown.has(key)) return;
+    answer.shown.add(key);
+    show(
+      made.kind === "drawing"
+        ? { kind: "drawing", sessionId: answer.sessionId, title: app.session?.meta.title ?? "" }
+        : { kind: "file", name: made.name, shown: made.name, sessionId: answer.sessionId, output: true },
+    );
   }, [app.chat.running, app.chat.items, app.selected, app.session, app.diagramDetached, wide, show]);
 
   const question = lastQuestion(app.chat.items);
@@ -310,6 +314,9 @@ export default function App() {
       effort={app.effort}
       onEffortChange={app.setEffort}
       onLogin={app.login}
+      mode={app.selected ? (openSession?.mode ?? "auto") : app.startMode}
+      onModeChange={(mode) => void app.setMode(mode)}
+      onCheckDeeper={() => void say(CHECK_DEEPER)}
       startedAt={app.chat.startedAt}
       tookMs={app.chat.tookMs}
       context={app.chat.context}
@@ -337,8 +344,10 @@ export default function App() {
           />
         ) : (
           <OdooMenu
-            access={openSession?.access ?? "auto"}
-            onAccessChange={(access) => void app.setSessionAccess(access)}
+            onProtect={(on) => {
+              const db = dbs.databases.find((d) => d.name === sessionDatabase);
+              if (db) void dbs.protect(db, on);
+            }}
             databases={pickable}
             selected={sessionDatabase}
             disabled={app.chat.running}

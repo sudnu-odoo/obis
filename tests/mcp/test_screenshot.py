@@ -19,8 +19,9 @@ from mcp import Client
 from obis.core.project_databases import NEEDS_DATABASE_FILE
 from obis.mcp.browser import screenshots
 from obis.mcp.errors import ToolError, error_text
+from obis.mcp.odoo_session import Page
 from obis.mcp.server import SCENE_FILE, DiagramServer, mcp_server
-from obis.mcp.shots import Capture, Shot, Viewport, elements_to_json
+from obis.mcp.shots import Capture, Shot, ShotScenario, Viewport, elements_to_json
 from obis.runtime.runtime import Running
 
 SITE = {
@@ -49,12 +50,20 @@ class FakeRuntime:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.started: list[tuple[str, str]] = []
         self.made = ["specs_19_0_sale_management_demo"]
+        self.protected = False
 
     def databases(self) -> list[str]:
         return list(self.made)
 
     def database_info(self, name: str) -> SimpleNamespace:
-        return SimpleNamespace(name=name, version="19.0", modules=["sale_management"])
+        return SimpleNamespace(
+            name=name,
+            version="19.0",
+            modules=["sale_management"],
+        )
+
+    def is_protected(self, name: str) -> bool:
+        return self.protected
 
     def install_missing(self, name: str, modules: list[str]) -> None:
         pass
@@ -226,11 +235,13 @@ async def test_without_a_database_the_app_asks_the_person_for_a_version(
     assert runtime.databases() == [CHOSEN], "no database is made"
 
 
-async def test_a_read_only_session_never_gets_a_database(
+async def test_a_protected_database_gets_no_records_in_a_state(
     runtime: FakeRuntime, tmp_path: Path
 ) -> None:
-    session = new_session(tmp_path, session_json='{"access": "readOnly"}')
-    answer, refused, _ = await take(session, runtime, QUOTATION)
-    assert refused, answer
-    assert "read only" in answer
-    assert not (session / NEEDS_DATABASE_FILE).exists()
+    runtime.protected = True
+    session = new_session(tmp_path)
+    (session / "odoo.json").write_text(json.dumps({"database": CHOSEN}))
+    server = DiagramServer(session, runtime)  # type: ignore[arg-type]
+    page = Page("/odoo/sales/3", "done", scenario=ShotScenario(setup="() => {}"))
+    with pytest.raises(ToolError, match="kept as it is"):
+        await server.shoot("19.0", [], [page], None)

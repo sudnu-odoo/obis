@@ -571,4 +571,30 @@ describe("ChatPanel bottom bar", () => {
     await userEvent.click(screen.getByRole("button", { name: /Conversation 15% full/ }));
     expect(props.onCompact).toHaveBeenCalled();
   });
+
+  it("says how far an answer was checked, and offers to check it deeper", async () => {
+    const check = { depth: "balanced", reason: "How to set something up" } as const;
+    const items: ChatItem[] = [
+      { role: "user", text: "How do I ask for a deposit?" },
+      { role: "tool", name: "mcp__specs__odoo_look_up", status: "ok", check },
+      { role: "assistant", text: "Turn on Online Payment." },
+    ];
+    const onCheckDeeper = vi.fn();
+    setup({ items, onCheckDeeper });
+    expect(screen.getByText("How to set something up")).toHaveTextContent("Balanced");
+    await userEvent.click(screen.getByRole("button", { name: "Check deeper" }));
+    expect(onCheckDeeper).toHaveBeenCalled();
+  });
+
+  it("does not offer it for an answer already checked deeper", () => {
+    const check = { depth: "deeper", reason: "Changes stock value" } as const;
+    const items: ChatItem[] = [
+      { role: "user", text: "Backdate?" },
+      { role: "tool", name: "mcp__specs__odoo_look_up", status: "ok", check },
+      { role: "assistant", text: "Yes." },
+    ];
+    setup({ items, onCheckDeeper: vi.fn() });
+    expect(screen.getByText("Changes stock value")).toHaveTextContent("Deeper");
+    expect(screen.queryByRole("button", { name: "Check deeper" })).not.toBeInTheDocument();
+  });
 });

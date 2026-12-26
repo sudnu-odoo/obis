@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeStep, toolLabel } from "./steps";
+import { checkOf, describeStep, toolLabel } from "./steps";
 
 const SOURCE = "/home/someone/.local/share/obis/runtime/downloads/20.0";
 
@@ -29,13 +29,27 @@ describe("describeStep", () => {
     ).toBe("Odoo 20.0");
   });
 
+  it("says how far a look-up checks, and why", () => {
+    const input = { depth: "deeper", reason: "Changes stock value" };
+    expect(describeStep("mcp__specs__odoo_look_up", input)).toEqual({
+      label: "Looking it up in Odoo",
+      detail: "Deeper: Changes stock value",
+    });
+    expect(checkOf("mcp__specs__odoo_look_up", input)).toEqual(input);
+    expect(checkOf("Read", input)).toBeUndefined();
+    expect(checkOf("mcp__specs__odoo_look_up", { depth: "other" })).toBeUndefined();
+  });
+
   it("names the apps of models and modules, and the versions", () => {
     expect(describeStep("mcp__specs__odoo_model", { model: "sale.order", version: "20.0" }).detail).toBe(
       "Sales · Odoo 20.0",
     );
     expect(
-      describeStep("mcp__specs__odoo_compare", { from_version: "16.0", to_version: "20.0", module: "sale" })
-        .detail,
+      describeStep("mcp__specs__odoo_compare", {
+        from_version: "16.0",
+        to_version: "20.0",
+        modules: ["sale"],
+      }).detail,
     ).toBe("16.0 → 20.0 · Sales");
   });
 

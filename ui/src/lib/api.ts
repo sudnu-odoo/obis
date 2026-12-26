@@ -1,6 +1,6 @@
 // Typed boundary to the backend; command handlers live in src/obis/app/commands/.
 // Components never call `invoke` directly.
-import type { Access } from "./bindings/Access";
+import type { Mode } from "./bindings/Mode";
 import type { Attachment } from "./bindings/Attachment";
 import type { CellEdit } from "./bindings/CellEdit";
 import type { ContextFile } from "./bindings/ContextFile";
@@ -183,6 +183,8 @@ export const api = {
   databaseForm: (version: string) => invoke<DatabaseForm>("database_form", { version }),
   createDatabase: (database: NewDatabase) => invoke<DatabaseInfo>("create_database", { database }),
   renameDatabase: (name: string, label: string) => invoke<void>("rename_database", { name, label }),
+  /** Keep a database exactly as it is, or let Obis change it again. */
+  protectDatabase: (name: string, on: boolean) => invoke<void>("protect_database", { name, protected: on }),
   duplicateDatabase: (name: string, label: string) =>
     invoke<DatabaseInfo>("duplicate_database", { name, label }),
   resetDatabase: (name: string) => invoke<void>("reset_database", { name }),
@@ -195,9 +197,8 @@ export const api = {
     invoke<void>("set_session_database", { sessionId: ref.sessionId, database }),
   /** What the chat's Odoo action waits for ("Creating database…"), or null. */
   odooProgress: (sessionId: string) => invoke<string | null>("odoo_progress", { sessionId }),
-  /** What the AI may do on the session's database. */
-  setSessionAccess: (sessionId: string, access: Access) =>
-    invoke<void>("set_session_access", { sessionId, access }),
+  /** How far the assistant checks its answers in this session. */
+  setSessionMode: (sessionId: string, mode: Mode) => invoke<void>("set_session_mode", { sessionId, mode }),
   /** The version the AI asked for when it needed Odoo and the session had no database. */
   sessionWaitsForDatabase: (sessionId: string) =>
     invoke<string | null>("session_waits_for_database", { sessionId }),

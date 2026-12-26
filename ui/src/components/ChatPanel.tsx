@@ -7,14 +7,17 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { isFinishedDrawing, type ChatItem } from "../chat/chatState";
+import { answerCheck, isFinishedDrawing, type ChatItem } from "../chat/chatState";
 import { EMPTY_DRAFT, type Draft } from "../chat/drafts";
 import type { Attachment } from "../lib/bindings/Attachment";
+import type { AnswerCheck } from "../lib/bindings/AnswerCheck";
 import type { ContextUse } from "../lib/bindings/ContextUse";
+import type { Mode } from "../lib/bindings/Mode";
 import type { Model } from "../lib/types";
 import AnswerActions from "./AnswerActions";
 import { Icon } from "./Icon";
 import Markdown from "./Markdown";
+import ModeMenu from "./ModeMenu";
 import ModelMenu from "./ModelMenu";
 import ToolSteps, { LiveSteps } from "./ToolSteps";
 import WorkingStatus, { COMPACT } from "./WorkingStatus";
@@ -47,6 +50,11 @@ export interface ChatPanelProps {
   effort?: string;
   onEffortChange?: (effort: string) => void;
   onLogin?: (provider: string) => void;
+  /** How far answers are checked. */
+  mode?: Mode;
+  onModeChange?: (mode: Mode) => void;
+  /** Ask for the last answer again, checked further. */
+  onCheckDeeper?: () => void;
   /** When the running answer was asked for, and how long the last one took. */
   startedAt?: number;
   tookMs?: number;
@@ -89,6 +97,9 @@ export default function ChatPanel({
   effort = "",
   onEffortChange,
   onLogin,
+  mode = "auto",
+  onModeChange,
+  onCheckDeeper,
   startedAt,
   tookMs,
   context,
@@ -240,6 +251,8 @@ export default function ChatPanel({
                 onAskAgain={isLast ? onAskAgain : undefined}
                 onSave={onSaveAnswer}
                 tookMs={isLast ? tookMs : undefined}
+                check={isDone ? answerCheck(items, items.indexOf(group)) : undefined}
+                onCheckDeeper={isLast ? onCheckDeeper : undefined}
               />
             );
           }
@@ -374,6 +387,7 @@ export default function ChatPanel({
               </button>
             )}
             {ready && composerExtras}
+            {ready && onModeChange && <ModeMenu mode={mode} disabled={running} onChange={onModeChange} />}
           </div>
           <div className="composer-chips composer-chips-end">
             {models.length > 0 && (
@@ -461,12 +475,16 @@ function Answer({
   onAskAgain,
   onSave,
   tookMs,
+  check,
+  onCheckDeeper,
 }: {
   text: string;
   actions: boolean;
   onAskAgain?: () => void;
   onSave?: (html: string) => Promise<unknown>;
   tookMs?: number;
+  check?: AnswerCheck;
+  onCheckDeeper?: () => void;
 }) {
   const body = useRef<HTMLDivElement>(null);
   return (
@@ -481,6 +499,8 @@ function Answer({
           onAskAgain={onAskAgain}
           onSave={onSave}
           tookMs={tookMs}
+          check={check}
+          onCheckDeeper={onCheckDeeper}
         />
       )}
     </div>

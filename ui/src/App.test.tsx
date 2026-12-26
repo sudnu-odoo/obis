@@ -57,7 +57,7 @@ vi.mock("./lib/api", () => ({
     odooProgress: vi.fn(async () => null),
     sessionWaitsForDatabase: vi.fn(async () => null),
     createSessionDatabase: vi.fn(async () => "specs_new"),
-    setSessionAccess: vi.fn(async () => {}),
+    setSessionMode: vi.fn(async () => {}),
     setupStatus: vi.fn(),
     onSetupProgress: vi.fn(),
     providerStatus: vi.fn(),
@@ -130,7 +130,7 @@ const meta = (id: string, title: string) => ({
   provider: "claude" as const,
   created_at: 0,
   conversation_id: null,
-  access: "auto" as const,
+  mode: "auto" as const,
   database: null,
   hosting: null,
   version: null,
@@ -190,6 +190,7 @@ beforeEach(() => {
       demoData: true,
       enterprise: false,
       auto: false,
+      protected: false,
       extraAddons: [],
       createdAt: 0,
       lastUsed: 0,
@@ -444,6 +445,17 @@ describe("App", () => {
       return meta(id, title);
     });
 
+  it("keeps the way of checking chosen on the start screen for the session it makes", async () => {
+    createsSession("s4");
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Checking: Auto" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Deeper" }));
+    expect(mocked.setSessionMode).not.toHaveBeenCalled();
+    await userEvent.type(message(), "Backdate a delivery{Enter}");
+    await waitFor(() => expect(mocked.sendMessage).toHaveBeenCalled());
+    expect(mocked.setSessionMode).toHaveBeenCalledWith("s4", "deeper");
+  });
+
   it("makes a new session for a project only with its first message", async () => {
     createsSession("s3");
     render(<App />);
@@ -539,6 +551,31 @@ describe("App", () => {
     emitEvent("s1", { kind: "tool_finished", id: "t", is_error: false });
     emitEvent("s1", { kind: "finished", is_error: false, message: null });
     expect(await screen.findByTestId("diagram")).toBeInTheDocument();
+  });
+
+  it("opens what the answer makes as soon as it is there, and stays closed once closed", async () => {
+    await openSession("Delivery window");
+    await screen.findByText("Earlier question");
+    await userEvent.type(message(), "Draw it{Enter}");
+    emitEvent("s1", { kind: "tool_started", id: "t", name: "mcp__specs__spec_change" } as ChatEvent);
+    emitEvent("s1", { kind: "tool_finished", id: "t", is_error: false });
+    expect(await screen.findByTestId("diagram")).toBeInTheDocument();
+    await userEvent.keyboard("{Control>}b{/Control}");
+    emitEvent("s1", { kind: "finished", is_error: false, message: null });
+    expect(screen.queryByTestId("diagram")).not.toBeInTheDocument();
+  });
+
+  it("keeps the panel closed for a plain answer and in other sessions", async () => {
+    await openSession("Delivery window");
+    await showSpec();
+    await userEvent.click(screen.getByRole("button", { name: "New spec" }));
+    const panel = await screen.findByRole("button", { name: /^Artifacts/ });
+    expect(panel).toHaveAttribute("aria-pressed", "false");
+    await userEvent.type(message(), "How do I set a deposit?{Enter}");
+    emitEvent("s2", { kind: "tool_started", id: "t", name: "Read" } as ChatEvent);
+    emitEvent("s2", { kind: "tool_finished", id: "t", is_error: false });
+    emitEvent("s2", { kind: "finished", is_error: false, message: null });
+    expect(panel).toHaveAttribute("aria-pressed", "false");
   });
 
   it("keeps the session's database when deleting it fails", async () => {
@@ -737,6 +774,7 @@ describe("App", () => {
       demoData: true,
       enterprise: false,
       auto: false,
+      protected: false,
       extraAddons: [],
       createdAt: 0,
       lastUsed: 0,
@@ -779,6 +817,7 @@ describe("App", () => {
       demoData: true,
       enterprise: false,
       auto: false,
+      protected: false,
       extraAddons: [],
       createdAt: 0,
       lastUsed: 0,

@@ -96,11 +96,13 @@ def remove_odoo_version(ctx: AppContext, version: str) -> None:
 @command()
 def update_odoo_version(ctx: AppContext, version: str) -> None:
     ctx.runtime.update_if_stale(version, 0)
+    ctx.setup.source_changed(version)
 
 
 @command()
 def use_odoo_folder(ctx: AppContext, version: str, edition: Edition, path: Path) -> None:
     ctx.runtime.use_folder(version, edition, path)
+    ctx.setup.source_changed(version)
 
 
 @command()

@@ -127,11 +127,11 @@ def test_sessions_get_people_s_skills_and_messages_ask_for_skills_by_token(
     assert "`skills/valuation-check.md`: Check stock valuation" in index
     assert (session / "skills/valuation-check.md").is_file()
 
-    line = skills.requested(ws, "Please /impact-check and /valuation-check, then /impact-check.")
-    assert line == (
-        "[Skills asked for: read `guides/impact-check.md`, `skills/valuation-check.md` with "
-        "your Read tool first and follow them for this message.]"
-    )
+    asked = skills.requested(ws, "Please /impact-check and /valuation-check, then /impact-check.")
+    assert asked is not None
+    assert "read `guides/impact-check.md` with your Read tool first" in asked
+    assert "Skill asked for, follow it for this message:]" in asked, "a short one comes along"
+    assert "skills/valuation-check.md" not in asked
     assert skills.requested(ws, "Compare /version-sh-19.0 and a/b") is None
 
     skills.delete(ws, "valuation-check")

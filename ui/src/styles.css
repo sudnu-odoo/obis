@@ -343,9 +343,22 @@ body {
 }
 .answer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin-left: -8px;
+}
+/* How far the answer was checked: on its own line above the buttons. */
+.answer-check {
+  flex-basis: 100%;
+  margin: 0 8px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.answer-check strong {
+  margin-right: 4px;
+  font-weight: 600;
+  color: var(--text);
 }
 .answer-action {
   display: inline-flex;
@@ -1178,41 +1191,6 @@ body {
 .menu-service-row > .menu-login {
   margin-right: 8px;
 }
-.menu-segments {
-  display: flex;
-  gap: 2px;
-  margin: 4px 8px 8px;
-  padding: 2px;
-  border-radius: var(--r-md);
-  background: var(--bg);
-}
-.menu-segment {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border: 0;
-  background: none;
-  font: inherit;
-  border-radius: var(--r-md);
-  font-size: var(--fs-xs);
-  text-align: center;
-  color: var(--muted);
-  cursor: pointer;
-}
-.menu-segment:hover,
-.menu-segment:focus-visible {
-  color: var(--text);
-  outline: none;
-}
-.menu-segment[aria-checked="true"] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-}
-
 dialog.modal .settings-panel {
   display: flex;
   flex-direction: column;
@@ -4348,10 +4326,31 @@ p {
   margin-top: 4px;
   padding-top: 4px;
 }
-.menu-explain {
-  margin: 0 12px 8px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
+.mode-menu {
+  width: 300px;
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--border);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.switch[data-on] {
+  background: var(--accent);
+}
+.switch[data-on]::after {
+  transform: translateX(12px);
 }
 .db-chip-state {
   display: inline-flex;

@@ -57,9 +57,9 @@ _NO_SESSION = "This session no longer exists."
 Hosting = Literal["online", "sh"]
 """Where a client's Odoo runs: Odoo Online or Odoo.sh."""
 
-Access = Literal["askFirst", "auto", "readOnly"]
-"""What the AI may do on a session's database. The AI's Odoo tools read it from
-`session.json` on every call and refuse what it does not allow."""
+Mode = Literal["auto", "balanced", "deeper"]
+"""How far the AI checks an answer in a session: the question and its consequences, also
+the edge cases, or whichever of the two each message needs."""
 
 
 class PausedConversation(BaseModel):
@@ -97,7 +97,7 @@ class SessionMeta(BaseModel):
     version: str | None = None
     """The Odoo version it is about (its database's, once chosen), e.g. "saas-19.2"."""
     pinned: bool | None = None
-    access: Access = "auto"
+    mode: Mode = "auto"
     paused: dict[Provider, PausedConversation] = {}
     """The conversations of the other AIs this session used, to resume one later."""
     context: ContextUse | None = None
@@ -384,8 +384,8 @@ class Workspace:
     def set_hosting(self, id: str, hosting: Hosting | None) -> SessionMeta:
         return self._update_meta(id, lambda m: setattr(m, "hosting", hosting))
 
-    def set_access(self, id: str, access: Access) -> SessionMeta:
-        return self._update_meta(id, lambda m: setattr(m, "access", access))
+    def set_mode(self, id: str, mode: Mode) -> SessionMeta:
+        return self._update_meta(id, lambda m: setattr(m, "mode", mode))
 
     def set_version(self, id: str, version: str | None) -> SessionMeta:
         if version is not None and parse_or_none(version) is None:
@@ -449,15 +449,6 @@ class Workspace:
         meta.updated_at = max(_now_ms(), meta.updated_at + 1)
         _write_meta(folder, meta)
         return meta
-
-
-def session_access(session_dir: Path) -> Access:
-    """The access of the session in `session_dir`; Auto when it is not set."""
-    try:
-        value = json.loads((session_dir / META).read_text()).get("access")
-    except (OSError, ValueError, AttributeError):
-        return "auto"
-    return value if value in ("askFirst", "auto", "readOnly") else "auto"
 
 
 def session_database(session_dir: Path | str) -> str | None:

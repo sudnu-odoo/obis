@@ -23,6 +23,10 @@ auto: boolean,
  */
 extraAddons: Array<string>, 
 /**
+ * The person wants it kept as it is: nothing is installed, made or changed in it.
+ */
+protected: boolean, 
+/**
  * Unix time in milliseconds.
  */
 createdAt: number, lastUsed: number, sizeBytes: number, running: boolean, };

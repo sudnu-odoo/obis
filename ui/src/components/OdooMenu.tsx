@@ -1,9 +1,8 @@
 import { appsText } from "../lib/odooApps";
 import type { DatabaseInfo } from "../lib/types";
 import { useState } from "react";
-import type { Access } from "../lib/bindings/Access";
 import { usePopover } from "../app/usePopover";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 
 export interface OdooMenuProps {
   databases: DatabaseInfo[];
@@ -23,33 +22,11 @@ export interface OdooMenuProps {
   onDelete?: () => void;
   /** Other sessions using the chosen database: it cannot be deleted from here. */
   usedElsewhere?: number;
-  /** What the AI may do on the database; its Odoo tools enforce it. */
-  access?: Access;
-  onAccessChange?: (access: Access) => void;
+  /** Keep the chosen database exactly as it is, or let Obis change it again. */
+  onProtect?: (on: boolean) => void;
 }
 
 const SHOWN = 5;
-
-const ACCESS: { value: Access; title: string; detail: string; icon: IconName }[] = [
-  {
-    value: "readOnly",
-    title: "Read only",
-    detail: "Looks at screens and never changes the database.",
-    icon: "eye",
-  },
-  {
-    value: "askFirst",
-    title: "Ask first",
-    detail: "Installs the apps it needs, and asks before it makes or changes records.",
-    icon: "hand",
-  },
-  {
-    value: "auto",
-    title: "Auto",
-    detail: "May make sample records for its screens, and asks before it deletes anything.",
-    icon: "shieldCheck",
-  },
-];
 
 const DbIcon = () => (
   <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
@@ -76,11 +53,9 @@ export default function OdooMenu({
   onStop,
   onDelete,
   usedElsewhere = 0,
-  access = "auto",
-  onAccessChange,
+  onProtect,
 }: OdooMenuProps) {
   const { open, setOpen, root } = usePopover();
-  const allowed = ACCESS.find((m) => m.value === access) ?? ACCESS[0];
 
   const current = databases.find((d) => d.name === selected);
   const label = creating
@@ -113,7 +88,7 @@ export default function OdooMenu({
         type="button"
         className="model-chip"
         aria-label={`Odoo: ${label}`}
-        title={`The Odoo this session works on · ${allowed.title}`}
+        title={`The Odoo this session works on${current?.protected ? " · Obis does not change it" : ""}`}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled || creating}
@@ -247,26 +222,26 @@ export default function OdooMenu({
               </button>
             )}
           </div>
-          {onAccessChange && (
-            <div role="group" aria-label="What Obis may do" className="menu-group">
-              <div className="menu-head" aria-hidden="true">
-                What Obis may do
-              </div>
-              <div className="menu-segments">
-                {ACCESS.map((m) => (
-                  <button
-                    key={m.value}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={m.value === access}
-                    className="menu-segment"
-                    onClick={() => m.value !== access && onAccessChange(m.value)}
-                  >
-                    <Icon name={m.icon} size={14} /> {m.title}
-                  </button>
-                ))}
-              </div>
-              <p className="menu-explain">{allowed.detail}</p>
+          {onProtect && current && (
+            <div className="menu-group">
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={current.protected}
+                aria-label="Don't change this database"
+                className="menu-item menu-item-2line"
+                onClick={() => onProtect(!current.protected)}
+              >
+                <span className="menu-item-text">
+                  <span>Don't change this database</span>
+                  <small>
+                    {current.protected
+                      ? "Obis only looks at it"
+                      : "Obis may add sample records, and asks before it changes or deletes yours"}
+                  </small>
+                </span>
+                <span className="switch" data-on={current.protected || undefined} aria-hidden="true" />
+              </button>
             </div>
           )}
         </div>

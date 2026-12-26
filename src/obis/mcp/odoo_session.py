@@ -18,14 +18,17 @@ from obis.core.project_databases import (
     Progress,
     create_session_database,
     database_for_odoo,
+    database_in_use,
 )
 from obis.core.transcript import User
-from obis.core.workspace import Workspace, session_access
+from obis.core.workspace import Workspace
 from obis.runtime.databases import session_database
 from obis.runtime.errors import OdooError
 
-from . import browser, graph, register
+from . import browser, graph, look_up, register, sources
+from .customizations import Customizations
 from .errors import ToolError
+from .knowledge import Index
 from .shots import Capture, Prepare, Shot, ShotScenario, Viewport, elements_to_json
 
 if TYPE_CHECKING:
@@ -130,12 +133,14 @@ class OdooAccess:
     runtime: "Runtime | None"
     demo_data: bool
     graphs: graph.Cache
+    indexes: dict[str, Index]
+    customizations: Customizations | None
 
     async def odoo(self, version: str, modules: Sequence[str]) -> tuple["Running", str, bool]:
         """The session's Odoo, started if needed: its database (the one the user chose,
         else the project's), the version it runs and whether the user chose it. Without
         one, it is made in the version the user named in a message; when they named none,
-        the app is told to ask for it. Read only sessions use their database as it is."""
+        the app is told to ask for it. A protected database is used as it is."""
         runtime = self.runtime
         if runtime is None:
             raise ToolError(
@@ -157,9 +162,9 @@ class OdooAccess:
         with the map of what is on it."""
         if not pages:
             raise ToolError("Give at least one page.")
-        self._check_access(prepare, pages)
         files = _stems(pages)
         running, version, chosen = await self.odoo(version, modules)
+        self._check_changes_allowed(running.database, prepare, pages)
         (self.session_dir / SCREENSHOTS).mkdir(parents=True, exist_ok=True)
         shots = [self._shot(page, stem) for page, stem in zip(pages, files, strict=True)]
         captures = await browser.screenshots_prepared(running.url(), shots, prepare)
@@ -170,7 +175,9 @@ class OdooAccess:
         await asyncio.to_thread(self._save_maps, taken)
         return Shooting(version, running.database, chosen, taken)
 
-    def _check_access(self, prepare: Prepare | None, pages: Sequence[Page]) -> None:
+    def _check_changes_allowed(
+        self, database: str, prepare: Prepare | None, pages: Sequence[Page]
+    ) -> None:
         """A prototype, a record copy put in a state, or a clicked button changes
         records; a pop-up drawn over the page does not."""
         changes_records = prepare is not None or any(
@@ -178,19 +185,10 @@ class OdooAccess:
             for p in pages
         )
         changes_records = changes_records or bool(register.to_open(p.page for p in pages))
-        if not changes_records:
-            return
-        access = session_access(self.session_dir)
-        if access == "askFirst":
+        if changes_records and self._runtime().is_protected(database):
             raise ToolError(
-                "This session asks first: screens with a prototype or records in a given "
-                "state change the database. Describe what you would change and ask the user "
-                "to switch to Auto, or take the screens as they are."
-            )
-        if access == "readOnly":
-            raise ToolError(
-                "This session is read only: no prototype or records in a given state. Take "
-                "the screens as they are."
+                "The person wants this database kept as it is: no prototype or records in a given "
+                "state. Take the screens as they are, or say that another database is needed."
             )
 
     def _shot(self, page: Page, stem: str) -> Shot:
@@ -213,30 +211,64 @@ class OdooAccess:
             path = self.session_dir / SCREENSHOTS / f"{t.stem}.json"
             write_atomic(path, elements_to_json(t.capture.map))
 
+    def asked_version(self, version: str | None) -> str:
+        """`version`, or the session's when left out."""
+        wanted = version or session_version(self.session_dir)
+        if wanted is None:
+            raise ToolError('Which Odoo version? Give it, e.g. "19.0".')
+        return wanted
+
     async def graph(self, version: str | None) -> Any:
         """The knowledge graph of `version` (the session's when left out), built from its
         source the first time and parsed once per server."""
-        runtime = self.runtime
-        if runtime is None:
+        wanted = self.asked_version(version)
+
+        def load() -> Any:
+            return self.graphs.get(sources.graph_file(self._runtime(), wanted))
+
+        return await asyncio.to_thread(load)
+
+    async def knowledge(self, version: str) -> Index:
+        """The labels and the code of `version`, indexed from its source when needed."""
+
+        def load() -> Index:
+            return Index.open(sources.knowledge_file(self._runtime(), version))
+
+        if version not in self.indexes:
+            self.indexes[version] = await asyncio.to_thread(load)
+        return self.indexes[version]
+
+    def customizations_text(self, wanted: look_up.Wanted) -> str:
+        """What the session's own database already has on the subject; empty without one."""
+        if self.runtime is None:
+            return ""
+        try:
+            database = _database_in_use(self.session_dir, self.runtime)
+            if database is None:
+                return ""
+            if self.customizations is None:
+                self.customizations = Customizations(self.runtime, database)
+            return look_up.custom_text(self.customizations, wanted)
+        except (OdooError, OSError, ValueError) as error:
+            return (
+                f"CLIENT'S OWN SETUP could not be read ({error}). Say that custom modules and "
+                "Studio fields were not checked."
+            )
+
+    def _runtime(self) -> "Runtime":
+        if self.runtime is None:
             raise ToolError(
                 "The Odoo source is not available: the local Odoo runtime is not set up."
             )
-        wanted = version or session_version(self.session_dir)
-        if wanted is None:
-            raise ToolError('Which Odoo version? Give `version`, e.g. "19.0".')
+        return self.runtime
 
-        def load() -> Any:
-            roots = runtime.source_dirs_for(wanted)
-            if not roots and not graph.path_for(runtime.source_dir(wanted)).exists():
-                here = ", ".join(runtime.ready_versions()) or "none"
-                raise ToolError(
-                    f"The source of Odoo {wanted} is not on this computer. Versions here: "
-                    f"{here}. The person can add others in Settings, Odoo versions."
-                )
-            path = graph.ensure(runtime.source_dir(wanted), roots)
-            return self.graphs.get(path)
 
-        return await asyncio.to_thread(load)
+def _database_in_use(session_dir: Path, runtime: "Runtime") -> str | None:
+    try:
+        return database_in_use(Workspace(session_dir.parent.parent), session_dir.name, runtime)
+    except ValueError:
+        # Not a chat of the workspace: only what its folder says.
+        return session_database(session_dir)
 
 
 def _stems(pages: Sequence[Page]) -> list[str]:
@@ -258,8 +290,6 @@ def _clamp(value: int, low: int, high: int) -> int:
 def _start_odoo(
     session_dir: Path, runtime: "Runtime", asked: str, modules: Sequence[str], demo_data: bool
 ) -> tuple["Running", str, bool]:
-    access = session_access(session_dir)
-
     def existing(name: str | None) -> str | None:
         if name is None:
             return None
@@ -268,31 +298,15 @@ def _start_odoo(
         except (OdooError, OSError):
             return None
 
-    if access == "readOnly":
-        database = existing(session_database(session_dir))
-    else:
-        database = project_database(session_dir, runtime, demo_data, modules) or existing(
-            session_database(session_dir)
-        )
+    database = project_database(session_dir, runtime, demo_data, modules) or existing(
+        session_database(session_dir)
+    )
     if database is None:
-        if access == "readOnly":
-            raise ToolError(
-                "This session is read only and has no database to look at. Answer from the "
-                "source (odoo_model, odoo_where_used), or ask the user to allow changes."
-            )
         with contextlib.suppress(OSError):
             (session_dir / NEEDS_DATABASE_FILE).write_text(asked)
         raise NoDatabaseYet()
     info = runtime.database_info(database)
-    if access == "readOnly":
-        missing = [m for m in modules if m not in info.modules]
-        if missing:
-            raise ToolError(
-                f"This session is read only: {', '.join(missing)} not installed and will not "
-                "be. Use the installed apps, or ask the user to allow changes."
-            )
-    else:
-        runtime.install_missing(database, list(modules))
+    runtime.install_missing(database, list(modules))
     version = info.version or asked
     with contextlib.suppress(OdooError, OSError):
         runtime.touch_database(database)
@@ -337,11 +351,9 @@ def _database_named_in_chat(
     apps: Sequence[str],
     progress: Progress,
 ) -> str | None:
-    """A database in the version the user named, when this computer has it. A session that
-    asks first gets none: making one is a change to agree on."""
+    """A database in the version the user named, when this computer has it."""
     version = named_version(ws, chat)
-    allowed = session_access(ws.session_dir(chat)) == "auto"
-    if not allowed or version is None or version not in runtime.ready_versions():
+    if version is None or version not in runtime.ready_versions():
         return None
     return create_session_database(
         ws, chat, runtime, version, demo_data, apps=apps, progress=progress

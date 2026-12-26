@@ -8,7 +8,7 @@ from obis.core.providers import Provider
 from obis.core.running import Reservation
 from obis.core.search import SearchHit, search
 from obis.core.transcript import TranscriptEntry
-from obis.core.workspace import Access, Hosting, SessionMeta
+from obis.core.workspace import Hosting, Mode, SessionMeta
 
 SEARCH_LIMIT = 30
 
@@ -102,6 +102,6 @@ def set_session_version(ctx: AppContext, session_id: str, version: str | None) -
 
 
 @command()
-def set_session_access(ctx: AppContext, session_id: str, access: Access) -> None:
-    """Choose what the AI may do on the session's database."""
-    ctx.workspace.set_access(session_id, access)
+def set_session_mode(ctx: AppContext, session_id: str, mode: Mode) -> None:
+    """Choose how far the AI checks its answers."""
+    ctx.workspace.set_mode(session_id, mode)

@@ -135,7 +135,9 @@ Backend events the UI listens to: `chat-event` (kinds `text_delta`,
 - [ ] A new database can be made for the session from the chip, which then becomes its database. <sub>`create_session_database`, `database_form`, `create_database`</sub>
 - [ ] The chip says when the chosen database was deleted. Changing the database is refused while the AI answers. <sub>`set_session_database`</sub>
 - [ ] **Open** starts the database's Odoo and opens it in the normal browser (user `admin`, password `admin`). <sub>`start_database`</sub>
-- [ ] The **Access** menu sets what the AI may do on the database: Ask first (installs apps, asks before changing records), Auto (may make sample records), Read only (never sets up or changes a database). The tools check it on every call. <sub>`set_session_access`</sub>
+- [ ] **Don't change this database** in the chip's menu keeps the chosen database exactly as it is: no apps installed or updated, no reset, no sample records. Without it, the AI may add sample records and asks before it changes or deletes existing ones. A copy of a protected database is not protected. <sub>`protect_database`</sub>
+- [ ] The **Auto / Balanced / Deeper** chip beside the message box sets how far answers on how Odoo works are checked. Auto (the default) chooses per message: Deeper when it changes dates, costs, stock, accounting or access rights of what exists, asks for a change, touches the client's own setup, or when unsure. It can be chosen before the first message. <sub>`set_session_mode`</sub>
+- [ ] Under an answer, one line says how far it was checked and why, also after the session is reopened. An answer checked as Balanced offers **Check deeper**. <sub>event `chat-event` (`tool_started`), `load_session`</sub>
 
 ## 7. AI assistants, models and usage
 
@@ -153,7 +155,7 @@ Backend events the UI listens to: `chat-event` (kinds `text_delta`,
 
 ## 8. Specification drawing (Excalidraw)
 
-- [ ] **Artifacts** (or **Ctrl+B**) shows or hides the session's artifacts beside the chat: its drawing, its files and the project's files. In a narrow window they take the place of the chat. It is hidden at first and the choice is remembered. <sub>`session_results`, `load_scene`</sub>
+- [ ] **Artifacts** (or **Ctrl+B**) shows or hides the session's artifacts beside the chat: its drawing, its files and the project's files. In a narrow window they take the place of the chat. It is hidden at first, and each session keeps its own. When an answer makes or changes a drawing, a spreadsheet or another file, it opens beside the chat as soon as it is there. <sub>`session_results`, `load_scene`</sub>
 - [ ] Edits made by hand are saved by themselves, once, after a short pause. Content already on disk is not saved again. <sub>`save_scene`</sub>
 - [ ] While the AI draws, the person's saves wait. The AI's changes and the person's edits made since are then merged, and nothing is lost. <sub>`save_scene`, `load_scene`, event `chat-event`</sub>
 - [ ] The drawing reloads when the AI changes it. A failed save or load is reported. <sub>`load_scene`</sub>
@@ -191,11 +193,13 @@ AI, and mistakes come back as readable tool errors.
 
 - [ ] `odoo_screenshots` takes every requested page of a fresh local Odoo database in one call, logged in as admin, and saves them in the session's `screenshots/` folder. For each screenshot it returns a map of what is on it: fields, labels, buttons, columns, tabs, and report texts. Two screenshots with the same file name are refused. The first call for a version and set of modules makes the database, which can take minutes.
 - [ ] Screenshots can show a record in a given state (a scenario): a copy of the demo record is made and changed through Odoo's own buttons, values and activities, with a button clicked, a warning pop-up or a wizard opened. The original record is never changed, and the copy is removed afterwards.
-- [ ] The Access setting is checked: "Ask first" and "Read only" refuse prototypes and scenarios, with a message the AI passes on. "Read only" never makes or sets up a database.
+- [ ] On a protected database, prototypes, scenarios and missing apps are refused, with a message the AI passes on.
 - [ ] `odoo_views` reads, in seconds, what each model's screens hold from Odoo's own views: every field, button, tab and list column with its label and tab, when it is hidden, and what only a setting or some users show.
 - [ ] `odoo_model` gives everything Odoo has on a model from the whole source of the version (Community and Enterprise): the fields each module adds, statuses, view buttons, and methods several modules override. With `fields` it gives full details.
 - [ ] `odoo_where_used` shows where a field or method name is used across all modules: which modules define or override it, and which code and views use it.
-- [ ] The model "knowledge graph" behind `odoo_model` and `odoo_where_used` is built once per version from the source (`graph_build.py`) and kept as `graph.json`.
+- [ ] The model "knowledge graph" behind `odoo_model` and `odoo_where_used` is built once per version from the source (`graph_build.py`) and kept as `graph.json`, beside the source and never in it.
+- [ ] `odoo_look_up` answers one question in one call, for one or several versions: the labels on the screens (menus and settings with their path; fields and buttons with their tab and section, when they are hidden or locked, and who sees them), the code asked for, every use of a name, and what the session's database has of its own (Studio fields with how many records fill them in and what uses them, automations, custom modules). It never reads records. The answer is cut before it gets too long for the AI to read at once, and says when to stop looking.
+- [ ] The labels and code of each version are kept in one search file (`knowledge.db`), made in the background when the app starts, after a download, an update or when a folder is linked, and again when the source changes. If it is not there yet, the first question makes it (about half a minute).
 
 ### `spec_build` (the whole spec from one plan)
 
@@ -215,7 +219,7 @@ AI, and mistakes come back as readable tool errors.
 
 - [ ] Every session gets the general instructions (`assistant_core.md`): who Obis helps, how to answer, the data rule, checking what is possible first, which guide to read for which request, rough effort only when asked, never prices.
 - [ ] Built-in guides are written into each session's `guides/` folder and refreshed when the app is updated: odoo-howto, version-comparison, gap-analysis, process-map, dev-spec, analysis, impact-check, lessons, moving-to-sh, odoo-online, odoo-sh, spec-patterns, upgrade-impact. The AI reads them only when they are needed.
-- [ ] `odoo_compare` tells the AI what changed between two versions on this computer: apps, models, fields and their properties. A value that cannot be read is never reported as a change. <sub>tool `odoo_compare`</sub>
+- [ ] `odoo_compare` tells the AI what changed between two versions on this computer: apps, models, fields and their properties. A value that cannot be read is never reported as a change. <sub>tool `odoo_compare`</sub> For the given apps it starts with the menus, settings, buttons and tabs that only one version has, or that have another name or place.
 - [ ] Files the AI makes go into the session's `outputs/` folder and appear in Artifacts.
 
 ## 12. Skills

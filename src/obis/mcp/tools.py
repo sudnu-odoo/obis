@@ -1,5 +1,7 @@
 """The inputs of the diagram tools, with the descriptions the assistant reads."""
 
+from typing import Literal
+
 from pydantic import Field
 
 from .schema import U32, ToolModel, optional
@@ -126,16 +128,53 @@ class OdooModel(ToolModel):
     )
 
 
+class CodeSearch(ToolModel):
+    words: str = Field(
+        description="3 to 8 words as the code names them, or an exact name such as "
+        '"stock.picking.button_validate" to get every module\'s part of it.'
+    )
+    modules: list[str] = Field(
+        default=[], description="Technical module names, when you know them; else all are searched."
+    )
+
+
+class LookUp(ToolModel):
+    depth: Literal["balanced", "deeper"] = Field(
+        description="How far this message needs checking, by the session's mode."
+    )
+    reason: str = Field(
+        description="Why this depth, for the person: at most 8 plain words in their language, "
+        'e.g. "Changes stock value and accounting".'
+    )
+    screen_words: str = Field(
+        default="",
+        description="4 to 10 words Odoo may show on screen for it, synonyms included: a deposit "
+        'is also "down payment", "prepayment", "online payment".',
+    )
+    code: list[CodeSearch] = Field(
+        default=[], description="Everything to confirm in the code, 2 to 6 searches at once."
+    )
+    uses: list[str] = Field(
+        default=[],
+        description="Fields or methods whose every use matters, when a value changes: at most 3 "
+        'bare names, e.g. ["date_done"]. Gives each line, in every module, that has it.',
+    )
+    versions: list[str] = Field(
+        default=[], description="Odoo versions; the session's when left out. Two for a comparison."
+    )
+
+
 class CompareVersions(ToolModel):
     from_version: str = Field(description='The older Odoo version, e.g. "16.0".')
     to_version: str = Field(description='The newer Odoo version, e.g. "20.0".')
-    module: str | None = Field(
-        default=None,
-        description='Technical module name, e.g. "sale": only what this module adds.',
+    modules: list[str] = Field(
+        default=[],
+        description="Technical names of the app's main modules, at most 4, e.g. "
+        '["sale", "sale_management"]: what each adds, with its menus and settings.',
     )
     models: list[str] = Field(
         default=[],
-        description='Technical model names, e.g. ["sale.order"]; without a module, across all.',
+        description='Technical model names, e.g. ["sale.order"]; without modules, across all.',
     )
 
 
@@ -246,10 +285,19 @@ WHERE_USED = (
     "modules defining or overriding it (give `model`), and the code and views using it. Use it "
     "to find what else a change touches (impact, edge cases), instead of searching the source."
 )
+LOOK_UP = (
+    "Start here for any question on how Odoo works. One call gives the real names on the screens "
+    "(settings and menus with their path; fields and buttons with their tab and section on the "
+    "form, when they are hidden or locked, and who sees them), the code behind them, and what the "
+    "session's database already has of its own: Studio fields, automations and custom modules. "
+    "It covers every module except the country packages (l10n_*). Put everything you need in this "
+    "one call; call it again only for a point you still want to state and did not see."
+)
 COMPARE = (
-    "What differs between two Odoo versions, read from the source of both: models a module "
+    "What differs between two Odoo versions, read from the source of both: the menus, settings, "
+    "buttons and tabs only one of them has, the models a module "
     "gained or lost, and the fields, types, labels, choices and buttons that differ on a model. "
-    "Give a `module` for one app, `models` for details, or both. Something listed as gone may "
+    "Give `modules` for an app, `models` for details, or both. Something listed as gone may "
     "have been renamed or moved: check before saying it was removed."
 )
 SPEC_BUILD = (

@@ -11,6 +11,7 @@ const base = {
   createdAt: 0,
   lastUsed: 0,
   sizeBytes: 0,
+  protected: false,
   extraAddons: [],
   running: false,
 };
@@ -101,6 +102,7 @@ describe("OdooMenu", () => {
       label: `db-19-${i}`,
       modules: i === 3 ? ["crm"] : ["sale_management"],
       auto: false,
+      protected: false,
       extraAddons: [],
       lastUsed: i,
     }));
@@ -118,20 +120,20 @@ describe("OdooMenu", () => {
     expect(names()).toHaveLength(6);
   });
 
-  it("chooses what Obis may do on the database, and says what each choice means", async () => {
-    const onAccessChange = vi.fn();
-    render(
-      <OdooMenu
-        databases={DBS}
-        selected="specs_db_sales"
-        onChange={vi.fn()}
-        access="auto"
-        onAccessChange={onAccessChange}
-      />,
-    );
+  it("keeps the chosen database as it is, and says what Obis does otherwise", async () => {
+    const onProtect = vi.fn();
+    render(<OdooMenu databases={DBS} selected="specs_db_sales" onChange={vi.fn()} onProtect={onProtect} />);
     await userEvent.click(chip());
-    expect(screen.getByText(/May make sample records/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("menuitemradio", { name: "Read only" }));
-    expect(onAccessChange).toHaveBeenCalledWith("readOnly");
+    const keep = screen.getByRole("menuitemcheckbox", { name: "Don't change this database" });
+    expect(keep).toHaveAttribute("aria-checked", "false");
+    expect(keep).toHaveTextContent("asks before it changes or deletes yours");
+    await userEvent.click(keep);
+    expect(onProtect).toHaveBeenCalledWith(true);
+  });
+
+  it("has nothing to protect without a database", async () => {
+    render(<OdooMenu databases={DBS} selected={null} onChange={vi.fn()} onProtect={vi.fn()} />);
+    await userEvent.click(chip());
+    expect(screen.queryByRole("menuitemcheckbox")).not.toBeInTheDocument();
   });
 });

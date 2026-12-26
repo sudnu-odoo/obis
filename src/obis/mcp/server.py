@@ -20,8 +20,10 @@ from obis.excalidraw import COLOR_NAMES, Color, OnImage, Placement, Point, Rect,
 from obis.runtime.runtime import Runtime
 from obis.spreadsheet import RfpGapChange
 
-from . import anchors, compare, graph, plan, proto, rfp_gap, scenario, tools, views
+from . import anchors, compare, graph, look_up, plan, proto, rfp_gap, scenario, tools, views
+from .customizations import Customizations
 from .errors import ToolError, error_text
+from .knowledge import Index, Search
 from .odoo_session import OdooAccess, Page, Taken, latest_request, session_version
 from .options import parse_args
 from .proto_views import list_width
@@ -85,6 +87,11 @@ class DiagramServer(OdooAccess):
         """One edit at a time: each tool reads, changes and writes the whole file."""
         self.graphs = graph.Cache()
         """Parsed knowledge graphs: each is large and slow to read."""
+        self.indexes: dict[str, Index] = {}
+        self.customizations: Customizations | None = None
+        self.look_ups = 0
+        """Of the message being answered: each message starts its own server."""
+        """The session database's own setup, read once per turn."""
         self.builds: tuple[str, int] = ("", 0)
         """The title of the last plan built and how many times in a row: from its second
         build, small issues are listed without asking for another build (each one
@@ -266,10 +273,26 @@ class DiagramServer(OdooAccess):
     async def odoo_model(self, p: tools.OdooModel) -> str:
         return graph.model_text(await self.graph(p.version), p.model, p.fields)
 
+    async def odoo_look_up(self, p: tools.LookUp) -> str:
+        searches = [Search(s.words, tuple(s.modules)) for s in p.code]
+        wanted = look_up.Wanted(p.screen_words, searches, p.uses[:3])
+        versions = p.versions or [self.asked_version(None)]
+        own = await asyncio.to_thread(self.customizations_text, wanted)
+        budget = look_up.answer_budget(p.depth, len(versions)) - len(own)
+        found = [look_up.version_text(v, await self.knowledge(v), wanted, budget) for v in versions]
+        self.look_ups += 1
+        step = look_up.next_step(p.depth, self.look_ups)
+        shown = look_up.cut("\n\n".join(part for part in (own, *found) if part))
+        return f"{shown}\n\n{step}"
+
     async def odoo_compare(self, p: tools.CompareVersions) -> str:
         old = (p.from_version, await self.graph(p.from_version))
         new = (p.to_version, await self.graph(p.to_version))
-        return compare.compare_text(old, new, p.module, p.models)
+        changes = compare.compare_text(old, new, p.modules, p.models)
+        if not p.modules:
+            return changes
+        before, after = [await self.knowledge(v) for v in (p.from_version, p.to_version)]
+        return look_up.cut(f"{look_up.screen_changes(before, after, p.modules)}\n{changes}")
 
     async def odoo_where_used(self, p: tools.WhereUsed) -> str:
         return graph.uses_text(await self.graph(p.version), p.name, p.model)
@@ -621,6 +644,7 @@ TOOLS: dict[str, Tool] = {
         Tool("diagram_set_text", tools.SET_TEXT, tools.SetText, DiagramServer.diagram_set_text),
         Tool("diagram_summary", tools.SUMMARY, tools.Empty, DiagramServer.diagram_summary),
         Tool("odoo_compare", tools.COMPARE, tools.CompareVersions, DiagramServer.odoo_compare),
+        Tool("odoo_look_up", tools.LOOK_UP, tools.LookUp, DiagramServer.odoo_look_up),
         Tool("odoo_model", tools.MODEL, tools.OdooModel, DiagramServer.odoo_model),
         Tool(
             "odoo_screenshots", tools.SCREENSHOTS, tools.Screenshots, DiagramServer.odoo_screenshots

@@ -1,3 +1,4 @@
+import type { AnswerCheck } from "../lib/bindings/AnswerCheck";
 import type { JsonValue } from "../lib/bindings/serde_json/JsonValue";
 import { appOf } from "../lib/odooApps";
 
@@ -8,12 +9,14 @@ const LABELS: Record<string, string> = {
   Glob: "Looking for files",
   Edit: "Updating its notes",
   Write: "Updating its notes",
+  odoo_look_up: "Looking it up in Odoo",
   odoo_screenshots: "Taking screenshots of Odoo",
   odoo_model: "Looking up fields and buttons in Odoo",
   odoo_views: "Looking up screens in Odoo",
   odoo_where_used: "Checking where Odoo uses it",
   odoo_compare: "Comparing Odoo versions",
   spec_build: "Drawing the spec",
+  spec_change: "Changing the spec",
   rfp_gap_read: "Reading the RFP & GAP sheet",
   rfp_gap_write: "Filling in the RFP & GAP sheet",
   diagram_summary: "Checking the layout",
@@ -44,16 +47,45 @@ function shortName(tool: string): string {
 
 /** Whether a step reads how Odoo itself works. */
 export function isSourceLookup(name: string): boolean {
-  return ["Read", "Grep", "odoo_model", "odoo_views", "odoo_where_used", "odoo_compare"].includes(
-    shortName(name),
-  );
+  return [
+    "Read",
+    "Grep",
+    "odoo_look_up",
+    "odoo_model",
+    "odoo_views",
+    "odoo_where_used",
+    "odoo_compare",
+  ].includes(shortName(name));
 }
+
+/** How far a look-up checks the answer, in the assistant's own words. */
+export function checkOf(name: string, input: JsonValue): AnswerCheck | undefined {
+  if (shortName(name) !== "odoo_look_up" || !input || typeof input !== "object" || Array.isArray(input))
+    return undefined;
+  const { depth, reason } = input;
+  if ((depth !== "balanced" && depth !== "deeper") || typeof reason !== "string") return undefined;
+  return { depth, reason };
+}
+
+export const DEPTH_TITLES = { balanced: "Balanced", deeper: "Deeper" } as const;
 
 export function toolLabel(name: string): string {
   const short = shortName(name);
   if (LABELS[short]) return LABELS[short];
   const words = short.replace(/_/g, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The name `rfp_gap_write` gives the sheet (FILE_NAME in obis/spreadsheet/rfp_gap.py). */
+const RFP_GAP_FILE = "RFP & GAP.xlsx";
+
+/** The file in the session's outputs that a step makes or changes, if any. */
+export function fileMade(name: string, input: JsonValue): string | undefined {
+  const tool = shortName(name);
+  if (tool === "rfp_gap_write") return RFP_GAP_FILE;
+  if (tool !== "Write" && tool !== "Edit") return undefined;
+  const path = input && typeof input === "object" && !Array.isArray(input) ? input.file_path : null;
+  return typeof path === "string" ? /(?:^|\/)outputs\/([^/]+)$/.exec(path)?.[1] : undefined;
 }
 
 /** One step of the assistant, for someone following along. */
@@ -70,6 +102,10 @@ export function describeStep(name: string, input: JsonValue): Step {
       return readStep(text("file_path"));
     case "Grep":
       return step(label, [sourcePlace(text("path"))]);
+    case "odoo_look_up": {
+      const check = checkOf(name, input);
+      return step(label, [check ? `${DEPTH_TITLES[check.depth]}: ${check.reason}` : ""]);
+    }
     case "odoo_model":
     case "odoo_where_used":
       return step(label, [apps([text("model")]), odoo(text("version"))]);
@@ -78,7 +114,7 @@ export function describeStep(name: string, input: JsonValue): Step {
     case "odoo_compare":
       return step(label, [
         `${text("from_version")} → ${text("to_version")}`,
-        apps([text("module"), ...list("models")]),
+        apps([...list("modules"), ...list("models")]),
       ]);
     case "spec_build":
       return step(label, [text("title")]);

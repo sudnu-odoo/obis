@@ -13,6 +13,7 @@ const db = (over: Partial<DatabaseInfo>): DatabaseInfo => ({
   demoData: true,
   enterprise: false,
   auto: false,
+  protected: false,
   extraAddons: [],
   createdAt: 0,
   lastUsed: Date.now(),

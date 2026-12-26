@@ -54,7 +54,7 @@ def test_project_and_session_lifecycle(h: Harness):
     meta = listed[0]["sessions"][0]
     assert meta["title"] == "Delivery"
     assert "pinned" not in meta and "paused" not in meta
-    assert (meta["database"], meta["hosting"], meta["access"]) == (None, None, "auto")
+    assert (meta["database"], meta["hosting"], meta["mode"]) == (None, None, "auto")
 
     assert h.call("rename_session", {"sessionId": id, "title": "Renamed"})["title"] == "Renamed"
     data = h.call("load_session", {"sessionId": id})
@@ -109,13 +109,13 @@ def test_session_settings_are_saved(h: Harness):
     id = h.new_session()
     h.call("set_session_hosting", {"sessionId": id, "hosting": "sh"})
     h.call("set_session_version", {"sessionId": id, "version": "saas-19.2"})
-    h.call("set_session_access", {"sessionId": id, "access": "readOnly"})
+    h.call("set_session_mode", {"sessionId": id, "mode": "deeper"})
     h.call("pin_session", {"sessionId": id, "pinned": True})
     meta = h.call("load_session", {"sessionId": id})["meta"]
-    assert (meta["hosting"], meta["version"], meta["access"], meta["pinned"]) == (
+    assert (meta["hosting"], meta["version"], meta["mode"], meta["pinned"]) == (
         "sh",
         "saas-19.2",
-        "readOnly",
+        "deeper",
         True,
     )
 

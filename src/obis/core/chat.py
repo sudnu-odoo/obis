@@ -14,7 +14,7 @@ from obis.core.events import ChatEvent, ContextSize, Conversation, Finished, Usa
 from obis.core.providers import Provider
 from obis.core.runner import CliTurn, run_turn
 from obis.core.transcript import Assistant, Error, TranscriptEntry, TurnRecorder, User
-from obis.core.workspace import Access, ContextUse, Hosting, SessionMeta, Workspace
+from obis.core.workspace import ContextUse, Hosting, Mode, SessionMeta, Workspace
 from obis.runtime.version import parse_or_none
 
 COMPACT = "/compact"
@@ -25,13 +25,12 @@ HANDOVER_LIMIT = 20_000
 
 _HOSTING_NAMES: dict[Hosting, str] = {"sh": "Odoo.sh", "online": "Odoo Online"}
 
-_ACCESS_LINES: dict[Access, str] = {
-    "askFirst": "[Database access: Ask first. Install the apps you need, but describe any record "
-    "you would make or change and ask before doing it.]",
-    "auto": "[Database access: Auto. You may make sample records for screens; ask before "
-    "deleting anything or other destructive changes.]",
-    "readOnly": "[Database access: Read only. Never set up or change a database: read screens "
-    "and source only.]",
+_MODE_LINES: dict[Mode, str] = {
+    "auto": "[Mode: Auto. Choose Balanced or Deeper for this message, by the rules in "
+    '"How far to check".]',
+    "balanced": "[Mode: Balanced. The person chose it: use Deeper only when the message asks to "
+    "check deeper.]",
+    "deeper": "[Mode: Deeper. The person chose it for every question on how Odoo works.]",
 }
 
 _TRAILING_PUNCTUATION = re.compile(r"[^A-Za-z0-9]+$")
@@ -51,10 +50,10 @@ class Prompt:
     """What was said in the session while this AI was away."""
     skills: str | None = None
     """The skills the message asks for with `/id`."""
-    access: Access = "auto"
+    mode: Mode = "auto"
 
     def render(self) -> str:
-        head = [self._hosting(), _ACCESS_LINES[self.access]]
+        head = [self._hosting(), _MODE_LINES[self.mode]]
         head += [line for line in (_compare_line(self.text), self.handover, self.skills) if line]
         head_text = "\n".join(head)
         if self.project is not None:
@@ -124,8 +123,8 @@ def _compare_line(text: str) -> str | None:
         return None
     named = " and ".join(f"{branch} ({_HOSTING_NAMES[hosting]})" for branch, hosting in versions)
     return (
-        f"[Odoo source to use: {named}. Read it by passing each as `version` to odoo_model "
-        "and odoo_where_used, or two of them to odoo_compare; reading it needs no database.]"
+        f"[Odoo source to use: {named}. Read it by passing them as `versions` to odoo_look_up, "
+        "or two of them to odoo_compare; reading it needs no database.]"
     )
 
 
@@ -267,7 +266,7 @@ def _prompt(workspace: Workspace, context: _TurnContext, text: str) -> str:
         hosting=meta.hosting,
         version=meta.version,
         project=context.project_prompt,
-        access=meta.access,
+        mode=meta.mode,
         handover=context.handover,
     ).render()
 

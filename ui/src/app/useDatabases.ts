@@ -129,6 +129,19 @@ export function useDatabases() {
     [reload],
   );
 
+  const protect = useCallback(
+    async (db: DatabaseInfo, on: boolean) => {
+      try {
+        await api.protectDatabase(db.name, on);
+        setError(null);
+      } catch (e) {
+        setError(String(e));
+      }
+      await reload();
+    },
+    [reload],
+  );
+
   const duplicate = useCallback(
     (db: DatabaseInfo, label: string) => act(db.name, "copying", () => api.duplicateDatabase(db.name, label)),
     [act],
@@ -172,6 +185,7 @@ export function useDatabases() {
     start,
     stop,
     rename,
+    protect,
     duplicate,
     reset,
     remove,

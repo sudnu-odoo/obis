@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { durationText } from "../lib/duration";
 import { copyAnswer } from "../lib/copyAnswer";
+import type { AnswerCheck } from "../lib/bindings/AnswerCheck";
+import { DEPTH_TITLES } from "../chat/steps";
 import { Icon } from "./Icon";
 
 const SHOWN_MS = 2000;
@@ -12,6 +14,8 @@ export default function AnswerActions({
   onAskAgain,
   onSave,
   tookMs,
+  check,
+  onCheckDeeper,
 }: {
   text: string;
   /** The answer as shown, read when it is needed. */
@@ -19,6 +23,9 @@ export default function AnswerActions({
   onAskAgain?: () => void;
   onSave?: (html: string) => Promise<unknown>;
   tookMs?: number;
+  /** How far the answer was checked. */
+  check?: AnswerCheck;
+  onCheckDeeper?: () => void;
 }) {
   const [note, setNote] = useState<{ text: string; failed?: boolean } | null>(null);
   useEffect(() => {
@@ -29,6 +36,11 @@ export default function AnswerActions({
   const copied = note?.text === "Copied";
   return (
     <div className="answer-actions">
+      {check && (
+        <p className="answer-check">
+          <strong>{DEPTH_TITLES[check.depth]}</strong> {check.reason}
+        </p>
+      )}
       <button
         type="button"
         className="answer-action"
@@ -58,6 +70,16 @@ export default function AnswerActions({
       {onAskAgain && (
         <button type="button" className="answer-action" onClick={onAskAgain}>
           <Icon name="reset" size={14} /> Ask again
+        </button>
+      )}
+      {check?.depth === "balanced" && onCheckDeeper && (
+        <button
+          type="button"
+          className="answer-action"
+          title="Question the request and look for cases that break it"
+          onClick={onCheckDeeper}
+        >
+          <Icon name="shieldCheck" size={14} /> Check deeper
         </button>
       )}
       {tookMs !== undefined && <span className="answer-took">Took {durationText(tookMs)}</span>}

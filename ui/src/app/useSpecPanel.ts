@@ -1,48 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
 
-const KEY = "specPanelOpen";
-
 /** What the side panel shows: the session's artifacts, or one of them. */
 export type PanelItem =
   | { kind: "list" }
   | { kind: "drawing"; sessionId: string; title: string }
   | { kind: "file"; name: string; shown: string; sessionId: string | null; output: boolean };
 
-function remembered(): boolean {
-  try {
-    return localStorage.getItem(KEY) === "true";
-  } catch {
-    return false;
-  }
-}
+const LIST: PanelItem = { kind: "list" };
 
 /**
- * The side panel: hidden at first so the chat has the room. Ctrl+B (Cmd+B on a Mac)
- * or the header button shows the session's artifacts; whether it is open is
- * remembered on this computer.
+ * The side panel of the open session. Each session has its own: hidden at first so
+ * the chat has the room, and as it was left when the person comes back to it. Ctrl+B
+ * (Cmd+B on a Mac) or the header button shows the session's artifacts.
  */
-export function useSpecPanel() {
-  const [open, setOpenState] = useState(remembered);
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, String(open));
-    } catch {
-      // Not remembered this time; nothing else depends on it.
-    }
-  }, [open]);
-  const [item, setItem] = useState<PanelItem>({ kind: "list" });
-  const setOpen = useCallback((value: boolean) => setOpenState(value), []);
-  const toggle = useCallback(() => {
-    setOpenState((o) => {
-      if (!o) setItem({ kind: "list" });
-      return !o;
-    });
-  }, []);
+export function useSpecPanel(sessionId: string | null) {
+  // Only sessions with an open panel are in here.
+  const [panels, setPanels] = useState<Record<string, PanelItem>>({});
+  const item = sessionId ? panels[sessionId] : undefined;
+
   /** Open the panel on one artifact (or the list). */
-  const show = useCallback((next: PanelItem) => {
-    setItem(next);
-    setOpenState(true);
-  }, []);
+  const show = useCallback(
+    (next: PanelItem) => {
+      if (sessionId) setPanels((all) => ({ ...all, [sessionId]: next }));
+    },
+    [sessionId],
+  );
+  const toggle = useCallback(() => {
+    if (!sessionId) return;
+    setPanels(({ [sessionId]: shown, ...others }) => (shown ? others : { ...others, [sessionId]: LIST }));
+  }, [sessionId]);
+  const back = useCallback(() => show(LIST), [show]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -55,7 +42,5 @@ export function useSpecPanel() {
     return () => window.removeEventListener("keydown", onKey);
   }, [toggle]);
 
-  /** Back to the list, without opening or closing the panel. */
-  const back = useCallback(() => setItem({ kind: "list" }), []);
-  return { open, setOpen, toggle, item, show, back };
+  return { open: !!item, item: item ?? LIST, toggle, show, back };
 }

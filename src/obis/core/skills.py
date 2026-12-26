@@ -23,6 +23,9 @@ SESSION_DIR = "skills"
 INDEX = "INDEX.md"
 """The list of people's skills the AI reads, inside `SESSION_DIR`."""
 
+LONGEST_IN_MESSAGE = 3_000
+"""Characters of a skill that still go with the message itself."""
+
 BUILT_IN: tuple[tuple[str, str, str], ...] = (
     ("odoo-howto", "Odoo how-to", "How to do or set up something in Odoo, step by step."),
     (
@@ -232,8 +235,9 @@ def parse_written(answer: str) -> SkillDraft:
 
 
 def requested(ws: Workspace, text: str) -> str | None:
-    """The line telling the AI to follow the skills a message names with `/id`, in
-    order, once each; None when it names none."""
+    """What tells the AI to follow the skills a message names with `/id`, in order, once
+    each; None when it names none. A short skill comes with the message: opening its file
+    would cost the person a step of waiting."""
     paths: builtins.list[str] = []
     for word in text.split():
         if not word.startswith("/"):
@@ -243,11 +247,26 @@ def requested(ws: Workspace, text: str) -> str | None:
             paths.append(path)
     if not paths:
         return None
-    listed = ", ".join(f"`{p}`" for p in paths)
-    return (
-        f"[Skills asked for: read {listed} with your Read tool first and follow them for "
-        "this message.]"
-    )
+    texts = {path: _text_of(ws, Path(path)) for path in paths}
+    long = [path for path, text in texts.items() if len(text) > LONGEST_IN_MESSAGE]
+    parts = [
+        f"[Skill asked for, follow it for this message:]\n{text}\n[End of skill]"
+        for path, text in texts.items()
+        if path not in long
+    ]
+    if long:
+        listed = ", ".join(f"`{path}`" for path in long)
+        parts.append(
+            f"[Skills asked for: read {listed} with your Read tool first and follow them for "
+            "this message.]"
+        )
+    return "\n".join(parts)
+
+
+def _text_of(ws: Workspace, path: Path) -> str:
+    if path.parent.name == guides.DIR:
+        return dict(guides.GUIDES)[path.name].strip()
+    return _own_path(ws, path.stem).read_text(encoding="utf-8").strip()
 
 
 def _trim_end_punctuation(word: str) -> str:

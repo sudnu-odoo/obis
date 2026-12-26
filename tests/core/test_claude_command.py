@@ -102,7 +102,7 @@ def test_screenshots_cannot_be_opened_as_pictures():
         "Look for the Odoo way first",
         "draw straight away without reporting the check",
         "say so in one or two plain sentences in the chat",
-        "Do not mention Studio and never use `x_studio_` names",
+        "Never propose Studio or new `x_studio_` names",
         "never take them as facts",
         "Never suggest another hosting",
         "## Guides",

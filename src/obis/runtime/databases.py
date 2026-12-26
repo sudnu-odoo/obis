@@ -51,6 +51,8 @@ class DatabaseInfo(CamelModel):
     auto: bool
     """Made by the assistant for screenshots rather than by a person."""
     extra_addons: list[str] = Field(default_factory=list)
+    protected: bool = False
+    """The person wants it kept as it is: nothing is installed, made or changed in it."""
     created_at: int
     last_used: int
     size_bytes: int = 0
@@ -162,6 +164,13 @@ class Databases:
             raise OdooError("Give the database a name.")
         self._save_info(self.database_info(name).model_copy(update={"label": label}))
 
+    def is_protected(self: Runtime, name: str) -> bool:
+        info = self.load_catalog().get(name)
+        return info is not None and info.protected
+
+    def protect_database(self: Runtime, name: str, protected: bool) -> None:
+        self._save_info(self.database_info(name).model_copy(update={"protected": protected}))
+
     def duplicate_database(self: Runtime, name: str, label: str) -> DatabaseInfo:
         """A copy of the database and its files under a new name."""
         label = label.strip()
@@ -181,6 +190,7 @@ class Databases:
                     "name": copy,
                     "label": label,
                     "auto": False,
+                    "protected": False,
                     "created_at": now_ms(),
                     "last_used": now_ms(),
                 }
@@ -195,6 +205,7 @@ class Databases:
     def reset_database(self: Runtime, name: str) -> None:
         """Back to a fresh database with the same name and apps."""
         info = self.database_info(name)
+        _refuse_protected(info)
         with self.setup_lock(info.version):
             self.drop_database(name)
             self.make_fresh(name, info.spec())
@@ -218,6 +229,7 @@ class Databases:
         missing = [m for m in clean_modules(modules) if m not in installed]
         if not missing:
             return
+        _refuse_protected(info)
         try:
             self._run_modules(info, "-i", missing)
         except OdooError as error:
@@ -231,6 +243,7 @@ class Databases:
         if not modules:
             return
         info = self.database_info(name)
+        _refuse_protected(info)
         try:
             self._run_modules(info, "-u", modules)
         except OdooError as error:
@@ -488,3 +501,10 @@ class Databases:
 
     def _edit_catalog(self: Runtime, change: Any) -> None:
         edit_json(self._catalog_path(), self.state_dir() / "catalog.lock", change)
+
+
+def _refuse_protected(info: DatabaseInfo) -> None:
+    if info.protected:
+        raise OdooError(
+            f'"{info.label}" is kept as it is. Turn off "Don\'t change this database" first.'
+        )

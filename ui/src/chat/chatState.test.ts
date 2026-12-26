@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { chatReducer, emptyChat, lastTurnDrew, type ChatState } from "./chatState";
+import {
+  answerCheck,
+  chatReducer,
+  emptyChat,
+  lastArtifact,
+  type ChatItem,
+  type ChatState,
+} from "./chatState";
+import type { JsonValue } from "../lib/bindings/serde_json/JsonValue";
 import type { ChatEvent } from "../lib/types";
 
 const event = (state: ChatState, e: ChatEvent) => chatReducer(state, { type: "event", event: e, at: 5_000 });
@@ -132,18 +140,64 @@ describe("chatReducer", () => {
   });
 });
 
-describe("lastTurnDrew", () => {
+describe("lastArtifact", () => {
   const step = (name: string, status: "ok" | "error" = "ok") =>
     ({ role: "tool", name: `mcp__specs__${name}`, status }) as const;
   const asked = { role: "user", text: "Draw it" } as const;
+  const after = (name: string, input: JsonValue) => {
+    const started = event(running, { kind: "tool_started", id: "a", name, input });
+    return lastArtifact(event(started, { kind: "tool_finished", id: "a", is_error: false }).items);
+  };
 
-  it.each(["spec_build", "diagram_add_box", "diagram_set_text", "diagram_move", "diagram_delete"])(
-    "counts %s as drawing",
-    (name) => expect(lastTurnDrew([asked, step(name)])).toBe(true),
+  it.each([
+    "spec_build",
+    "spec_change",
+    "diagram_add_box",
+    "diagram_set_text",
+    "diagram_move",
+    "diagram_delete",
+  ])("counts %s as drawing", (name) =>
+    expect(lastArtifact([asked, step(name)])).toEqual({ kind: "drawing" }),
   );
 
   it("does not count looking, failed steps or an earlier turn", () => {
-    expect(lastTurnDrew([asked, step("diagram_summary"), step("diagram_add_box", "error")])).toBe(false);
-    expect(lastTurnDrew([asked, step("diagram_add_box"), { role: "user", text: "Thanks" }])).toBe(false);
+    expect(lastArtifact([asked, step("diagram_summary"), step("diagram_add_box", "error")])).toBeNull();
+    expect(lastArtifact([asked, step("diagram_add_box"), { role: "user", text: "Thanks" }])).toBeNull();
+  });
+
+  it("finds the files made for the person, not the assistant's own notes", () => {
+    expect(after("mcp__specs__rfp_gap_write", {})).toEqual({ kind: "file", name: "RFP & GAP.xlsx" });
+    expect(after("Write", { file_path: "/w/s1/outputs/Check.md" })).toEqual({
+      kind: "file",
+      name: "Check.md",
+    });
+    expect(after("Edit", { file_path: "/w/.context/memory.md" })).toBeNull();
+    expect(after("Read", { file_path: "/w/s1/outputs/Check.md" })).toBeNull();
+  });
+});
+
+describe("answerCheck", () => {
+  const look = (depth: "balanced" | "deeper", reason: string): ChatItem => ({
+    role: "tool",
+    name: "mcp__specs__odoo_look_up",
+    status: "ok",
+    check: { depth, reason },
+  });
+
+  it("is the furthest check of the answer's own steps", () => {
+    const items: ChatItem[] = [
+      { role: "user", text: "a" },
+      look("deeper", "Changes costs"),
+      { role: "assistant", text: "A" },
+      { role: "user", text: "b" },
+      look("balanced", "A setting"),
+      look("deeper", "Changes dates"),
+      { role: "assistant", text: "B" },
+      { role: "user", text: "c" },
+      { role: "assistant", text: "C" },
+    ];
+    expect(answerCheck(items, 2)?.reason).toBe("Changes costs");
+    expect(answerCheck(items, 6)?.reason).toBe("Changes dates");
+    expect(answerCheck(items, 8)).toBeUndefined();
   });
 });

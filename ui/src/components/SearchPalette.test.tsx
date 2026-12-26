@@ -15,7 +15,7 @@ const meta = (id: string, title: string, hosting: "online" | "sh" | null, versio
   updated_at: 0,
   started: true,
   conversation_id: null,
-  access: "auto" as const,
+  mode: "auto" as const,
   database: null,
   hosting,
   version,

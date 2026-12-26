@@ -21,8 +21,10 @@ def test_guides_hold_no_client_names(name, text):
 
 
 @pytest.mark.parametrize(("name", "text"), GUIDES)
-def test_the_prompt_lists_every_guide(name, text):
-    assert name in SYSTEM_PROMPT
+def test_the_prompt_lists_every_guide_but_those_for_questions(name, text):
+    """Those two only come along when a message names their skill: opening a guide before
+    each question would cost the person a step of waiting."""
+    assert (name in SYSTEM_PROMPT) == (name not in {"odoo-howto.md", "version-comparison.md"})
 
 
 @pytest.mark.parametrize(("name", "text"), GUIDES)

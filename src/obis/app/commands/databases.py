@@ -37,6 +37,12 @@ def rename_database(ctx: AppContext, name: str, label: str) -> None:
 
 
 @command()
+def protect_database(ctx: AppContext, name: str, protected: bool) -> None:
+    """Whether the AI, and the person, leave the database exactly as it is."""
+    ctx.runtime.protect_database(name, protected)
+
+
+@command()
 def duplicate_database(ctx: AppContext, name: str, label: str) -> DatabaseInfo:
     return ctx.runtime.duplicate_database(name, label)
 

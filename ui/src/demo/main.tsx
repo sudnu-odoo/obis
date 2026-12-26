@@ -26,7 +26,7 @@ const sessions: SessionMeta[] = [
   hosting: "sh",
   version: "20.0",
   database: "specs_demo",
-  access: "auto",
+  mode: "auto",
 }));
 const conversations: Record<string, TranscriptEntry[]> = {
   workflow: [
@@ -60,6 +60,7 @@ const database = {
   modules: ["sale_management"],
   demoData: true,
   enterprise: false,
+  protected: false,
   auto: false,
   extraAddons: [],
   createdAt: 1791792000000,

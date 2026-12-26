@@ -1,6 +1,7 @@
+import type { AnswerCheck } from "../lib/bindings/AnswerCheck";
 import type { ContextUse } from "../lib/bindings/ContextUse";
 import type { ChatEvent, TranscriptEntry } from "../lib/types";
-import { describeStep } from "./steps";
+import { checkOf, describeStep, fileMade } from "./steps";
 
 export type ChatItem =
   | { role: "user"; text: string }
@@ -13,6 +14,10 @@ export type ChatItem =
       status: "running" | "ok" | "error";
       label?: string;
       detail?: string;
+      /** The file it makes for the person, in the session's outputs. */
+      file?: string;
+      /** How far it checks the answer, when the step says so. */
+      check?: AnswerCheck;
     }
   /** From here on, the assistant knows what came before only as a summary. */
   | { role: "summarized" }
@@ -97,14 +102,36 @@ export function lastQuestion(items: ChatItem[]): string | null {
   return asked?.role === "user" ? asked.text : null;
 }
 
-/** Whether the latest answer finished a drawing. */
-export function lastTurnDrew(items: ChatItem[]): boolean {
+/** Asks for the same answer again, checked further. */
+export const CHECK_DEEPER = "AnswerCheck this deeper.";
+
+/** How far the answer at `index` was checked: the furthest its steps say. */
+export function answerCheck(items: ChatItem[], index: number): AnswerCheck | undefined {
+  const asked = items
+    .slice(0, index)
+    .map((i) => i.role)
+    .lastIndexOf("user");
+  const checks = items
+    .slice(asked + 1, index)
+    .flatMap((i) => (i.role === "tool" && i.check && i.status !== "error" ? [i.check] : []));
+  return checks.find((c) => c.depth === "deeper") ?? checks[0];
+}
+
+/** What an answer made for the person to look at. */
+export type MadeArtifact = { kind: "drawing" } | { kind: "file"; name: string };
+
+/** What the latest answer made or changed last. */
+export function lastArtifact(items: ChatItem[]): MadeArtifact | null {
   const start = items.map((i) => i.role).lastIndexOf("user");
-  return items.slice(start + 1).some(isFinishedDrawing);
+  for (const item of items.slice(start + 1).reverse()) {
+    if (isFinishedDrawing(item)) return { kind: "drawing" };
+    if (item.role === "tool" && item.status === "ok" && item.file) return { kind: "file", name: item.file };
+  }
+  return null;
 }
 
 /** Steps that change the session's drawing; looking at it (diagram_summary) does not count. */
-const DRAWING_STEP = /(?:^|__)(?:spec_build|diagram_(?:add_\w+|set_text|move|delete))$/;
+const DRAWING_STEP = /(?:^|__)(?:spec_build|spec_change|diagram_(?:add_\w+|set_text|move|delete))$/;
 
 export function isFinishedDrawing(item: ChatItem): boolean {
   return item.role === "tool" && item.status === "ok" && DRAWING_STEP.test(item.name);
@@ -112,7 +139,7 @@ export function isFinishedDrawing(item: ChatItem): boolean {
 
 function fromTranscript(entry: TranscriptEntry): ChatItem {
   if (entry.role === "tool") {
-    return { role: "tool", name: entry.name, status: entry.is_error ? "error" : "ok" };
+    return { role: "tool", name: entry.name, status: entry.is_error ? "error" : "ok", check: entry.check };
   }
   return entry;
 }
@@ -138,6 +165,8 @@ function applyEvent(state: ChatState, event: ChatEvent, at: number): ChatState {
             name: event.name,
             status: "running",
             ...describeStep(event.name, event.input),
+            file: fileMade(event.name, event.input),
+            check: checkOf(event.name, event.input),
           },
         ],
       };

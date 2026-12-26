@@ -20,6 +20,7 @@ from obis.core import project_databases
 from obis.core.assistants import Assistants
 from obis.core.settings import SettingsStore
 from obis.core.workspace import Workspace
+from obis.mcp.sources import read_ahead
 from obis.runtime.runtime import Runtime
 from obis.runtime.setup import Setup
 
@@ -31,7 +32,7 @@ def build_context(bus: EventBus, desktop: Desktop) -> AppContext:
         workspace=Workspace(paths.workspace_dir()),
         settings=settings,
         runtime=runtime,
-        setup=Setup(runtime, bus.emit),
+        setup=Setup(runtime, bus.emit, read_source=lambda version: read_ahead(runtime, version)),
         assistants=Assistants(settings, runtime),
         bus=bus,
         desktop=desktop,

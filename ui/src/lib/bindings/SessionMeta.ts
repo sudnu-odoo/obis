@@ -1,6 +1,6 @@
-import type { Access } from "./Access";
 import type { ContextUse } from "./ContextUse";
 import type { Hosting } from "./Hosting";
+import type { Mode } from "./Mode";
 import type { Provider } from "./Provider";
 
 export type SessionMeta = { id: string, title: string, provider: Provider, 
@@ -31,6 +31,6 @@ hosting: Hosting | null,
  */
 version: string | null, pinned?: boolean, 
 /**
- * What the AI may do on the session's Odoo database.
+ * How far the assistant checks its answers.
  */
-access: Access, context?: ContextUse, };
+mode: Mode, context?: ContextUse, };

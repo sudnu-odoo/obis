@@ -61,10 +61,10 @@ def test_session_json_has_the_rust_shape(ws: Workspace):
         "database",
         "hosting",
         "version",
-        "access",
+        "mode",
     ]
     assert meta["provider"] == "claude"
-    assert meta["access"] == "auto"
+    assert meta["mode"] == "auto"
 
 
 @pytest.mark.parametrize("bad", ["", "  ", ".", "..", "a/b", ".hidden", "a\\b"])
