@@ -4,11 +4,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../lib/api";
 import UpdateBanner from "./UpdateBanner";
 
-vi.mock("../lib/api", () => ({ api: { checkUpdate: vi.fn(), installUpdate: vi.fn() } }));
+vi.mock("../lib/api", () => ({
+  api: { checkUpdate: vi.fn(), installUpdate: vi.fn(), getSettings: vi.fn() },
+}));
 const mocked = vi.mocked(api);
 const RELEASE = { version: "0.2.0", notes: "- Pick the database per session\n- Faster setup", debUrl: "x" };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocked.getSettings.mockResolvedValue({
+    provider: "claude",
+    defaultVersion: "19.0",
+    demoData: true,
+    autoUpdateCheck: true,
+  });
+});
 
 describe("UpdateBanner", () => {
   it("stays hidden when the app is up to date", async () => {
@@ -44,6 +54,18 @@ describe("UpdateBanner", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: "Later" }));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("does not look by itself when turned off", async () => {
+    mocked.getSettings.mockResolvedValue({
+      provider: "claude",
+      defaultVersion: "19.0",
+      demoData: true,
+      autoUpdateCheck: false,
+    });
+    render(<UpdateBanner />);
+    await Promise.resolve();
+    expect(mocked.checkUpdate).not.toHaveBeenCalled();
   });
 
   it("is quiet when GitHub cannot be reached", async () => {

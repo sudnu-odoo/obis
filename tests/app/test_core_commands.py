@@ -122,8 +122,13 @@ def test_session_settings_are_saved(h: Harness):
 
 def test_settings_default_then_round_trip(h: Harness):
     defaults = h.call("get_settings")
-    assert defaults == {"provider": "claude", "defaultVersion": "20.0", "demoData": True}
-    new = {"provider": "claude", "defaultVersion": "18.0", "demoData": False}
+    assert defaults == {
+        "provider": "claude",
+        "defaultVersion": "20.0",
+        "demoData": True,
+        "autoUpdateCheck": True,
+    }
+    new = {**defaults, "defaultVersion": "18.0", "demoData": False, "autoUpdateCheck": False}
     h.call("save_settings", {"settings": new})
     assert h.call("get_settings") == new
 

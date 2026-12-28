@@ -12,4 +12,8 @@ defaultVersion: string,
 /**
  * Create screenshot databases with Odoo demo data (realistic records).
  */
-demoData: boolean, };
+demoData: boolean, 
+/**
+ * Look for a new version of the app at start, then once a day.
+ */
+autoUpdateCheck: boolean, };

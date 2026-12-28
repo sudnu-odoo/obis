@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useAppUpdate } from "../app/useAppUpdate";
+import { useDailyUpdateCheck } from "../app/useDailyUpdateCheck";
 
 /**
- * "Version 0.2.0 is ready": checks GitHub once at start; Update now installs it
+ * "Version 0.2.0 is ready": checks GitHub at start and daily; Update now installs it
  * (the password window) and the app restarts. Quiet when there is nothing new.
  */
 export default function UpdateBanner() {
-  const { release, changes, installing, error, install, postpone } = useAppUpdate();
+  const { release, changes, check, installing, error, install, postpone } = useAppUpdate();
   const [notes, setNotes] = useState(false);
+  useDailyUpdateCheck(check);
   if (!release) return null;
 
   return (

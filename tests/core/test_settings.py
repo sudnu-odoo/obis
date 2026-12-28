@@ -30,7 +30,12 @@ def test_saved_settings_round_trip_and_create_the_folder(store: SettingsStore):
 def test_the_file_uses_camel_case_names(store: SettingsStore):
     store.save(Settings())
     saved = json.loads(store.path.read_text())
-    assert saved == {"provider": "claude", "defaultVersion": "20.0", "demoData": True}
+    assert saved == {
+        "provider": "claude",
+        "defaultVersion": "20.0",
+        "demoData": True,
+        "autoUpdateCheck": True,
+    }
 
 
 def test_unknown_fields_are_ignored_and_missing_ones_default(store: SettingsStore):

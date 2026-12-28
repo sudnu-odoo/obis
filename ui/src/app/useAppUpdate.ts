@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../lib/api";
 import type { AppRelease } from "../lib/types";
 
 /**
- * A newer version of the app: checked once at start (quietly nothing without a
- * network); `install` runs the update (the password window), then the app restarts.
+ * A newer version of the app: `check` asks for one; `install` runs the update (the
+ * password window), then the app restarts.
  */
 export function useAppUpdate() {
   const [release, setRelease] = useState<AppRelease | null>(null);
@@ -12,8 +12,13 @@ export function useAppUpdate() {
   const [error, setError] = useState<string | null>(null);
   const [later, setLater] = useState(false);
 
-  useEffect(() => {
-    api.checkUpdate().then(setRelease, () => {});
+  /** Ask now; true when a newer version is there. Rejects when it cannot be asked. */
+  const check = useCallback(async () => {
+    setError(null);
+    const found = await api.checkUpdate();
+    setRelease(found);
+    setLater(false);
+    return found !== null;
   }, []);
 
   const install = useCallback(async () => {
@@ -37,6 +42,7 @@ export function useAppUpdate() {
   return {
     release: later ? null : release,
     changes,
+    check,
     installing,
     error,
     install,

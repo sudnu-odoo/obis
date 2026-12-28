@@ -2,6 +2,7 @@ import type { OdooDownloads } from "../app/useOdooDownloads";
 import { Icon, type IconName } from "./Icon";
 import Modal from "./Modal";
 import Select from "./Select";
+import UpdateSettings from "./UpdateSettings";
 import { useState } from "react";
 import { useAssistants } from "../app/useAssistants";
 import { useSettings } from "../app/useSettings";
@@ -154,6 +155,26 @@ export default function SettingsPanel({ onClose, onOpenSetup, sourceDownloads }:
                       </button>
                     </div>
                   </Row>
+                </div>
+                <h3>Updates</h3>
+                <div className="settings-card">
+                  <UpdateSettings />
+                  {settings && (
+                    <Row label="Check automatically" hint="At start, then once a day">
+                      <div className="segmented" role="radiogroup" aria-label="Check automatically">
+                        {[true, false].map((on) => (
+                          <button
+                            key={String(on)}
+                            role="radio"
+                            aria-checked={settings.autoUpdateCheck === on}
+                            onClick={() => edit({ autoUpdateCheck: on })}
+                          >
+                            {on ? "On" : "Off"}
+                          </button>
+                        ))}
+                      </div>
+                    </Row>
+                  )}
                 </div>
                 {onOpenSetup && (
                   <>

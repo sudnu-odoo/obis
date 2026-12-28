@@ -83,7 +83,12 @@ const demoApi: Partial<typeof api> = {
   runningSessions: async () => [],
   listDatabases: async () => [database],
   databaseProjects: async () => ({ specs_demo: project }),
-  getSettings: async () => ({ provider: "codex", defaultVersion: "20.0", demoData: true }),
+  getSettings: async () => ({
+    provider: "codex",
+    defaultVersion: "20.0",
+    demoData: true,
+    autoUpdateCheck: true,
+  }),
   listModels: async () => [
     {
       id: "gpt-6.2-sol",
@@ -128,6 +133,7 @@ const demoApi: Partial<typeof api> = {
     tasks: {},
   }),
   githubStatus: async () => ({ installed: true, connected: true, enterprise: false, unreachable: false }),
+  appVersion: async () => "0.3.0",
   checkUpdate: async () => null,
   checkEnvironment: async () => ({ checks: [] }),
   odooVersions: async () => ({ downloaded: [], downloadsFolder: "/demo/versions" }),

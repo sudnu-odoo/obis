@@ -1,3 +1,7 @@
+import os
+import sys
+
+import httpx
 import pytest
 
 from obis.app import updates
@@ -23,7 +27,7 @@ def release(tag: str, names: list[str]) -> dict:
 @pytest.fixture
 def latest(monkeypatch):
     def publish(found: dict, current: str = "0.1.4") -> None:
-        monkeypatch.setattr(updates, "_fetch", lambda path, token: found)
+        monkeypatch.setattr(updates, "_fetch", lambda path: found)
         monkeypatch.setattr(updates, "current_version", lambda: current)
 
     return publish
@@ -38,7 +42,7 @@ def test_compares_versions_as_numbers():
 
 def test_a_newer_release_with_a_package_is_offered_with_its_notes(latest):
     latest(release("v0.2.0", ["obis_0.2.0_amd64.deb", "source.zip"]))
-    found = updates.check("token")
+    found = updates.check()
     assert found is not None
     assert found.version == "0.2.0"
     assert found.notes == "- Pick the database per session"
@@ -48,14 +52,34 @@ def test_a_newer_release_with_a_package_is_offered_with_its_notes(latest):
 
 def test_nothing_is_offered_when_up_to_date_or_without_a_package(latest):
     latest(release("v0.1.4", ["x_0.1.4_amd64.deb"]))
-    assert updates.check("token") is None
+    assert updates.check() is None
     latest(release("v0.2.0", ["notes.txt"]))
-    assert updates.check("token") is None
+    assert updates.check() is None
 
 
-def test_nothing_is_checked_before_signing_in_to_github(latest):
-    latest(release("v9.0.0", ["x_9.0.0_amd64.deb"]))
-    assert updates.check(None) is None
+def test_an_update_is_checked_without_signing_in(monkeypatch):
+    sent = {}
+
+    def get(url, headers, timeout):
+        sent.update(headers)
+        return httpx.Response(200, json=release("v0.0.0", []), request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", get)
+
+    assert updates.check() is None
+    assert "Authorization" not in sent
+
+
+def test_the_app_restarts_the_way_it_is_started(monkeypatch, tmp_path):
+    run = []
+    monkeypatch.setattr(os, "execv", lambda program, argv: run.append((program, argv[1:3])))
+    monkeypatch.setattr(updates, "_fetch", lambda path: release("v9.0.0", ["x_9.0.0_amd64.deb"]))
+    monkeypatch.setattr(updates, "_download", lambda url, path: path.write_bytes(b""))
+    monkeypatch.setattr(updates, "_install_package", lambda path: None)
+
+    updates.install("9.0.0", tmp_path)
+
+    assert run == [(sys.executable, ["-m", "obis.app.main"])]
 
 
 def test_only_assets_of_this_repository_are_downloaded():

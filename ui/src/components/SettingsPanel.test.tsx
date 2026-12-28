@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsPanel from "./SettingsPanel";
@@ -9,6 +9,9 @@ vi.mock("../lib/api", () => ({
   api: {
     getSettings: vi.fn(),
     saveSettings: vi.fn(),
+    appVersion: vi.fn(),
+    checkUpdate: vi.fn(),
+    installUpdate: vi.fn(),
     checkEnvironment: vi.fn(),
     providerStatus: vi.fn(),
     loginProvider: vi.fn(),
@@ -19,7 +22,12 @@ vi.mock("../lib/api", () => ({
 
 const mocked = vi.mocked(api);
 const downloads = { downloads: {}, download: vi.fn(), addEnterprise: vi.fn(), inProgress: () => false };
-const settings: Settings = { provider: "claude", defaultVersion: "19.0", demoData: true };
+const settings: Settings = {
+  provider: "claude",
+  defaultVersion: "19.0",
+  demoData: true,
+  autoUpdateCheck: true,
+};
 const healthy: EnvReport = {
   checks: [
     { key: "git", label: "Git", status: "ok", detail: "/usr/bin/git", hint: null, required: true },
@@ -30,6 +38,7 @@ const healthy: EnvReport = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.getSettings.mockResolvedValue(settings);
+  mocked.appVersion.mockResolvedValue("0.3.0");
   mocked.saveSettings.mockResolvedValue(undefined);
   mocked.checkEnvironment.mockResolvedValue(healthy);
   mocked.providerStatus.mockResolvedValue([
@@ -45,6 +54,13 @@ beforeEach(() => {
 });
 
 describe("SettingsPanel", () => {
+  it("checks for an update on request and says when there is none", async () => {
+    mocked.checkUpdate.mockResolvedValue(null);
+    render(<SettingsPanel sourceDownloads={downloads} onClose={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
+    expect(await screen.findByText("You have the latest version.")).toBeInTheDocument();
+  });
+
   it("offers the versions Odoo publishes on GitHub while none is downloaded", async () => {
     render(<SettingsPanel sourceDownloads={downloads} onClose={() => {}} />);
     await userEvent.click(await screen.findByRole("combobox", { name: "Odoo version" }));
@@ -68,7 +84,9 @@ describe("SettingsPanel", () => {
   it("shows the Odoo settings on the General page", async () => {
     render(<SettingsPanel sourceDownloads={downloads} onClose={vi.fn()} />);
     expect(await screen.findByRole("combobox", { name: "Odoo version" })).toHaveTextContent("19.0");
-    expect(screen.getByRole("radio", { name: "On" })).toHaveAttribute("aria-checked", "true");
+    expect(
+      within(screen.getByRole("radiogroup", { name: "Demo data" })).getByRole("radio", { name: "On" }),
+    ).toHaveAttribute("aria-checked", "true");
   });
 
   it("saves each change at once, without a Save button", async () => {
@@ -76,7 +94,9 @@ describe("SettingsPanel", () => {
     await userEvent.click(await screen.findByRole("combobox", { name: "Odoo version" }));
     await userEvent.click(await screen.findByRole("option", { name: "20.0" }));
     expect(mocked.saveSettings).toHaveBeenLastCalledWith({ ...settings, defaultVersion: "20.0" });
-    await userEvent.click(screen.getByRole("radio", { name: "Off" }));
+    await userEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Demo data" })).getByRole("radio", { name: "Off" }),
+    );
     expect(mocked.saveSettings).toHaveBeenLastCalledWith({
       ...settings,
       defaultVersion: "20.0",

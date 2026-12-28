@@ -24,6 +24,8 @@ class Settings(BaseModel):
     """Odoo version used for screenshots when the user does not name one."""
     demo_data: bool = True
     """Create screenshot databases with Odoo demo data (realistic records)."""
+    auto_update_check: bool = True
+    """Look for a new version of the app at start, then once a day."""
 
 
 class SettingsStore:

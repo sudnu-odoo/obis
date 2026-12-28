@@ -1,8 +1,4 @@
-"""New versions of the app, published as GitHub releases of its private repository.
-
-The repository is private, so both the check and the download go through the
-GitHub API with the user's own GitHub sign-in.
-"""
+"""New versions of the app, published as GitHub releases of its public repository."""
 
 import os
 import subprocess
@@ -55,31 +51,32 @@ def is_release_asset(api_url: str) -> bool:
     return rest != api_url and rest.isdigit()
 
 
-def check(token: str | None) -> Release | None:
-    if not token:
-        return None
-    package = _package(_fetch(f"repos/{REPOSITORY}/releases/latest", token), current_version())
+def check() -> Release | None:
+    package = _package(_fetch(f"repos/{REPOSITORY}/releases/latest"), current_version())
     return package.release if package else None
 
 
-def install(release_version: str, token: str | None, download_dir: Path) -> None:
+def install(release_version: str, download_dir: Path) -> None:
     """Download and install the release, then restart the app on it. Never returns on success."""
-    if not token:
-        raise UpdateError("Sign in to GitHub to update the app.")
     tag = release_version.removeprefix("v")
-    package = _package(_fetch(f"repos/{REPOSITORY}/releases/tags/v{tag}", token), current_version())
+    package = _package(_fetch(f"repos/{REPOSITORY}/releases/tags/v{tag}"), current_version())
     if package is None:
         raise UpdateError("This release is not a newer version with a package.")
     if not is_release_asset(package.api_url):
         raise UpdateError("The update package is not a GitHub release of this app.")
     download_dir.mkdir(parents=True, exist_ok=True)
     path = download_dir / f"obis_{package.release.version}{PACKAGE_SUFFIX}"
-    _download(package.api_url, token, path)
+    _download(package.api_url, path)
     try:
         _install_package(path)
     finally:
         path.unlink(missing_ok=True)
-    os.execv(sys.argv[0], sys.argv)
+    _restart()
+
+
+def _restart() -> None:
+    # As the launcher starts it: the program's own file cannot be run directly.
+    os.execv(sys.executable, [sys.executable, "-m", "obis.app.main", *sys.argv[1:]])
 
 
 def _package(release: dict, current: str) -> _Package | None:
@@ -102,19 +99,17 @@ def _package(release: dict, current: str) -> _Package | None:
     )
 
 
-def _fetch(path: str, token: str) -> dict:
+def _fetch(path: str) -> dict:
     try:
-        response = httpx.get(
-            f"https://api.github.com/{path}", headers=_headers(token), timeout=TIMEOUT
-        )
+        response = httpx.get(f"https://api.github.com/{path}", headers=_headers(), timeout=TIMEOUT)
         response.raise_for_status()
     except httpx.HTTPError as error:
         raise UpdateError(f"Could not check for updates: {error}") from error
     return response.json()
 
 
-def _download(api_url: str, token: str, path: Path) -> None:
-    headers = _headers(token) | {"Accept": "application/octet-stream"}
+def _download(api_url: str, path: Path) -> None:
+    headers = _headers() | {"Accept": "application/octet-stream"}
     try:
         with (
             httpx.stream(
@@ -143,9 +138,8 @@ def _install_package(path: Path) -> None:
         )
 
 
-def _headers(token: str) -> dict[str, str]:
+def _headers() -> dict[str, str]:
     return {
-        "Authorization": f"Bearer {token}",
         "User-Agent": f"Obis/{current_version()}",
         "X-GitHub-Api-Version": "2022-11-28",
     }

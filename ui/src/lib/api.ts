@@ -206,6 +206,7 @@ export const api = {
   createSessionDatabase: (sessionId: string, version: string) =>
     invoke<string>("create_session_database", { sessionId, version }),
   /** A newer version on GitHub, or null (always null in development builds). */
+  appVersion: () => invoke<string>("app_version"),
   checkUpdate: () => invoke<AppRelease | null>("check_update"),
   /** Install it with the password window; the app restarts when done. */
   installUpdate: (version: string) => invoke<void>("install_update", { version }),
