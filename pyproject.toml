@@ -1,6 +1,6 @@
 [project]
 name = "obis"
-version = "0.3.0"
+version = "0.4.0"
 description = "Turn an Odoo requirement into a visual development specification."
 requires-python = ">=3.12"
 dependencies = [
