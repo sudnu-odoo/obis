@@ -89,6 +89,7 @@ def env(tmp_path, fakes) -> Env:
         provider=Provider.CLAUDE,
         read_dirs=[Path("/src/odoo")],
         diagram_tools=Path("/app/specs-mcp"),
+        sandboxed=False,
     )
     return Env(ws, session, config, fakes)
 

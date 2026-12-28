@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from obis.core import errors, guides, project_context, skills
+from obis.core import errors, guides, project_context, sandbox, skills
 from obis.core.adapters import adapter
 from obis.core.assistant import AssistantConfig, DiagramTools, LineParser, TurnSpec
 from obis.core.events import ChatEvent, ContextSize, Conversation, Finished, Usage, Warning
@@ -166,12 +166,16 @@ def send_message(
     for message in context.warnings:
         on_event(Warning(message=message))
     try:
-        turn, parse = _build_invocation(workspace, context, text, assistant)
+        spec = _turn_spec(workspace, context, text, assistant)
+        with sandbox.around(assistant, spec, context.cwd) as box:
+            turn, parse = _build_invocation(box, context.cwd, assistant)
+            return _run_and_record(
+                workspace, context.meta, turn, parse, on_event=on_event, cancel=cancel
+            )
     except ValueError as e:
         # Kept in the transcript like any failed answer: the message is there already.
         workspace.append_transcript(session_id, [Error(message=str(e))])
         return Finished(is_error=True, message=str(e))
-    return _run_and_record(workspace, context.meta, turn, parse, on_event=on_event, cancel=cancel)
 
 
 @dataclass
@@ -229,9 +233,9 @@ def _take_over(
     return switched, _handover_text(entries[min(since, len(entries)) :])
 
 
-def _build_invocation(
+def _turn_spec(
     workspace: Workspace, context: _TurnContext, text: str, assistant: AssistantConfig
-) -> tuple[CliTurn, LineParser]:
+) -> TurnSpec:
     meta = context.meta
     spec = TurnSpec(
         prompt=_prompt(workspace, context, text),
@@ -248,11 +252,15 @@ def _build_invocation(
     # the message happens to say.
     if context.project_prompt is not None:
         _grant_project(workspace, context.project, spec)
-    invocation = adapter(assistant.provider).invocation(spec, context.cwd)
-    turn = CliTurn(
-        assistant.program, invocation.args, context.cwd, invocation.stdin, invocation.env
-    )
-    return turn, invocation.parse
+    return spec
+
+
+def _build_invocation(
+    box: sandbox.Sandbox, cwd: Path, assistant: AssistantConfig
+) -> tuple[CliTurn, LineParser]:
+    invocation = adapter(assistant.provider).invocation(box.spec, cwd)
+    turn = CliTurn(assistant.program, invocation.args, cwd, invocation.stdin, invocation.env)
+    return box.wrap(turn), invocation.parse
 
 
 def _prompt(workspace: Workspace, context: _TurnContext, text: str) -> str:

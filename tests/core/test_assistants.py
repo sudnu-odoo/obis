@@ -1,10 +1,12 @@
 """The app's assistants state, against fake CLIs found on PATH."""
 
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 
+from obis.core import sandbox
 from obis.core.assistants import AssistantError, Assistants
 from obis.core.events import ChatEvent, Finished
 from obis.core.providers import Provider
@@ -34,6 +36,8 @@ def assistants(tmp_path, monkeypatch) -> Assistants:
     monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    # The fake CLI reads its recorded answer from a folder no sandbox would show.
+    monkeypatch.setattr(sandbox, "around", lambda _, spec, __: nullcontext(sandbox.Sandbox(spec)))
     return Assistants(SettingsStore(tmp_path / "settings.json"), None)
 
 

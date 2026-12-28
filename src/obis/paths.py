@@ -37,6 +37,25 @@ def session_outputs(session_dir: Path) -> Path:
     return session_dir / "outputs"
 
 
+def claude_config_dir() -> Path:
+    """Claude Code's own folder: its sign-in and conversation history."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def claude_account_file() -> Path:
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        return claude_config_dir() / ".claude.json"
+    return Path.home() / ".claude.json"
+
+
+def secret_dirs() -> list[Path]:
+    """Folders of passwords and keys, which no assistant may be given."""
+    names = (".ssh", ".gnupg", ".aws", ".password-store", ".local/share/keyrings")
+    runtime = data_dir() / "runtime"
+    obis = [config_dir(), data_dir() / "codex", runtime / "ssh", runtime / "github-token"]
+    return [Path.home() / name for name in names] + obis
+
+
 def codex_auth() -> Path:
     return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "auth.json"
 

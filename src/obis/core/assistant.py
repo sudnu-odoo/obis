@@ -37,6 +37,8 @@ class AssistantConfig:
     """Local Odoo runtime folder, for screenshots of a fresh local Odoo."""
     demo_data: bool = True
     default_version: str = "20.0"
+    sandboxed: bool = True
+    """Off only where a stand-in program replaces the assistant, as in tests."""
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,8 @@ class DiagramTools:
     session_dir: Path
     runtime_dir: Path | None = None
     demo_data: bool = True
+    command: list[str] | None = None
+    """How the CLI reaches a server already running elsewhere, instead of starting it."""
 
 
 @dataclass
@@ -106,6 +110,9 @@ class ProviderAdapter(Protocol):
 
 def mcp_config(tools: DiagramTools) -> dict[str, Any]:
     """The `mcpServers` configuration starting our diagram tools, as every CLI reads it."""
+    if tools.command is not None:
+        program, *rest = tools.command
+        return {"mcpServers": {MCP_SERVER_NAME: {"command": program, "args": rest}}}
     args = ["--session-dir", str(tools.session_dir)]
     if tools.runtime_dir is not None:
         args += ["--runtime-dir", str(tools.runtime_dir)]
